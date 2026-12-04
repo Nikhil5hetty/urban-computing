@@ -356,3 +356,29 @@ def test_count_sentence_percentage_is_the_decisions_share(p):
     c, a = _connections_for(p), arrs([0.0] * 40)
     ans = answer(Q(), c, a, VOCAB, CONFIG)
     assert f"about {round(100 * ans.p_miss)}%" in ans.explanations[0].sentence
+
+
+def test_i4_uses_every_question_of_the_committed_file(tmp_path):
+    """PM review of #72: I4 must check all evaluated questions (540 on real data), not
+    the first I4_MAX_QUESTIONS; the cap only bounds the generated fallback."""
+    import pandas as pd
+
+    from urban_computing.assistant.contract import Question
+    from urban_computing.evaluation import invariants
+
+    n = invariants.I4_MAX_QUESTIONS + 40
+    qfile = tmp_path / "questions.jsonl"
+    q = Question(hub="Olten", arr_line="IC1", time_band="morning_peak", weekday_group="all",
+                 margin_min=4.0)  # fmt: skip
+    qfile.write_text("\n".join(q.model_dump_json() for _ in range(n)) + "\n", encoding="utf-8")
+    config = {"evaluation": {"questions_file": str(qfile)},
+              "connections": {"user_margins_minutes": [3, 4]}}  # fmt: skip
+    assert len(invariants._i4_questions(pd.DataFrame(), config)) == n
+
+    cells = pd.DataFrame(
+        {
+            "hub": "Olten",
+            "arr_line": [f"S{i}" for i in range(n)],
+                          "time_band": "morning_peak"})  # fmt: skip
+    config["evaluation"]["questions_file"] = str(tmp_path / "missing.jsonl")
+    assert len(invariants._i4_questions(cells, config)) == invariants.I4_MAX_QUESTIONS
