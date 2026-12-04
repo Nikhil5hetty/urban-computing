@@ -209,3 +209,33 @@ Borderline cases separate the two: when a bare majority of arrivals is fully lat
 trains are late'' is crisply true but has a truth close to zero. The crisp checker reads the
 claim's words literally and is therefore stricter than the official punctuality rule; this
 difference is deliberate, since it models a verifier that checks what the claim says.
+
+\subsection{Methodological Baseline}
+\label{sec:methodological-baseline}
+We apply the unrestricted truth computation of \citet[Eq.~2]{pincay2021} to Swiss
+train arrival delays. The baseline combines the quantifiers \emph{few}, \emph{about
+half} and \emph{most} with the study's four arrival-delay words. We compute a fuzzy
+proportion for each delay word and evaluate its truth under each quantifier for the
+pooled network and for each study half. A summary is valid when its truth reaches
+the configured threshold $\beta$.
+
+\begin{table}[h]
+  \caption{Methodological baseline for Swiss train arrivals. Each cell is the truth of
+  an unrestricted quantifier--delay-word summary. The baseline uses the quantifier
+  curves in Figure~2 of \citet[p.~172]{pincay2021}. The main study uses the breakpoints
+  specified in D-028. Dashes mark values pending the study-data evaluation.}
+  \label{tab:baseline-pincay}
+  \begin{tabular}{llll}
+    \toprule
+    Arrival-delay word & Few & About half & Most \\
+    \midrule
+    On time & -- & -- & -- \\
+    Slightly late & -- & -- & -- \\
+    Late & -- & -- & -- \\
+    Very late & -- & -- & -- \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Table~\ref{tab:baseline-pincay} shows the pooled layout for
+\texttt{baseline\_pincay.csv}. The runner also writes a table for each study half.
