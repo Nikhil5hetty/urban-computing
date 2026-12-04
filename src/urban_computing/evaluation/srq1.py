@@ -16,7 +16,8 @@ line, canton, time band and weekday group; Q_c with `mining.qc_tnorm`).
   carries a citizen-readable sentence pair (network vs local, first half).
   Cases with a small local sample in either half are flagged and examples prefer larger samples.
 - H1c `kendall_tau_top20`: Kendall τ-b on the union of the separate top-20 lists by v and Q_c,
-  assigning missing entries rank 21. See D-030 (proposed) and docs/methods.md §7.
+  with average ranks for tied scores and rank 21 for missing entries. See D-030 (proposed)
+  and docs/methods.md §7.
   Reported again for restrictions with |R| ≥ r1 of the segment (PM review of #55).
 """
 
@@ -27,6 +28,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
+from scipy.stats import rankdata
 
 from urban_computing.evaluation.invariants import _i4_tables
 from urban_computing.evaluation.registry import Context, Result, Table, experiment, table
@@ -242,9 +244,15 @@ def _tau(records: list[SummaryRecord], ctx: Context) -> dict:
     usable = [r for r in records if r.quality is not None and np.isfinite(r.quality)]
     by_truth = sorted(usable, key=lambda r: (-r.truth, _identity(r)))[:TOP_K]
     by_quality = sorted(usable, key=lambda r: (-r.quality, _identity(r)))[:TOP_K]
-    truth_ranks = {_identity(r): rank for rank, r in enumerate(by_truth, start=1)}
-    quality_ranks = {_identity(r): rank for rank, r in enumerate(by_quality, start=1)}
+    truth_ranks = dict(
+        zip(map(_identity, by_truth), rankdata([-r.truth for r in by_truth]), strict=True)
+    )
+    quality_ranks = dict(
+        zip(map(_identity, by_quality), rankdata([-r.quality for r in by_quality]), strict=True)
+    )
     union = sorted(truth_ranks.keys() | quality_ranks.keys())
+    cutoff_truth = by_truth[-1].truth if len(by_truth) == TOP_K else None
+    cutoff_quality = by_quality[-1].quality if len(by_quality) == TOP_K else None
 
     def rows(ranked: list[SummaryRecord]) -> list[dict]:
         return [
@@ -256,6 +264,10 @@ def _tau(records: list[SummaryRecord], ctx: Context) -> dict:
         "n": len(by_truth),
         "n_union": len(union),
         "n_overlap": len(truth_ranks.keys() & quality_ranks.keys()),
+        "cutoff_truth": cutoff_truth,
+        "n_tied_at_cutoff_truth": sum(r.truth == cutoff_truth for r in usable),
+        "cutoff_quality": cutoff_quality,
+        "n_tied_at_cutoff_quality": sum(r.quality == cutoff_quality for r in usable),
         "top20": rows(by_truth),
         "top20_quality": rows(by_quality),
     }
@@ -265,6 +277,8 @@ def _tau(records: list[SummaryRecord], ctx: Context) -> dict:
     quality = [quality_ranks.get(key, TOP_K + 1) for key in union]
     n_perm = int(ctx.config["evaluation"].get("bootstrap_resamples", 2000))
     tau, p = kendall_tau_perm(truth, quality, n_perm=n_perm, seed=ctx.seed)
+    if not np.isfinite(tau):
+        return {**out, "tau": None, "p": None}
     return {**out, "tau": tau, "p": p}
 
 
@@ -290,6 +304,10 @@ def h1c(ctx: Context) -> Result:
         "n_top": main["n"],
         "n_union": main["n_union"],
         "n_overlap": main["n_overlap"],
+        "cutoff_truth": main["cutoff_truth"],
+        "n_tied_at_cutoff_truth": main["n_tied_at_cutoff_truth"],
+        "cutoff_quality": main["cutoff_quality"],
+        "n_tied_at_cutoff_quality": main["n_tied_at_cutoff_quality"],
         "large_r": large,
         "top20": main["top20"],
         "top20_quality": main["top20_quality"],

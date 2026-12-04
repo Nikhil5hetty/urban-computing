@@ -243,11 +243,16 @@ def test_h1c_reports_large_restrictions_separately():
     assert result.point < 0.8
 
 
-def test_h1c_identical_ties_use_a_shared_identity_order():
+def test_h1c_identical_ties_are_inconclusive():
     records = [_whole(i, 1.0, 0.5, n=100 + i) for i in reversed(range(25))]
     result = srq1.h1c(_with_records(records))
-    assert result.point == pytest.approx(1.0)
+    assert result.point is None and result.p is None
+    assert verdict(SPECS["H1c"], result) == "inconclusive"
     assert result.details["n_overlap"] == 20
+    assert result.details["cutoff_truth"] == 1.0
+    assert result.details["cutoff_quality"] == 0.5
+    assert result.details["n_tied_at_cutoff_truth"] == 25
+    assert result.details["n_tied_at_cutoff_quality"] == 25
     assert [r["sentence"] for r in result.details["top20"]] == [f"s{i:02d}" for i in range(20)]
 
 
@@ -258,15 +263,22 @@ def test_h1c_saturated_truth_and_zero_quality_top20_detect_disjoint_lists():
     assert result.details["n_union"] == 40
     assert result.details["n_overlap"] == 0
     assert {r["quality"] for r in result.details["top20"]} == {0.0}
-    assert result.point == pytest.approx(-400 / 590)
+    assert result.point == pytest.approx(-400 / (400 * 590) ** 0.5)
     assert 0 <= result.p <= 1
     assert result.details["large_r"]["tau"] == result.point
+    for details in (result.details, result.details["large_r"]):
+        assert details["n_tied_at_cutoff_truth"] == 25
+        assert details["n_tied_at_cutoff_quality"] == 1
     assert verdict(SPECS["H1c"], result) == "supported"
 
 
 def test_h1c_needs_at_least_two_summaries():
     result = srq1.h1c(_with_records([_whole(0, 1.0, 0.5)]))
     assert result.point is None and result.p is None
+    assert result.details["cutoff_truth"] is None
+    assert result.details["cutoff_quality"] is None
+    assert result.details["n_tied_at_cutoff_truth"] == 0
+    assert result.details["n_tied_at_cutoff_quality"] == 0
     assert verdict(SPECS["H1c"], result) == "inconclusive"
 
 
