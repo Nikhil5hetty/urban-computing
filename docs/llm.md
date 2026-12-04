@@ -67,6 +67,18 @@ job needs no CUDA or cuDNN module loads. Transformers generates from the cached 
 on the allocated GPU with Hugging Face offline mode enabled.
 [UBELIX PyTorch setup](https://hpc-unibe-ch.github.io/software/packages/pytorch/).
 
+UBELIX rejects a job that requests `--mem` without `--nodes`, so the script requests
+one node and one task. If an unauthenticated model download stalls, set
+`HF_HUB_DISABLE_XET=1` before `snapshot_download` to use plain HTTP downloads, which
+resume partial files. When the free GPU pool (`job_gratis`) is full, the same array
+can run on the free preemptable QoS, on the same GPU type. Preempted tasks are requeued
+and resume as described below.
+
+```bash
+sbatch --partition=gpu-invest --qos=job_gpu_preemptable --requeue --array=0-11%4 \
+    slurm/run_llm.sbatch
+```
+
 Submit the same array again to resume. Each task locks its output file and skips
 question IDs with complete records. It removes an unterminated final record before
 continuing. Use a fresh `--out-dir` for changes to the model revision, questions, dataset,
@@ -114,5 +126,14 @@ HF_HUB_OFFLINE=1 uv run --locked --offline --extra llm --extra dev \
     pytest -m gpu tests/test_prompts.py
 ```
 
-**TODO(verify, UC-040)** Record the GPU smoke result and completed Batch C job and row
-counts after the real UBELIX run.
+Batch C on UBELIX, 4–5 Dec 2026 (model revision `b946d40447b2b597999b9c86d44bee0b452c919f`):
+
+- GPU smoke test: 1 passed in 159 s on an NVIDIA GeForce RTX 4090 (driver 590.48.01).
+- Arrays 24531958 (tasks 6–11) and 24532429 (tasks 0–5) on `job_gpu_preemptable`: all 12
+  tasks completed with exit code 0 in 24–43 min each, including model loading (about 12 min for the two tasks on gnode32).
+- 6,480 rows (12 files × 540 unique question IDs), all generated on RTX 4090 GPUs.
+  `parse_status`: 6,436 `json`, 44 `invalid_json` (all at temperature 0.7).
+- Generation time per answer: mean 2.45 s, median 2.38 s, max 7.69 s.
+- Temperature 0.0: the three seeds produced identical raw output for all 540 questions in
+  both conditions, on different nodes.
+- Software: Python 3.11.18, torch 2.15.0+cu132, transformers 5.24.1, accelerate 1.16.0.
