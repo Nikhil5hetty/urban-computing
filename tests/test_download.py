@@ -1,5 +1,6 @@
 """Offline tests for the archive downloader and checksummed manifest."""
 
+import io
 import json
 import subprocess
 import sys
@@ -133,7 +134,7 @@ def test_cli_dry_run_and_verify(tmp_path, source):
     assert result.stdout.splitlines() == [
         "https://archive.opentransportdata.swiss/istdaten/2026/ist-daten-v2-2026-10.zip",
         "https://data.opentransportdata.swiss/dataset/39e5f264-257a-4f3f-bccc-5322c37058c5/"
-        "resource/38ae9c04-05e4-4420-8c56-250ac6f4eb2f/download/"
+        "resource/cda514e2-be34-48a7-b481-ad18cff2cb13/download/"
         "actual-date-swiss-service-point.csv",
     ]
     assert not list(tmp_path.iterdir())
@@ -144,3 +145,22 @@ def test_cli_dry_run_and_verify(tmp_path, source):
     bad = subprocess.run([*cli, "--verify"], capture_output=True, text=True, check=False)
     assert bad.returncode == 1
     assert "raw/ist-daten/2026-10-11_IstDaten.csv" in bad.stdout
+
+
+def test_fetch_identifies_the_project_and_uses_the_current_service_point_url(tmp_path, monkeypatch):
+    """Realdata batch A1: the portal returns 403 to Python's default client, and the
+    service-point resource id changed (old id is 404)."""
+    seen = {}
+
+    class Response(io.BytesIO):
+        headers = {"Content-Length": "3"}
+
+    def fake_urlopen(request, timeout):
+        seen["url"], seen["agent"] = request.full_url, request.get_header("User-agent")
+        return Response(b"abc")
+
+    monkeypatch.setattr(download, "urlopen", fake_urlopen)
+    download._fetch(download._SERVICE_URL, tmp_path / "x.csv")
+    assert (tmp_path / "x.csv").read_bytes() == b"abc"
+    assert seen["agent"].startswith("urban-computing-study/")
+    assert "cda514e2-be34-48a7-b481-ad18cff2cb13" in seen["url"]

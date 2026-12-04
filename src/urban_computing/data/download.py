@@ -8,18 +8,21 @@ import shutil
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path, PurePosixPath
 from tempfile import TemporaryDirectory
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
 from zipfile import ZipFile
 
 _ARCHIVE = "https://archive.opentransportdata.swiss/istdaten"
 _SERVICE_NAME = "actual-date-swiss-service-point.csv"
+# Resource id changed on the portal (old 38ae9c04-…, now 404); checked 4 Dec 2026.
 _SERVICE_URL = (
     "https://data.opentransportdata.swiss/dataset/39e5f264-257a-4f3f-bccc-5322c37058c5/"
-    "resource/38ae9c04-05e4-4420-8c56-250ac6f4eb2f/download/" + _SERVICE_NAME
+    "resource/cda514e2-be34-48a7-b481-ad18cff2cb13/download/" + _SERVICE_NAME
 )
 _SOURCE = "opentransportdata.swiss"
 _TERMS = "Open use. Must provide the source."
 _BUFFER_BYTES = 1024 * 1024
+# The portal answers 403 to Python's default client; identify the project honestly.
+_USER_AGENT = "urban-computing-study/1.0 (+https://github.com/Nikhil5hetty/urban-computing)"
 
 
 def _archive_url(month: str) -> str:
@@ -27,7 +30,8 @@ def _archive_url(month: str) -> str:
 
 
 def _fetch(url: str, target: Path) -> None:
-    with urlopen(url, timeout=120) as response, target.open("xb") as output:
+    request = Request(url, headers={"User-Agent": _USER_AGENT})
+    with urlopen(request, timeout=120) as response, target.open("xb") as output:
         shutil.copyfileobj(response, output, _BUFFER_BYTES)
         size = response.headers.get("Content-Length")
     if size is not None and target.stat().st_size != int(size):
