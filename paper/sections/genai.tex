@@ -3,16 +3,18 @@
 % the coding tools must go in a macro or a table (I6), not in this text.
 % TODO(verify): the author confirms the roles below and adds the tool versions.
 \section*{Declaration on the Use of Generative AI}
-Generative AI was used in three roles in this project.
+Generative AI was used in four roles in this project.
 
 \begin{itemize}
   \item \emph{Code.} All software of this study (data pipeline, fuzzy engine, assistant,
   evaluation, prototype and the scripts that build this paper) was written by coding
   agents, OpenAI Codex and Anthropic Claude Code, each working on separate, specified
-  tickets \placeholder{tool versions}. Every change was reviewed against its ticket and
-  merged by a human. The author defined the research questions, the pre-registered
-  hypotheses and the study design, and decided all open methodological choices, which are
-  recorded in \texttt{docs/decisions.md}.
+  tickets \placeholder{tool versions}.
+  \item \emph{Project management and code review.} A scheduled Claude-based agent wrote
+  the ticket specifications, reviewed every pull request against its ticket, and merged
+  most of them, under the author's supervision. The author defined the research
+  questions, the pre-registered hypotheses and the study design, and made all
+  methodological decisions, which are recorded in \texttt{docs/decisions.md}.
   \item \emph{Writing.} Drafts of the paper text, including this declaration, were written
   by Claude Code from the project's documents and results, then revised and approved by
   the author. All numbers in the text are generated from the results by code

@@ -58,7 +58,15 @@ DATA_TABLE = ROOT / "paper" / "tables" / "data_filters.tex"
 HYPOTHESIS_DETAILS = {
     "H1a": ("n_valid", "n_low_coverage", "n_small_n_valid"),
     "H1b": ("n_cases_not_small_n",),
-    "H1c": ("n_top", "n_overlap", "n_union", "n_tied_at_cutoff_truth"),
+    "H1c": (
+        "n_top",
+        "n_overlap",
+        "n_union",
+        "cutoff_truth",
+        "n_tied_at_cutoff_truth",
+        "cutoff_quality",
+        "n_tied_at_cutoff_quality",
+    ),  # fmt: skip
     "H2a": ("n_cells", "n_flips", "n_compared", "n_fallback"),
     "H2b": ("n_between",),
     "H3a": ("n_outputs", "n_claims", "n_unverifiable", "unverifiable_rate"),

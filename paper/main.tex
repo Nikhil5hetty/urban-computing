@@ -32,11 +32,12 @@ punctuality figures answer with a crisp rule and network-wide averages, while ch
 answer with vague words that nobody checks. We present a Swiss public-transport assistant
 whose explanations are fuzzy linguistic summaries computed from open operational data. Its
 decision word and explanation come from the same truth computation, so the explanation is
-faithful by construction. On one month of data at three hubs, we test three pre-registered
-questions. Using Hudec's quality measures, \HoneaPointPct{} of valid restricted summaries
-rest on too little data to describe a passenger's own trip. The official three-minute
-view and a view based on the passenger's transfer margin give different advice in
-\HtwoaPointPct{} of question cells. Auditing a local language model that phrases such
+faithful by construction. On one month of measured train arrivals across the Swiss
+network, with connections at three hubs, we test three pre-registered questions. By
+Hudec's coverage, \HoneaPointPct{} of valid restricted summaries cover too small a share
+of the network to count, although these local sentences are the ones about a passenger's
+own line. The official three-minute view and a view based on the passenger's transfer
+margin give different advice in \HtwoaPointPct{} of question cells. Auditing a local language model that phrases such
 answers, a crisp and a fuzzy checker disagree on \HthreecPointPct{} of its quantified
 claims. Fuzzy summaries can thus serve as a verifiable core for citizen-facing
 explanations.

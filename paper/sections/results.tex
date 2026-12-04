@@ -28,15 +28,20 @@ means.
 \end{table}
 
 \subsubsection{SRQ1: Is the answer about my trip?}
-\emph{H1a: valid but thin.} Among the restricted summaries that pass the validity
-threshold $v \ge \beta$ used by \citet{pincay2021}, we count those that fail Hudec's
-coverage condition, a coverage $C$ below one half \citep{hudec2018}. Of \HoneaNValid{} valid restricted
-summaries, \HoneaNLowCoverage{} have low coverage, a share of \HoneaPointPct{}
-(\CILevel{} Wilson interval \HoneaCIPct). The verdict is \emph{\HoneaVerdict}.
-\HoneaNSmallNValid{} of the valid summaries rest on fewer observations than the
-small-sample flag of the miner allows. For a passenger, such a sentence is true of the
-trains it describes, but it describes so few of them that it should not be read as a
-statement about their own trip.
+\emph{H1a: valid but local.} The summaries of SRQ1 are mined from the measured arrivals of
+the whole network. Among the restricted summaries that pass the validity threshold
+$v \ge \beta$ used by \citet{pincay2021}, we count those that fail Hudec's coverage
+condition, a coverage $C$ below one half \citep{hudec2018}. Coverage is the share of
+\emph{all} records of the segment, here the whole network, that support both the
+restriction and the summarizer. A summary about one line or one station can therefore
+rest on many trains and still have low coverage, because these trains are a small
+share of the network. Of \HoneaNValid{} valid restricted summaries, \HoneaNLowCoverage{}
+have low coverage, a share of \HoneaPointPct{} (\CILevel{} Wilson interval \HoneaCIPct).
+The verdict is \emph{\HoneaVerdict}. Few observations is a separate matter: \HoneaNSmallNValid{}
+of the valid summaries rest on fewer observations than the small-sample flag of the miner
+allows. For a passenger, the low-coverage summaries are often the interesting ones: they
+are the local sentences, about a line or a station, that a network-wide quality measure
+ranks down because they say little about the network as a whole.
 
 \emph{H1b: masking.} A network-wide summary masks local reality when an operator, region
 or line has a valid local summary with a different quantifier for the same summarizer.
@@ -48,8 +53,11 @@ phrased for a commuter, e.g.\ the network-wide sentence next to the local one.}
 
 \emph{H1c: ranking by quality.} We rank the restricted summaries once by validity $v$ and
 once by quality $Q_c$ and compare the two top-20 lists by Kendall's $\tau$-b on their union
-(D-030, proposed). The lists share \HonecNOverlap{} of \HonecNUnion{} summaries, and
-\HonecNTiedAtCutoffTruth{} summaries are tied at the validity cutoff. $\tau$ is
+(D-030, proposed). The lists share \HonecNOverlap{} of \HonecNUnion{} summaries.
+\HonecNTiedAtCutoffTruth{} summaries are tied at the validity cutoff of \HonecCutoffTruth{},
+and \HonecNTiedAtCutoffQuality{} at the quality cutoff of \HonecCutoffQuality{}.
+\placeholder{If the quality cutoff is zero on real data, the $Q_c$ top-20 is padded with
+summaries that $Q_c$ drops; qualify the reading of H1c accordingly.} $\tau$ is
 \HonecPoint{} (permutation $p$ \HonecP), so the verdict is \emph{\HonecVerdict}. In a
 citizen-facing tool the ranking decides which sentences are shown first, so this
 hypothesis asks whether quality changes what a passenger reads.
