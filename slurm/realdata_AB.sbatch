@@ -1,5 +1,5 @@
 #!/bin/bash
-# Real-data batches A3-A7 and B1-B2 (docs/REALDATA_RUNS.md). Not tracked in git.
+# Real-data batches A3-A7 and B1-B2 (docs/REALDATA_RUNS.md), as run on UBELIX on 4 Dec 2026.
 #SBATCH --job-name=uc-realdata-AB
 #SBATCH --partition=epyc2
 #SBATCH --nodes=1
