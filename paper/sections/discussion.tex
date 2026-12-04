@@ -1,10 +1,96 @@
-% UC-072: Discussion and limitations.
+% UC-072: Discussion and limitations. Verdict-dependent statements use the \...Verdict
+% macros so the text stays true to results.json; no hand-typed numbers (I6).
 \section{Discussion}
 \label{sec:discussion}
-\placeholder{UC-072.}
+
+The main research question asks whether fuzzy linguistic summaries can be the
+explainable core of a citizen-facing assistant for Swiss public transport. The prototype
+answers it constructively, independent of the verdicts in Table~\ref{tab:hypotheses}: the
+decision word and the sentences that explain it come from one truth computation, and
+invariant I4 confirms for every answer of the evaluation that each stated truth can be
+recomputed from the data (I4: \IfourStatus). The three sub-questions test what this core
+adds over the alternatives a citizen has today.
+
+\subsubsection*{For citizens}
+SRQ1 asks whether the answer is about the passenger's own trip. The coverage test (H1a:
+\HoneaVerdict) addresses a risk that validity alone hides: a sentence can be perfectly
+true of a handful of trains. Showing the number of observations next to every sentence,
+as the prototype does, lets the passenger see this, but only quality measures let the
+assistant act on it when it chooses which sentences to show (H1c: \HonecVerdict). The
+masking test (H1b: \HonebVerdict) concerns the opposite error, a network-wide statement
+that is valid on average but wrong for one line or region. SRQ2 makes the same point for
+decisions (H2a: \HtwoaVerdict; H2b: \HtwobVerdict). The official three-minute rule is
+precise but answers a question about the network, while the passenger's question depends
+on their margin. Wherever the two views give different words, a citizen who relies on the
+official figure receives advice that does not fit their situation.
+
+\subsubsection*{For operators and open-data portals}
+The official punctuality figure and the perception-aware view are not in competition: both
+are computed from the same open data, and the assistant shows them side by side. For
+operators, the perception-aware view is a way to publish reliability as passengers
+experience it without changing the official definition. For open-data portals the study is
+an example of what the measured REAL times enable, and of what they cannot: connections
+must be reconstructed, because no table of planned connections is published, and REAL
+coverage differs between operators (Section~\ref{sec:limitations}). A published table of
+planned connections would remove the largest assumption of SRQ2.
+
+\subsubsection*{For chatbots}
+SRQ3 tests whether a language model phrasing such answers stays truthful. H3a
+(\HthreeaVerdict) measures how often the model's quantified claims are false when it sees
+only statistics, and H3b (\HthreebVerdict) whether grounding it in the fuzzy sentences
+helps. The checker comparison (H3c: \HthreecVerdict) concerns the audit itself. A crisp
+checker in the style of \citet{eida2026} turns ``most'' into a strict majority, so a claim
+just below the cut-off is false and one just above it is true. The fuzzy checker grades
+such borderline claims, which is where a citizen would also hesitate. Independent of the
+verdicts, the audit shows that the truth computation of the assistant can serve as a
+checker for text it did not write.
+
+\subsubsection*{The three-word vocabulary}
+The assistant states the share of missed connections with one of three core quantifiers
+(\emph{few}, \emph{about half}, \emph{most}) only if that sentence is true to at least
+$\beta$. Between the quantifiers there are gaps where none of them is true enough, and the
+assistant then states the measured share instead (D-029). This happened in
+\IfourVocabularyGapAnswers{} of the \IfourAnswers{} answers of the evaluation
+(\IfourVocabularyGapPct). The fallback keeps every answer truthful, but it shows a
+limitation of a three-word vocabulary for decisions: in these answers, the words that make
+summaries readable could not carry the message, and a number had to.
+
+\subsubsection*{Relation to the baseline}
+\citet[§5]{pincay2021} name two extensions of their traffic summaries as future work:
+combining validity with existing quality measures in the sense of Hudec et al., and
+checking validity by region to see whether the data distribution skews the summaries. H1a
+and H1c implement the first, and H1b the second, on public-transport instead of road
+traffic data. Our quantifier breakpoints differ from those in their figure (D-028), so our
+numbers are not a reproduction of theirs; the methodological baseline uses their curves.
 
 \section{Limitations}
 \label{sec:limitations}
-\placeholder{UC-072: reconstructed connections and minimum transfer time (D-009), one
-month of data, one language model family, no user study (D-004), exploratory tests without
-multiplicity correction.}
+\begin{itemize}
+  \item \emph{Measured times only.} We count an arrival only if its status is REAL. The
+  share of REAL times differs between operators, so lines of operators with low coverage
+  are represented by fewer observations, and some may be missing from the per-operator
+  results of SRQ1. The share per operator is reported in \texttt{docs/data-quality.md}.
+  \item \emph{Reconstructed connections.} Connections are pairs of arriving and departing
+  trains with a planned gap of two to fifteen minutes, not the connections the operators
+  plan, and the minimum transfer time of two minutes is an assumption (D-009). SRQ2
+  connections exclude pairs with a cancelled feeder train, and pairs that touch the
+  repeated hour of 25 October 2026 are treated as unknown (D-025).
+  \item \emph{No passenger counts.} Every train counts once. A summary about a line says
+  nothing about how many passengers each train carried, so ``few of your connections'' is
+  about connections, not about passengers.
+  \item \emph{One month, three hubs.} The study covers 28 days in October and three hubs.
+  Seasonal effects and smaller stations are outside its scope.
+  \item \emph{One language model.} SRQ3 uses a single open model, \texttt{\LlmModelId},
+  with two prompt conditions. Other models may phrase claims differently.
+  \item \emph{Perception motivated from abroad.} The perception-aware view is motivated by
+  passenger research from Great Britain \citep{transportfocus2015}. No Swiss perception data
+  exists for our purpose, and the margin is a quantity the passenger knows rather than an
+  estimate of how they perceive delay.
+  \item \emph{No user study.} Following D-004, we collected no new data from people. Our
+  claims concern explanations that can be verified, not whether citizens understand or
+  trust them.
+  \item \emph{Exploratory tests.} The hypotheses were pre-registered, but the eight tests
+  are reported without a correction for multiple testing. The H1c comparison was adapted
+  to tied validity scores after the pre-registration (D-030, proposed), before any real
+  data was analysed.
+\end{itemize}

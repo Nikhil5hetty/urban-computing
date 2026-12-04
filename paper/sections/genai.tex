@@ -1,5 +1,26 @@
 % UC-072: Declaration on the use of generative AI (Human-IST seminar guidelines).
+% The studied model's id comes from config/study.yaml via \LlmModelId. Version numbers of
+% the coding tools must go in a macro or a table (I6), not in this text.
+% TODO(verify): the author confirms the roles below and adds the tool versions.
 \section*{Declaration on the Use of Generative AI}
-\placeholder{UC-072: which tools were used for what (code written by coding agents and
-reviewed by the author; paper drafting), and the author's responsibility. Model names
-with version numbers go in a macro or a table (invariant I6).}
+Generative AI was used in three roles in this project.
+
+\begin{itemize}
+  \item \emph{Code.} All software of this study (data pipeline, fuzzy engine, assistant,
+  evaluation, prototype and the scripts that build this paper) was written by coding
+  agents, OpenAI Codex and Anthropic Claude Code, each working on separate, specified
+  tickets \placeholder{tool versions}. Every change was reviewed against its ticket and
+  merged by a human. The author defined the research questions, the pre-registered
+  hypotheses and the study design, and decided all open methodological choices, which are
+  recorded in \texttt{docs/decisions.md}.
+  \item \emph{Writing.} Drafts of the paper text, including this declaration, were written
+  by Claude Code from the project's documents and results, then revised and approved by
+  the author. All numbers in the text are generated from the results by code
+  (invariant I6).
+  \item \emph{Object of study.} The language model \texttt{\LlmModelId} (revision
+  \texttt{\LlmRevision}) is not a writing aid but the subject of SRQ3. It was run locally
+  on the UBELIX cluster of the University of Bern.
+\end{itemize}
+
+Every cited source is recorded with its verification status in \texttt{docs/literature.md}.
+The author takes full responsibility for the content of this paper.

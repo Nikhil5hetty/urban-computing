@@ -1,6 +1,11 @@
 % UC-072: Empirical study, part 2 (SRQ1-SRQ3). Numbers ONLY via numbers.tex macros.
+% Verdicts are always the \...Verdict macros, never typed, so they match results.json.
 \subsection{Results}
 \label{sec:results}
+
+Table~\ref{tab:hypotheses} summarises the eight hypotheses. The subsections below give, for
+each sub-question, the hypothesis, its metric, the verdict and a citizen's view of what it
+means.
 
 \begin{table}[h]
   \caption{Pre-registered hypotheses (eval/hypotheses.yaml): estimate, \CILevel{} confidence
@@ -23,10 +28,70 @@
 \end{table}
 
 \subsubsection{SRQ1: Is the answer about my trip?}
-\placeholder{UC-072.}
+\emph{H1a: valid but thin.} Among the restricted summaries that pass the validity
+threshold $v \ge \beta$ used by \citet{pincay2021}, we count those that fail Hudec's
+coverage condition, a coverage $C$ below one half \citep{hudec2018}. Of \HoneaNValid{} valid restricted
+summaries, \HoneaNLowCoverage{} have low coverage, a share of \HoneaPointPct{}
+(\CILevel{} Wilson interval \HoneaCIPct). The verdict is \emph{\HoneaVerdict}.
+\HoneaNSmallNValid{} of the valid summaries rest on fewer observations than the
+small-sample flag of the miner allows. For a passenger, such a sentence is true of the
+trains it describes, but it describes so few of them that it should not be read as a
+statement about their own trip.
+
+\emph{H1b: masking.} A network-wide summary masks local reality when an operator, region
+or line has a valid local summary with a different quantifier for the same summarizer.
+We count the cases that occur in both halves of the study period. The count is
+\HonebValue{}, so the verdict is \emph{\HonebVerdict}. Of these cases,
+\HonebNCasesNotSmallN{} rest on samples above the small-sample flag in both halves.
+\placeholder{Real data: one masking case from results/tables/srq1\_masking\_cases.csv,
+phrased for a commuter, e.g.\ the network-wide sentence next to the local one.}
+
+\emph{H1c: ranking by quality.} We rank the restricted summaries once by validity $v$ and
+once by quality $Q_c$ and compare the two top-20 lists by Kendall's $\tau$-b on their union
+(D-030, proposed). The lists share \HonecNOverlap{} of \HonecNUnion{} summaries, and
+\HonecNTiedAtCutoffTruth{} summaries are tied at the validity cutoff. $\tau$ is
+\HonecPoint{} (permutation $p$ \HonecP), so the verdict is \emph{\HonecVerdict}. In a
+citizen-facing tool the ranking decides which sentences are shown first, so this
+hypothesis asks whether quality changes what a passenger reads.
 
 \subsubsection{SRQ2: At risk for whom?}
-\placeholder{UC-072.}
+For each cell of the fixed question set (hub, arriving and departing line, time band, days
+and margin), we compare the official view's decision word with the perception-aware one.
+The official view applies the three-minute rule to the arriving line and ignores the
+margin; the perception-aware view uses the passenger's personal slack on the observed
+connections. \emph{H2a} counts the cells where the two words differ. Of \HtwoaNCells{}
+cells, \HtwoaNFlips{} flip, a share of \HtwoaPointPct{} (\CILevel{} Wilson interval
+\HtwoaCIPct); \HtwoaNFallback{} answers fell back to the arriving line's arrivals because
+fewer than twenty connections matched. The verdict is \emph{\HtwoaVerdict}.
+
+\emph{H2b} asks whether the flips concentrate on short margins. The difference between the
+flip rates for margins of at most four and at least six minutes is \HtwobPoint{} (Fisher
+exact test, $p$ \HtwobP), and the verdict is \emph{\HtwobVerdict}. For a passenger, a flip
+means that the official figure and their own situation give different advice: a train that
+is punctual by the official rule can still be too late for a short change, and a train that
+is officially late can still be fine for a long one. \placeholder{Real data: one flip from
+results/tables/srq2\_examples.csv, phrased for a commuter.}
 
 \subsubsection{SRQ3: Can I trust the chatbot?}
-\placeholder{UC-072.}
+The language model \texttt{\LlmModelId} answered the questions in two conditions: with
+summary statistics only, and grounded in the assistant's fuzzy decision and explanation
+sentences (Section~\ref{sec:concept}). It produced \HthreeaNOutputs{} answers with
+\HthreeaNClaims{} quantified claims; \HthreeaUnverifiableRatePct{} of the claims could not
+be checked against the data (\HthreeaNUnverifiable{} claims).
+
+\emph{H3a.} With statistics only, \HthreeaPointPct{} of the checkable claims are fuzzily
+false, that is, have a truth below one half (\CILevel{} Wilson interval \HthreeaCIPct). The
+verdict is \emph{\HthreeaVerdict}.
+
+\emph{H3b.} Grounding the prompt in the fuzzy sentences changes the false share by
+\HthreebPoint{} (McNemar $p$ \HthreebP, over \HthreebNPairedQuestions{} paired questions;
+Wilcoxon $p$ on the per-question mean truth \HthreebWilcoxonP). The verdict is
+\emph{\HthreebVerdict}.
+
+\emph{H3c.} On the same claims, the crisp Stat-to-Text style checker \citep{eida2026} and
+our fuzzy checker disagree on \HthreecNDisagreements{} of \HthreecNCompared{} comparable
+claims, a share of \HthreecPointPct{} (\CILevel{} Wilson interval \HthreecCIPct). In
+\HthreecCrispFalseFuzzyTrue{} cases the crisp checker calls a claim false that the fuzzy
+checker accepts, and in \HthreecCrispTrueFuzzyFalse{} cases the reverse. The verdict is
+\emph{\HthreecVerdict}. \placeholder{Real data: one disagreement from
+results/tables/srq3\_examples.csv, with the claim, both verdicts and the measured share.}

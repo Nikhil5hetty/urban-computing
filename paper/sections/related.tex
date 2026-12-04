@@ -1,8 +1,7 @@
 % UC-071: Background and related work. Cite only entries verified in docs/literature.md.
 % Sources marked "verified (metadata)" are cited only for what docs/literature.md records
 % next to them (e.g. "as attributed by ...").
-% TODO(verify): add verified entries for Zadeh's computing with words and Mendel's
-% Perceptual Computer to docs/literature.md, then cite them in Section 2.1.
+% zadeh1996 (CWW) and mendel2010 (Per-C, cited by name only: verified metadata).
 % Pincay 2022 (issue #53 open): claim only what pincay2021 §5 states.
 \section{Background and Related Work}
 \label{sec:related}
@@ -14,9 +13,10 @@ models. A fifth, smaller strand concerns how passengers perceive punctuality.
 
 \subsection{Computing with Words in Citizen-Facing Systems}
 \label{sec:rw-cww}
-Computing with words (CWW) treats words as the objects of computation: their meaning is a
-fuzzy set, and a system reasons with these meanings instead of with crisp categories. A
-common way to structure such a system is the architecture of the Perceptual Computer, in
+Computing with words (CWW) treats words as the objects of computation \citep{zadeh1996}:
+their meaning is a fuzzy set, and a system reasons with these meanings instead of with
+crisp categories. A common way to structure such a system is the architecture of the
+Perceptual Computer \citep{mendel2010}, in
 which an \emph{encoder} turns inputs into fuzzy sets, a \emph{CWW engine} computes with
 them, and a \emph{decoder} turns the result back into words a person can act on. Our
 assistant follows this structure (Section~\ref{sec:concept}).
