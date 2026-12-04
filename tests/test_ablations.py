@@ -1,13 +1,16 @@
 """UC-054: ablations run from config / vocabulary overrides and flag verdict changes."""
 
+from datetime import date
 from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
+import pandas as pd
 import pytest
 import yaml
 
-from urban_computing.evaluation import ablations, registry
+from tests import factories
+from urban_computing.evaluation import ablations, registry, srq1
 from urban_computing.evaluation.registry import Context, Result
 from urban_computing.fuzzy.vocabulary import load_vocabulary, vocabulary_from_dict
 from urban_computing.llm.checkers import crisp_intervals
@@ -107,6 +110,8 @@ def test_overrides_reach_the_experiments_and_flag_verdict_changes(fake_experimen
     assert (beta["baseline_verdict"], beta["verdict"]) == ("supported", "not_supported")
     assert beta["verdict_changes"] is True
     assert by[("tnorm", "min", "H1a")]["verdict_changes"] is False
+    assert by[("tnorm", "min", "H1a")]["note"] == ablations.CRISP_TNORM_NOTE
+    assert beta["note"] == ""
 
     assert by[("min_transfer", "1", "H2a")]["verdict_changes"] is False
     assert by[("min_transfer", "4", "H2a")]["verdict"] == "not_supported"
@@ -135,3 +140,31 @@ def test_temperature_ablation_keeps_only_that_temperature(monkeypatch):
     study = ablations._temperature_runs(base, 0.0)
     assert [r.name for r in study.runs] == [0, 2]
     assert study.missing_primary_completions == [("stats_only", 0.0, 2, "q2")]
+
+
+def test_tnorm_preserves_srq1_results_on_factory_arrivals():
+    delays = [0.0, 2.0, 2.5, 3.0, 4.0, 6.0, 8.5, 9.0, 10.0, 12.0] * 4
+    arrivals = pd.concat(
+        [
+            factories.arrivals(delays, operating_day=day, line=line, every_min=1)
+            for day in (date(2026, 10, 5), date(2026, 10, 16))
+            for line in ("IC1", "IR16")
+        ],
+        ignore_index=True,
+    )
+    config = _config()
+    config["evaluation"]["bootstrap_resamples"] = 19
+    base = Context(
+        config, True, {"vocabulary": str(VOCAB)}, config["study"]["seed"],
+        cache={"i4_tables": (arrivals, None, None)},
+    )  # fmt: skip
+    tnorm = next(setting for setting in ablations.ablations(config) if setting.name == "tnorm")
+    experiments = (srq1.h1a, srq1.h1b, srq1.h1c)
+    assert base.config["mining"]["tnorm"] == "product"
+    baseline = [experiment(base) for experiment in experiments]
+    assert baseline[0].point is not None
+    assert baseline[1].value is not None
+    assert baseline[2].point is not None
+    with ablations._context(base, tnorm) as variant:
+        assert variant.config["mining"]["tnorm"] == "min"
+        assert [experiment(variant) for experiment in experiments] == baseline

@@ -21,6 +21,10 @@ eval/hypotheses.yaml would change ("verdict_changes"). Runtimes go to a separate
 Runtime: one re-run of the affected experiments per setting, so the full table costs about
 (number of settings) × (runtime of those experiments); `ablations_runtime.csv` records the
 seconds per setting.
+
+SRQ1 uses crisp (0/1) restrictions. Product and minimum both return zero outside the
+restriction and the original summarizer membership inside it. H1a–H1c therefore coincide
+by construction. The t-norm rows serve only as a consistency check.
 """
 
 from __future__ import annotations
@@ -44,6 +48,7 @@ SRQ1 = ("H1a", "H1b", "H1c")
 SRQ2 = ("H2a", "H2b")
 SRQ3 = ("H3a", "H3b", "H3c")
 DELAY_ATTRIBUTE = "arrival_delay_minutes"
+CRISP_TNORM_NOTE = "Consistency check only. SRQ1 uses crisp restrictions, so product and min agree."
 
 
 @dataclass(frozen=True)
@@ -56,6 +61,7 @@ class Ablation:
     overrides: dict[str, Any] | None = None
     vocab_edit: Callable[[dict], dict] | None = None
     temperature: float | None = None  # LLM ablation: keep completions of this temperature
+    note: str = ""
 
 
 def merge(base: dict, overrides: dict) -> dict:
@@ -92,7 +98,7 @@ def with_extended_quantifiers(vocab: dict) -> dict:
 def ablations(config: dict) -> list[Ablation]:
     """All ablation settings for this study config (settings equal to the default are skipped)."""
     mining, connections = config["mining"], config["connections"]
-    out = [Ablation("tnorm", "min", SRQ1, {"mining": {"tnorm": "min"}})]
+    out = [Ablation("tnorm", "min", SRQ1, {"mining": {"tnorm": "min"}}, note=CRISP_TNORM_NOTE)]
     out += [
         Ablation("beta", f"{b:g}", SRQ1, {"mining": {"beta": b}})
         for b in (0.5, 0.6, 0.7)
@@ -202,6 +208,7 @@ def _rows(ctx: Context) -> tuple[list[dict], list[dict]]:
                         "baseline_verdict": base_verdict,
                         "verdict": new_verdict,
                         "verdict_changes": new_verdict != base_verdict,
+                        "note": ablation.note,
                     }
                 )
         runtimes.append(
