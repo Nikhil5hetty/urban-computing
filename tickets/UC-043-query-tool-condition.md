@@ -3,7 +3,7 @@ id: UC-043
 title: "Stretch: LLM with a query tool (writes DuckDB SQL)"
 epic: llm
 milestone: M3
-status: todo
+status: blocked
 owner: agent
 estimate_h: 4
 depends_on: [UC-040]        # hard: needs merged code
@@ -26,3 +26,9 @@ Answers the objection "chatbots can query the data themselves".
 
 ## Tests
 `tests/test_query_tool.py` with mock LLM.
+
+## Blocker
+
+Scope. The ticket requires M2 to be complete by 2 December 2026. M2 includes
+computing the SRQ1 results, and its implementation (UC-050, PR #65) merged
+on 4 December. The query-tool condition is outside the submission scope.
