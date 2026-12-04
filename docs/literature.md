@@ -13,7 +13,7 @@
 | Key | Reference | Use | Status |
 |---|---|---|---|
 | pincay2021 | Pincay, J., Portmann, E., Terán, L. (2021). Mining Linguistic Summaries in Traffic. IJCCI 2021, Vol. 1: FCTA, SciTePress, 169–176. DOI 10.5220/0010650100003063 (CC BY-NC-ND 4.0) | baseline method; validity Eq. (2) p. 170; β = 0.6 and quantifier curves (Fig. 2) p. 172; future work = quality measures, regions (§5, p. 175) | verified (full text, incl. Fig. 2) |
-| pincay2022 | Pincay Nieves, J. (2022). Fuzzifying Geospatial Traffic Data to Convey Information. In *Smart Urban Logistics: Improving Delivery Services by Computational Intelligence*, Fuzzy Management Methods, Springer, 59–87. DOI 10.1007/978-3-031-16704-1_4 | related work: validity-only linguistic summaries of Swiss highway incidents and Bern traffic criticality (β = 0.6, no restriction R, §4.2.3.2, pp. 77–78); summaries of single highways and dayparts mined separately, not compared with the network-wide ones (pp. 80–81); 20-person survey: summaries helpful but not detailed enough (§4.2.6, pp. 83–84); no coverage, quality measure or regional validity (see below) | verified (full text of ch. 4, PDF supplied to the PM, 4 Dec 2026; issue #53) |
+| pincay2022 | Pincay Nieves, J. (2022). Fuzzifying Geospatial Traffic Data to Convey Information. In *Smart Urban Logistics: Improving Delivery Services by Computational Intelligence*, Fuzzy Management Methods, Springer, 59–87. DOI 10.1007/978-3-031-16704-1_4 | related work: validity-only linguistic summaries of Swiss highway incidents and Bern traffic criticality (β = 0.6, §4.2.3.2, pp. 77–78; no restriction R for the incident data, p. 78); summaries of single highways and dayparts mined separately, with no comparison to the network-wide ones beyond noting that the daypart summaries were "almost the same" (pp. 80–81); 20-person survey: summaries helpful but not detailed enough (§4.2.6, pp. 83–84); no coverage, quality measure or regional validity (see below) | verified (full text of ch. 4, PDF supplied to the PM, 4 Dec 2026; issue #53) |
 | pincay2026 | Pincay, J., Mancera, J., Walther, J., Terán, L. (2026). From Structured Data to Semantic Insight: A Hybrid ML Framework for Swiss Traffic Safety Analysis. ICEDEG 2026, 419–425 | related Swiss traffic + local LLM work | verified (abstract); DOI not found (not in OpenAlex on 27 Nov 2026) |
 | hudec2018 | Hudec, M., Bednárová, E., Holzinger, A. (2018). Augmenting statistical data dissemination by short quantified sentences of natural language. J. Official Statistics 34(4), 981–1010. DOI 10.2478/jos-2018-0048 (open access, CC BY-NC-ND 3.0) | validity Eqs. (5)–(8) p. 986; **Qc = t(v, C) if C ≥ 0.5, else 0**, Eq. (9) p. 987; coverage Eqs. (A.3)–(A.4) with suggested r1 = 0.02, r2 = 0.15, p. 1002 | verified (full text, PDF supplied by Nikhil) |
 | hudec2017 | Hudec, M. (2017). Merging Validity and Coverage for Measuring Quality of Data Summaries. In *Information Technology and Computational Physics*, Advances in Intelligent Systems and Computing, Springer, 71–85. DOI 10.1007/978-3-319-44260-0_5 | origin of the validity-coverage merge; cited only as attributed by hudec2018 Eq. (9) and hudec2022 p. 333 | verified (metadata); body paywalled, optional to read |
@@ -61,18 +61,18 @@ Page numbers are the printed book pages.
 - **Local subsets, but no regional validity.** Summaries were also mined for subsets: for
   one highway (A12, three example summaries with their validity, p. 80) and, for the Bern
   criticality data, for each daypart, where "the valid summaries were almost the same for
-  each daypart" (p. 81). These are separate minings of a subset, not restricted summaries,
-  and they are not compared with the network-wide summaries. There is no regional quality
-  measure and no masking analysis.
+  each daypart" (p. 81). These are separate minings of a subset, not restricted summaries.
+  Apart from that one-sentence remark on the dayparts, the local summaries are not compared
+  with the network-wide ones. There is no regional quality measure and no masking analysis.
 - **"Region" in the chapter means traffic zones, not summary quality.** §4.1 scores the
   traffic criticality of geohash zones in Bern with an interval type-2 fuzzy system (the
   IFSA-EUSFLAT 2021 paper, DOI 10.2991/asum.k.210827.061). Its future work concerns
   handling "the uncertainty of data of larger regions", possibly with region-specific
   inference systems (p. 74). That is about the criticality score, not about linguistic
   summaries.
-- **User evaluation.** Twenty people without traffic-analysis experience compared the maps
-  with and without summaries (§4.2.6, p. 83). Most found the summaries helpful, but about
-  60 % said they "could be more informative if they were more detailed", and the author
+- **User evaluation.** Twenty respondents, 95 % of whom reported no experience with
+  traffic-data analysis, compared the maps with and without summaries (§4.2.6, p. 83). Most
+  found the summaries helpful, but about 60 % said they "could be more informative if they were more detailed", and the author
   concludes that they were "not detailed enough to have a deep understanding of the data"
   (p. 84). This supports the motivation for local summaries about a passenger's own trip,
   but it is about perceived usefulness, not about quality measures.

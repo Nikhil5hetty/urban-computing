@@ -66,10 +66,11 @@ two extensions as future work: combining validity with existing quality measures
 sense of Hudec et al., and checking validity by region, to see whether the data distribution
 skews the summaries \citep[§5]{pincay2021}. A later book chapter of the same line of work
 applies the same validity-only mining to Swiss highway incidents and to traffic
-criticality in Bern, also for single highways and times of day, but it neither uses a
-quality measure nor compares the local summaries with the network-wide ones
+criticality in Bern, also for single highways and times of day. It uses no quality measure,
+and beyond noting that the summaries of the different times of day were almost the same, it
+does not compare the local summaries with the network-wide ones
 \citep[pp.~77--81]{pincay2022}. Its users found the summaries helpful but not detailed enough
-\citep[pp.~83--84]{pincay2022}, which motivates summaries about a passenger's own trip. The
+\citep[pp.~83--84]{pincay2022}, a gap that summaries about a passenger's own trip address. The
 same group has also worked on Swiss traffic safety analysis combining machine
 learning and a local language model \citep{pincay2026}. Our work transfers the approach to
 public transport and implements both extensions named in \citet{pincay2021}; we use their
@@ -115,7 +116,7 @@ their own time to change trains.
 \label{sec:rw-position}
 Taken together, linguistic summaries with quality measures exist for official statistics
 and maps \citep{hudec2018,hudec2022}, linguistic summaries of traffic exist without them
-\citep{pincay2021}, linguistic summaries explain other models \citep{plenary2022} and are
+\citep{pincay2021,pincay2022}, linguistic summaries explain other models \citep{plenary2022} and are
 themselves made explainable \citep{wrede2023},
 and quantified statements of language models are verified crisply \citep{eida2026}. This
 paper connects these strands in one citizen-facing artefact: summaries with Hudec's quality
