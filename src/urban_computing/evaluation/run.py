@@ -208,13 +208,21 @@ def _evaluate(ctx: Context, specs: dict, only: str | None, out: Path) -> tuple[d
     required = _SAMPLE_INVARIANTS if ctx.sample else _REAL_INVARIANTS
     gates = {"I1": _analytical_truth, "I2": _simpful_memberships, "I3": _manifest}
     gates.update(registry.INVARIANTS)
-    invariants, failures, missing = {}, {}, []
+    invariants, failures, missing, invariant_details = {}, {}, [], {}
     for key in required:
         if key not in gates:
             missing.append(key)
             continue
         result = gates[key](ctx)
         invariants[key] = "pass" if result.passed else "fail"
+        # Scalar details only (counts, shares), e.g. I4 `vocabulary_gap_answers`, so the
+        # paper can report them through numbers.tex macros (UC-072).
+        invariant_details[key] = {
+            name: value
+            for name, value in (result.details or {}).items()
+            if isinstance(value, (int, float, np.integer, np.floating))
+            and not isinstance(value, bool)
+        }
         if not result.passed:
             failures[key] = result.details
 
@@ -264,7 +272,13 @@ def _evaluate(ctx: Context, specs: dict, only: str | None, out: Path) -> tuple[d
         )
         suffix = f" ({metrics})" if metrics else ""
         lines.append(f"- {key} {result['verdict']}{suffix}")
-    return {"hypotheses": hypotheses, "invariants": invariants, "tables": tables}, "\n".join(lines)
+    results = {
+        "hypotheses": hypotheses,
+        "invariants": invariants,
+        "invariant_details": invariant_details,
+        "tables": tables,
+    }
+    return results, "\n".join(lines)
 
 
 def run(config_path: Path, *, sample: bool = False, only: str | None = None) -> dict:

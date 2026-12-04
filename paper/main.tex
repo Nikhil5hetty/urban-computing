@@ -25,20 +25,22 @@ Swiss Public-Transport Assistant}
   \city{Fribourg}
   \country{Switzerland}}
 
-% UC-072 writes the final abstract (about 150 words) once the results exist.
+% UC-072: abstract (about 150 words). Results only via numbers.tex macros (I6).
 \begin{abstract}
-Commuters ask simple questions about their own trips: is my connection reliable, and how
-late is my train usually? Official punctuality figures answer with a crisp rule and
-network-wide averages, while chatbots answer with vague words that nobody checks. We
-present a citizen-facing assistant for Swiss public transport whose explanations are fuzzy
-linguistic summaries computed from open operational data. The decision word shown to the
-passenger and its explanation come from the same truth computation, so the explanation is
-faithful by construction. Using the quality measures of Hudec and colleagues, we test which
-summaries still hold for a passenger's own line, station and time of day, and how often
-network-wide statements hide local reality. We compare the official crisp view with a view
-based on the passenger's own transfer margin. Finally, we audit a local large language
-model that phrases such answers, scoring its quantified claims with a crisp and a fuzzy
-checker. \placeholder{Key results with numbers from numbers.tex, UC-072.}
+Commuters ask simple questions about their own trips: is my connection reliable? Official
+punctuality figures answer with a crisp rule and network-wide averages, while chatbots
+answer with vague words that nobody checks. We present a Swiss public-transport assistant
+whose explanations are fuzzy linguistic summaries computed from open operational data. Its
+decision word and explanation come from the same truth computation, so the explanation is
+faithful by construction. On one month of measured train arrivals across the Swiss
+network, with connections at three hubs, we test three pre-registered questions. By
+Hudec's coverage, \HoneaPointPct{} of valid restricted summaries cover too small a share
+of the network to count, although these local sentences are the ones about a passenger's
+own line. The official three-minute view and a view based on the passenger's transfer
+margin give different advice in \HtwoaPointPct{} of question cells. Auditing a local language model that phrases such
+answers, a crisp and a fuzzy checker disagree on \HthreecPointPct{} of its quantified
+claims. Fuzzy summaries can thus serve as a verifiable core for citizen-facing
+explanations.
 \end{abstract}
 
 \keywords{computing with words, fuzzy linguistic summaries, explainability, public

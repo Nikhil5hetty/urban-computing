@@ -55,7 +55,8 @@ def test_schema_and_reproducibility(workspace):
     assert first == second
 
     preregistration = yaml.safe_load(Path("eval/hypotheses.yaml").read_text())
-    assert set(first) == {"hypotheses", "invariants", "tables", "meta"}
+    assert set(first) == {"hypotheses", "invariants", "invariant_details", "tables", "meta"}
+    assert set(first["invariant_details"]) == set(first["invariants"])
     assert set(first["hypotheses"]) == {spec["id"] for spec in preregistration["hypotheses"]}
     assert first["invariants"] == {"I1": "pass", "I2": "pass", "I4": "pass", "I5": "pass"}
     assert first["hypotheses"]["H1a"] == {

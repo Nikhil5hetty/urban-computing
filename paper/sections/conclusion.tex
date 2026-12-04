@@ -1,4 +1,22 @@
-% UC-072: Conclusion.
+% UC-072: Conclusion. Verdicts via macros only (I6, results.json).
 \section{Conclusion}
 \label{sec:conclusion}
-\placeholder{UC-072.}
+
+We built a Swiss public-transport assistant whose answers are fuzzy linguistic summaries of
+open operational data. Its decision word and its explanation come from the same truth
+computation, so every sentence it shows can be recomputed, and the evaluation checks this
+for every answer (I4: \IfourStatus). On one month of measured train arrivals across the
+Swiss network, with connections at three hubs, we tested whether
+such summaries still hold for a passenger's own trip (SRQ1: H1a \HoneaVerdict, H1b
+\HonebVerdict, H1c \HonecVerdict), whether the official crisp view and a view based on the
+passenger's margin give the same advice (SRQ2: H2a \HtwoaVerdict, H2b \HtwobVerdict), and
+whether a language model that phrases such answers stays truthful (SRQ3: H3a
+\HthreeaVerdict, H3b \HthreebVerdict, H3c \HthreecVerdict).
+
+The broader lesson is that explainability and verifiability can be the same property. When
+the explanation is the model, the citizen does not have to trust a description of how a
+decision was made: they can see the sentence, how true it is and how many trains it rests
+on. Three directions follow from the limitations: planned connections published as open
+data would replace our reconstruction, a user study would test whether citizens read
+graded truth as intended, and a richer vocabulary would close the gaps where the assistant
+currently falls back to a measured share.
