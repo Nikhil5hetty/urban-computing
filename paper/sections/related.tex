@@ -57,13 +57,20 @@ measures we use for SRQ1.
 
 \subsection{Linguistic Summaries of Traffic Data}
 \label{sec:rw-traffic}
+% Issue #53 closed: pincay2022 verified in full text (docs/literature.md); the header note
+% above is superseded.
 \citet{pincay2021} mine linguistic summaries from road traffic data with the quantifiers
 \emph{few}, \emph{about half} and \emph{most}, a validity threshold for reporting a summary,
 and the Simpful library for fuzzy logic \citep{spolaor2020}. In their conclusion they name
 two extensions as future work: combining validity with existing quality measures in the
 sense of Hudec et al., and checking validity by region, to see whether the data distribution
-skews the summaries \citep[§5]{pincay2021}. The same group has continued with geospatial
-traffic data \citep{pincay2022} and with Swiss traffic safety analysis combining machine
+skews the summaries \citep[§5]{pincay2021}. A later book chapter of the same line of work
+applies the same validity-only mining to Swiss highway incidents and to traffic
+criticality in Bern, also for single highways and times of day, but it neither uses a
+quality measure nor compares the local summaries with the network-wide ones
+\citep[pp.~77--81]{pincay2022}. Its users found the summaries helpful but not detailed enough
+\citep[pp.~83--84]{pincay2022}, which motivates summaries about a passenger's own trip. The
+same group has also worked on Swiss traffic safety analysis combining machine
 learning and a local language model \citep{pincay2026}. Our work transfers the approach to
 public transport and implements both extensions named in \citet{pincay2021}; we use their
 configuration as a methodological baseline, not as a reproduction of their numbers, since
