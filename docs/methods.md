@@ -475,3 +475,21 @@ is v = μ_Q(p_fuzzy); the claim is fuzzily true if v ≥ 0.5 (`fuzzy_true`).
 side is undefined (claim status not ok, word not in the vocabulary, attribute or restriction
 column missing, no rows left, extended quantifier). Example (test): 52 % of arrivals fully
 late → crisp "most are late" true (0.52 > 0.5), fuzzy truth μ_most(0.52) = 0.06 < 0.5.
+
+## 7. Comparing the SRQ1 top-20 rankings (UC-050, D-030 proposed)
+
+Rank the whole-period restricted summaries with finite v and Qc separately by each score.
+Within either list, break tied scores lexicographically by segment, restriction, summarizer
+and quantifier. Take the union of the first 20 summaries under each ranking. For each list,
+retain its one-based positions and assign rank 21 to every summary present only in the other
+list. Compute Kendall τ-b of the two rank vectors and a seeded permutation p-value by
+shuffling one vector across the union. Report the overlap count alongside τ. Repeat for
+restrictions whose row share is at least r1. The statistic is undefined with fewer than
+two summaries.
+
+The union and treatment of items missing from a list follow the comparison setup in
+[Fagin, Kumar & Sivakumar (2003), §3 and §3.1, pp. 139–140](https://doi.org/10.1137/S0895480102412856).
+Here the rank vectors feed τ-b, a rank correlation, while their paper defines a family of
+Kendall distances with penalties for pairs missing from a list. The common tie-break is a
+study convention. When v saturates, the comparison measures which items the deterministic
+rankings surface, including sensitivity to the convention at the cutoff.

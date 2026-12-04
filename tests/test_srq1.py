@@ -176,6 +176,36 @@ def test_masking_table_lists_every_case(masking_ctx):
     assert table.name == "srq1_masking_cases"
     assert len(table.rows) == 6
     assert {row["family"] for row in table.rows} == {"operator", "line", "canton"}
+    assert all(not row["local_small_n"] for row in table.rows)
+
+
+def test_h1b_flags_small_samples_in_either_half_and_prefers_larger_examples(monkeypatch):
+    frames = []
+    for day, small_n in ((date(2026, 10, 5), 30), (date(2026, 10, 20), 5)):
+        frames.extend([
+            _arrivals(day, network=300),
+            factories.arrivals(
+                [12.0] * small_n, operating_day=day, line="A1", canton="SO",
+            ),
+        ])  # fmt: skip
+    arrivals = pd.concat(frames, ignore_index=True)
+    monkeypatch.setattr(srq1, "_i4_tables", lambda ctx: (arrivals, None, None))
+    ctx = _ctx()
+    result = srq1.h1b(ctx)
+    rows = srq1.masking_table(ctx).rows
+    small = [row for row in rows if row["restriction"] == "line=A1"]
+    assert small and all(row["local_small_n"] and row["local_n"] == 30 for row in small)
+    assert result.value == len(rows)
+    assert result.details["n_cases_not_small_n"] == sum(not row["local_small_n"] for row in rows)
+    examples = result.details["examples"]
+    assert (
+        examples[: len(rows) - len(small)]
+        == sorted(
+            (row for row in rows if not row["local_small_n"]),
+            key=lambda row: (-row["local_n"], row["restriction"], row["summarizer"]),
+        )[:10]
+    )
+    assert any(row["local_small_n"] for row in examples)
 
 
 # ------------------------------------------------------------------------------- H1c
@@ -213,11 +243,30 @@ def test_h1c_reports_large_restrictions_separately():
     assert result.point < 0.8
 
 
-def test_h1c_constant_ranking_is_reported_not_guessed():
-    records = [_whole(i, 1.0, 0.5) for i in range(20)]
+def test_h1c_identical_ties_use_a_shared_identity_order():
+    records = [_whole(i, 1.0, 0.5, n=100 + i) for i in reversed(range(25))]
     result = srq1.h1c(_with_records(records))
-    assert result.point is None
-    assert result.details["reason"] == "constant_ranking"
+    assert result.point == pytest.approx(1.0)
+    assert result.details["n_overlap"] == 20
+    assert [r["sentence"] for r in result.details["top20"]] == [f"s{i:02d}" for i in range(20)]
+
+
+def test_h1c_saturated_truth_and_zero_quality_top20_detect_disjoint_lists():
+    records = [_whole(i, 1.0, 0.0) for i in range(25)]
+    records += [_whole(i, 0.9, 0.9 - i / 1000) for i in range(25, 45)]
+    result = srq1.h1c(_with_records(records))
+    assert result.details["n_union"] == 40
+    assert result.details["n_overlap"] == 0
+    assert {r["quality"] for r in result.details["top20"]} == {0.0}
+    assert result.point == pytest.approx(-400 / 590)
+    assert 0 <= result.p <= 1
+    assert result.details["large_r"]["tau"] == result.point
+    assert verdict(SPECS["H1c"], result) == "supported"
+
+
+def test_h1c_needs_at_least_two_summaries():
+    result = srq1.h1c(_with_records([_whole(0, 1.0, 0.5)]))
+    assert result.point is None and result.p is None
     assert verdict(SPECS["H1c"], result) == "inconclusive"
 
 

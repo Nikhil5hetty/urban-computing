@@ -14,9 +14,9 @@ line, canton, time band and weekday group; Q_c with `mining.qc_tnorm`).
   network-wide quantifier for S, in both halves. "Best" = highest truth among quantifiers
   with v ≥ β; ties are broken by the quantifier order few < about_half < most. Each case
   carries a citizen-readable sentence pair (network vs local, first half).
-- H1c `kendall_tau_top20`: the 20 restricted summaries of the whole period with the highest
-  validity v (ties broken by larger n, then by sentence, so that Q_c plays no part in the
-  selection), Kendall τ-b between their v and Q_c values with a seeded permutation p-value.
+  Cases with a small local sample in either half are flagged and examples prefer larger samples.
+- H1c `kendall_tau_top20`: Kendall τ-b on the union of the separate top-20 lists by v and Q_c,
+  assigning missing entries rank 21. See D-030 (proposed) and docs/methods.md §7.
   Reported again for restrictions with |R| ≥ r1 of the segment (PM review of #55).
 """
 
@@ -202,6 +202,7 @@ def _masking_cases(ctx: Context) -> list[dict]:
                 "local_sentence": pair["local"].sentence,
                 "local_truth": round(pair["local"].truth, 4),
                 "local_n": pair["local"].n,
+                "local_small_n": pair["local"].small_n or second["local"].small_n,
             }
         )
     ctx.cache["srq1_masking"] = cases
@@ -210,34 +211,58 @@ def _masking_cases(ctx: Context) -> list[dict]:
 
 @experiment("H1b")
 def h1b(ctx: Context) -> Result:
-    """Count (value) of stable masking cases with up to ten listed sentence pairs."""
+    """Count stable masking cases and report up to ten sentence pairs, prioritising larger n."""
     cases = _masking_cases(ctx)
     families = defaultdict(int)
     for case in cases:
         families[case["family"]] += 1
+    examples = sorted(
+        cases,
+        key=lambda case: (
+            case["local_small_n"],
+            -case["local_n"],
+            case["restriction"],
+            case["summarizer"],
+        ),
+    )
     details = {
         "masking_families": list(MASKING_FAMILIES),
         "by_family": dict(families),
-        "examples": cases[:10],
+        "n_cases_not_small_n": sum(not case["local_small_n"] for case in cases),
+        "examples": examples[:10],
     }
     return Result(value=float(len(cases)), details=details)
 
 
-def _top(records: list[SummaryRecord], k: int = TOP_K) -> list[SummaryRecord]:
-    usable = [r for r in records if r.quality is not None and np.isfinite(r.quality)]
-    return sorted(usable, key=lambda r: (-r.truth, -r.n, r.sentence))[:k]
+def _identity(record: SummaryRecord) -> tuple[str, str, str, str]:
+    return record.segment, record.restriction or "", record.summarizer, record.quantifier
 
 
 def _tau(records: list[SummaryRecord], ctx: Context) -> dict:
-    top = _top(records)
-    out = {"n": len(top)}
-    if len(top) < 2:
+    usable = [r for r in records if r.quality is not None and np.isfinite(r.quality)]
+    by_truth = sorted(usable, key=lambda r: (-r.truth, _identity(r)))[:TOP_K]
+    by_quality = sorted(usable, key=lambda r: (-r.quality, _identity(r)))[:TOP_K]
+    truth_ranks = {_identity(r): rank for rank, r in enumerate(by_truth, start=1)}
+    quality_ranks = {_identity(r): rank for rank, r in enumerate(by_quality, start=1)}
+    union = sorted(truth_ranks.keys() | quality_ranks.keys())
+
+    def rows(ranked: list[SummaryRecord]) -> list[dict]:
+        return [
+            {"sentence": r.sentence, "truth": r.truth, "quality": r.quality, "n": r.n}
+            for r in ranked
+        ]
+
+    out = {
+        "n": len(by_truth),
+        "n_union": len(union),
+        "n_overlap": len(truth_ranks.keys() & quality_ranks.keys()),
+        "top20": rows(by_truth),
+        "top20_quality": rows(by_quality),
+    }
+    if len(union) < 2:
         return {**out, "tau": None, "p": None}
-    truth = [r.truth for r in top]
-    quality = [r.quality for r in top]
-    if len(set(truth)) < 2 or len(set(quality)) < 2:
-        # τ-b is undefined when one ranking is constant; report it rather than guess.
-        return {**out, "tau": None, "p": None, "constant_ranking": True}
+    truth = [truth_ranks.get(key, TOP_K + 1) for key in union]
+    quality = [quality_ranks.get(key, TOP_K + 1) for key in union]
     n_perm = int(ctx.config["evaluation"].get("bootstrap_resamples", 2000))
     tau, p = kendall_tau_perm(truth, quality, n_perm=n_perm, seed=ctx.seed)
     return {**out, "tau": tau, "p": p}
@@ -245,7 +270,7 @@ def _tau(records: list[SummaryRecord], ctx: Context) -> dict:
 
 @experiment("H1c")
 def h1c(ctx: Context) -> Result:
-    """Kendall τ-b between v and Q_c over the top-20 restricted summaries by v (whole period).
+    """Compare the whole-period top-20 lists by v and Q_c using rank τ-b and a permutation p.
 
     Also reported for restrictions with |R| ≥ r1 of the segment (`details.large_r`).
     """
@@ -261,16 +286,14 @@ def h1c(ctx: Context) -> Result:
     ]
     main = _tau(restricted, ctx)
     large = _tau([r for r in restricted if _share(r, mined) >= r1], ctx)
-    top = _top(restricted)
     details = {
         "n_top": main["n"],
+        "n_union": main["n_union"],
+        "n_overlap": main["n_overlap"],
         "large_r": large,
-        "top20": [
-            {"sentence": r.sentence, "truth": r.truth, "quality": r.quality, "n": r.n} for r in top
-        ],
+        "top20": main["top20"],
+        "top20_quality": main["top20_quality"],
     }
-    if main.get("constant_ranking"):
-        details["reason"] = "constant_ranking"
     return Result(point=main["tau"], p=main["p"], details=details)
 
 
