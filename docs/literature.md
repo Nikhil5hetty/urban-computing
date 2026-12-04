@@ -71,11 +71,12 @@ Page numbers are the printed book pages.
   inference systems (p. 74). That is about the criticality score, not about linguistic
   summaries.
 - **User evaluation.** Twenty respondents, 95 % of whom reported no experience with
-  traffic-data analysis, compared the maps with and without summaries (§4.2.6, p. 83). Most
-  found the summaries helpful, but about 60 % said they "could be more informative if they
-  were more detailed", and the author concludes that they were "not detailed enough to have
-  a deep understanding of the data" (p. 84). This supports the motivation for local summaries about a passenger's own trip,
-  but it is about perceived usefulness, not about quality measures.
+  traffic-data analysis, compared the maps with and without summaries (§4.2.6, p. 83).
+  Most found the summaries helpful, but about 60 % said they "could be more informative if
+  they were more detailed", and the author concludes that they were "not detailed enough
+  to have a deep understanding of the data" (p. 84). This supports the motivation for
+  local summaries about a passenger's own trip, but it is about perceived usefulness, not
+  about quality measures.
 
 **Consequence for SRQ1:** the framing holds. pincay2021 (§5, p. 175) names quality measures
 and validity by region as future work, and the 2022 chapter does not carry out either.
