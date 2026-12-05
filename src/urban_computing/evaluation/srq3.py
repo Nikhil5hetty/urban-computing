@@ -1,11 +1,17 @@
 """Audit stored LLM claims with the preregistered SRQ3 measures.
 
 A claim keeps its parser slot even when it cannot be scored. McNemar pairs slots within
-the same question, temperature and seed across the two primary conditions. Wilcoxon uses
+the same question, temperature and seed across the two primary conditions (one seed at
+temperature 0.0, see below). Wilcoxon uses
 one mean of the scored claims per question and condition. The false-share difference
 uses all scored claims in each condition, including those without a scored counterpart.
 Hypothesis estimates require every primary completion. The audit tables describe the
 completions available at evaluation time.
+
+Decoding at temperature 0.0 is greedy, so its seeds repeat the same output. Following
+D-031 (option A), H3a, H3b and H3c and the pooled breakdown rows use only the first
+configured seed at that temperature; per-seed breakdown rows keep every completion. The
+number of greedy outputs that differ across seeds is reported as a check.
 """
 
 from __future__ import annotations
@@ -41,6 +47,7 @@ from urban_computing.llm.prompts import CONDITIONS, STUDY_CONDITIONS
 
 _STATS, _GROUNDED = STUDY_CONDITIONS
 _DISAGREEMENTS = ("crisp_true_fuzzy_false", "crisp_false_fuzzy_true")
+_GREEDY_TEMPERATURE = 0.0
 
 
 @dataclass
@@ -50,6 +57,7 @@ class _Run:
     seed: int
     question: Question
     checks: list[CheckResult]
+    raw_output: str = ""
 
 
 @dataclass
@@ -200,7 +208,7 @@ def _stored_runs(ctx: Context, output_dir: Path, question_path: Path) -> _StudyR
             checks = [
                 check(claim, values, vocab, config) for claim in parse_output(qid, raw, lexicon)
             ]
-            runs.append(_Run(condition, temperature, seed, question, checks))
+            runs.append(_Run(condition, temperature, seed, question, checks, raw))
     return _StudyRuns(runs, missing)
 
 
@@ -246,6 +254,26 @@ def _runs(ctx: Context) -> _StudyRuns:
     return ctx.cache["srq3_runs"]
 
 
+def _hypothesis_runs(ctx: Context, runs: list[_Run]) -> list[_Run]:
+    """Keep every run except greedy (T = 0.0) runs of seeds after the first (D-031 A)."""
+    first_seed = ctx.config["llm"]["seeds"][0]
+    return [run for run in runs if run.temperature != _GREEDY_TEMPERATURE or run.seed == first_seed]
+
+
+def _greedy_differences(runs: list[_Run]) -> int:
+    """Count (condition, question) pairs whose greedy outputs differ across seeds."""
+    outputs = defaultdict(set)
+    for run in runs:
+        if run.temperature == _GREEDY_TEMPERATURE:
+            outputs[run.condition, run.question.question_id].add(run.raw_output)
+    return sum(len(texts) > 1 for texts in outputs.values())
+
+
+def _with_greedy_check(result: Result, runs: list[_Run]) -> Result:
+    result.details["n_greedy_outputs_differing_across_seeds"] = _greedy_differences(runs)
+    return result
+
+
 def _interval(count: int, total: int) -> tuple[float | None, float | None, float | None]:
     return wilson_ci(count, total) if total else (None, None, None)
 
@@ -281,7 +309,8 @@ def h3a(ctx: Context) -> Result:
     study = _runs(ctx)
     if incomplete := study.incomplete_result():
         return incomplete
-    return _false_share([run for run in study.runs if run.condition == _STATS])
+    runs = [run for run in _hypothesis_runs(ctx, study.runs) if run.condition == _STATS]
+    return _with_greedy_check(_false_share(runs), study.runs)
 
 
 @experiment("H3b")
@@ -292,7 +321,9 @@ def h3b(ctx: Context) -> Result:
         return incomplete
     slots = {_STATS: {}, _GROUNDED: {}}
     truths = {_STATS: defaultdict(list), _GROUNDED: defaultdict(list)}
-    primary_runs = [run for run in study.runs if run.condition in STUDY_CONDITIONS]
+    primary_runs = [
+        run for run in _hypothesis_runs(ctx, study.runs) if run.condition in STUDY_CONDITIONS
+    ]
     for run in primary_runs:
         for result in run.checks:
             qid = result.claim.question_id
@@ -336,6 +367,7 @@ def h3b(ctx: Context) -> Result:
             "stats_only_true_fuzzy_grounded_false": worsened,
             "n_paired_questions": len(paired_questions),
             "wilcoxon_p": wilcoxon_paired(*means) if paired_questions else None,
+            "n_greedy_outputs_differing_across_seeds": _greedy_differences(study.runs),
         },
     )
 
@@ -365,21 +397,21 @@ def h3c(ctx: Context) -> Result:
     study = _runs(ctx)
     if incomplete := study.incomplete_result():
         return incomplete
-    return _disagreement(study.runs)
+    return _with_greedy_check(_disagreement(_hypothesis_runs(ctx, study.runs)), study.runs)
 
 
 @table("srq3_breakdown")
 def breakdown(ctx: Context) -> Table:
     """Return condition-level, per-temperature, per-seed, and joint claim rates and counts."""
     groups = defaultdict(list)
-    for run in _runs(ctx).runs:
-        for temperature, seed in (
-            (None, None),
-            (run.temperature, None),
-            (None, run.seed),
-            (run.temperature, run.seed),
-        ):
-            groups[run.condition, temperature, seed].append(run)
+    runs = _runs(ctx).runs
+    # Pooled rows follow the hypotheses (D-031 A); per-seed rows keep every completion.
+    for run in _hypothesis_runs(ctx, runs):
+        for temperature in (None, run.temperature):
+            groups[run.condition, temperature, None].append(run)
+    for run in runs:
+        for temperature in (None, run.temperature):
+            groups[run.condition, temperature, run.seed].append(run)
     rows = []
     for (condition, temperature, seed), runs in groups.items():
         false = _false_share(runs)

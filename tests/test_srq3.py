@@ -164,6 +164,57 @@ def test_stored_outputs_metrics_pairing_breakdown_and_examples(study):
     assert all(row["text"] and row["question_id"] and row["condition"] for row in examples)
 
 
+def test_identical_greedy_replicates_count_once(study):
+    """D-031 option A: at T = 0.0 only the first configured seed enters H3a-H3c."""
+    ctx, qid = study
+    stats, grounded = "stats_only", "fuzzy_grounded"
+    false_claim = "Most trains are slightly late."
+    true_claim = "Few trains are very late."
+    seeds = ctx.config["llm"]["seeds"]
+    overrides = {}
+    for seed in seeds:
+        overrides[stats, 0.0, seed, qid] = false_claim
+        overrides[grounded, 0.0, seed, qid] = true_claim
+    _write_primary_outputs(ctx, (qid, "q2"), overrides)
+
+    a = srq3.h3a(ctx)
+    assert (a.details["n_scored"], a.details["n_false"]) == (1, 1)
+    assert a.details["n_outputs"] == 2 * (1 + len(seeds))  # one greedy seed, all at T = 0.7
+    assert a.details["n_greedy_outputs_differing_across_seeds"] == 0
+
+    b = srq3.h3b(ctx)
+    assert b.details["n_paired_slots"] == 1
+    assert b.details["stats_only_false_fuzzy_grounded_true"] == 1
+    assert b.details["n_greedy_outputs_differing_across_seeds"] == 0
+
+    c = srq3.h3c(ctx)
+    assert c.details["n_compared"] + c.details["n_uncomparable"] == 2
+    assert c.details["n_greedy_outputs_differing_across_seeds"] == 0
+
+    rows = srq3.breakdown(ctx).rows
+    keyed = {(row["condition"], row["temperature"], row["seed"]): row for row in rows}
+    assert keyed[stats, 0.0, None]["n_claims"] == 1  # pooled row follows the hypotheses
+    assert keyed[stats, 0.0, seeds[1]]["n_claims"] == 1  # per-seed rows keep every completion
+    assert keyed[stats, None, None]["n_claims"] == a.details["n_claims"]
+
+
+def test_differing_greedy_outputs_are_counted_and_later_seeds_ignored(study):
+    ctx, qid = study
+    false_claim = "Most trains are slightly late."
+    seeds = ctx.config["llm"]["seeds"]
+    _write_primary_outputs(
+        ctx,
+        (qid, "q2"),
+        {
+            ("stats_only", 0.0, seeds[0], qid): false_claim,
+            ("stats_only", 0.0, seeds[1], qid): "Few trains are very late.",
+        },
+    )
+    a = srq3.h3a(ctx)
+    assert (a.details["n_scored"], a.details["n_false"]) == (1, 1)
+    assert a.details["n_greedy_outputs_differing_across_seeds"] == 1
+
+
 def test_missing_or_empty_completions_have_no_estimates(study):
     ctx, qid = study
     a = srq3.h3a(ctx)
@@ -177,7 +228,8 @@ def test_missing_or_empty_completions_have_no_estimates(study):
     ctx.cache.clear()
     a = srq3.h3a(ctx)
     assert a.point is None and a.details["unverifiable_rate"] is None
-    assert a.details["n_outputs"] == a.details["n_outputs_without_claims"] == 12
+    # D-031 A: 2 questions x (1 greedy seed + 3 seeds at T = 0.7) stats-only outputs.
+    assert a.details["n_outputs"] == a.details["n_outputs_without_claims"] == 8
 
 
 @pytest.mark.parametrize("missing", ["run", "question", "truncated_question"])
