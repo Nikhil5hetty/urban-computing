@@ -73,6 +73,8 @@ the study and applies to the real data in the same way as to the synthetic test 
 
 \emph{Language model runs.} SRQ3 runs the model in both prompt conditions, at two sampling
 temperatures and with three seeds each, on the UBELIX cluster of the University of Bern.
+At temperature zero decoding is greedy and the three seeds return the same text, so the
+SRQ3 hypotheses count each of these answers once (D-031).
 Answers are cached, and the claim parser and both checkers
 run offline on the cached text. The prototype's chatbot view shows the same cached
 answers, so no text is generated while a citizen uses the assistant.
