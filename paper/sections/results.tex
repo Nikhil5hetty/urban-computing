@@ -48,16 +48,19 @@ or line has a valid local summary with a different quantifier for the same summa
 We count the cases that occur in both halves of the study period. The count is
 \HonebValue{}, so the verdict is \emph{\HonebVerdict}. Of these cases,
 \HonebNCasesNotSmallN{} rest on samples above the small-sample flag in both halves.
-\placeholder{Real data: one masking case from results/tables/srq1\_masking\_cases.csv,
-phrased for a commuter, e.g.\ the network-wide sentence next to the local one.}
+For example, the network-wide summary says that \emph{most of the arrivals are on time},
+while for the regional line R36 the valid summary in both halves of the month is that only
+\emph{about half of the R36 arrivals are on time}. A commuter on that line who reads the
+network-wide sentence is told something that is true on average but not for their trains.
 
 \emph{H1c: ranking by quality.} We rank the restricted summaries once by validity $v$ and
 once by quality $Q_c$ and compare the two top-20 lists by Kendall's $\tau$-b on their union
 (D-030). The lists share \HonecNOverlap{} of \HonecNUnion{} summaries.
 \HonecNTiedAtCutoffTruth{} summaries are tied at the validity cutoff of \HonecCutoffTruth{},
 and \HonecNTiedAtCutoffQuality{} at the quality cutoff of \HonecCutoffQuality{}.
-\placeholder{If the quality cutoff is zero on real data, the $Q_c$ top-20 is padded with
-summaries that $Q_c$ drops; qualify the reading of H1c accordingly.} $\tau$ is
+On the real data the validity list is saturated: many summaries reach the validity
+cutoff, so the validity top-20 is chosen among ties, while the quality cutoff is above zero,
+so the $Q_c$ top-20 contains no summary that $Q_c$ drops. $\tau$ is
 \HonecPoint{} (permutation $p$ \HonecP), so the verdict is \emph{\HonecVerdict}. In a
 citizen-facing tool the ranking decides which sentences are shown first, so this
 hypothesis asks whether quality changes what a passenger reads.
@@ -77,8 +80,13 @@ flip rates for margins of at most four and at least six minutes is \HtwobPoint{}
 exact test, $p$ \HtwobP), and the verdict is \emph{\HtwobVerdict}. For a passenger, a flip
 means that the official figure and their own situation give different advice: a train that
 is punctual by the official rule can still be too late for a short change, and a train that
-is officially late can still be fine for a long one. \placeholder{Real data: one flip from
-results/tables/srq2\_examples.csv, phrased for a commuter.}
+is officially late can still be fine for a long one. For example, a passenger who arrives at Bern on the IR35 in the evening peak
+and has four minutes to change is told by the official view that the trip is safe, because
+few IR35 arrivals are three or more minutes late. The perception-aware view says
+\emph{at risk}, and its explanation reads ``With 4 minutes to change, few of your
+connections at Bern are missed'': few is not none, and for a short change those few misses
+matter. The opposite flip also occurs: on the S20 into Olten on Friday nights the official
+view says \emph{at risk}, while a passenger with ten minutes to change is \emph{safe}.
 
 \subsubsection{SRQ3: Can I trust the chatbot?}
 The language model \texttt{\LlmModelId} answered the questions in two conditions: with
@@ -101,5 +109,9 @@ our fuzzy checker disagree on \HthreecNDisagreements{} of \HthreecNCompared{} co
 claims, a share of \HthreecPointPct{} (\CILevel{} Wilson interval \HthreecCIPct). In
 \HthreecCrispFalseFuzzyTrue{} cases the crisp checker calls a claim false that the fuzzy
 checker accepts, and in \HthreecCrispTrueFuzzyFalse{} cases the reverse. The verdict is
-\emph{\HthreecVerdict}. \placeholder{Real data: one disagreement from
-results/tables/srq3\_examples.csv, with the claim, both verdicts and the measured share.}
+\emph{\HthreecVerdict}. For example, in a sampled answer without grounding, the model claimed that
+\emph{most} transfers at Olten from the S20 on Monday evenings, with three minutes to change,
+\emph{are comfortable}. The crisp checker accepts the claim, because more than half of the
+observed connections are comfortable. The fuzzy checker gives it a truth just below one
+half, because that share is more than half but not clearly \emph{most} in our vocabulary.
+A passenger would also hesitate to call it \emph{most}.
