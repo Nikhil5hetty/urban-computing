@@ -71,14 +71,15 @@ def _i4_tables(ctx: registry.Context):
 
 
 def _i4_questions(connections, config: dict) -> list:
-    """eval/questions.jsonl (UC-033) if present, else one question per observed
-    (hub, arriving line, time band) x passenger margin, capped at I4_MAX_QUESTIONS."""
+    """All of eval/questions.jsonl (UC-033) if present, so I4 checks every evaluated answer
+    (PM review of #72); else one question per observed (hub, arriving line, time band) x
+    passenger margin, capped at I4_MAX_QUESTIONS."""
     from urban_computing.assistant.contract import Question
 
     qfile = Path(config["evaluation"].get("questions_file", "eval/questions.jsonl"))
     if qfile.exists():
         lines = qfile.read_text(encoding="utf-8").splitlines()
-        return [Question.model_validate_json(x) for x in lines if x.strip()][:I4_MAX_QUESTIONS]
+        return [Question.model_validate_json(x) for x in lines if x.strip()]
     cells = (
         connections.dropna(subset=["arr_line"])[["hub", "arr_line", "time_band"]]
         .drop_duplicates()
