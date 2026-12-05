@@ -1,9 +1,83 @@
 % UC-072: Empirical study, part 1 (data and method).
+% Numbers ONLY via numbers.tex macros or generated tables (invariant I6). Study settings
+% (period, hubs, margins) are quoted from config/study.yaml, not measured.
 \section{Empirical Study}
 \label{sec:study}
 
+The study tests the pre-registered hypotheses in \texttt{eval/hypotheses.yaml}. Their
+statements, metrics, tests and decision rules were committed before any real data was
+analysed. The verdicts below are computed by code from these rules, not chosen afterwards.
+A verdict is \emph{supported} or \emph{not supported} when the estimate meets the
+corresponding rule, and \emph{inconclusive} when it falls between the two. All tests are
+exploratory and reported without a correction for multiple testing
+(Section~\ref{sec:limitations}).
+
 \subsection{Data}
 \label{sec:data}
-\placeholder{UC-072: opentransportdata.swiss actual data, study period, hubs, cleaning
-(docs/data.md), invariants. Results provenance: git \texttt{\ResultsGitSha}, config
-\texttt{\ResultsConfigHash}.}
+The data are the actual arrival and departure times of Swiss public transport
+(Ist-Daten, version~2), published daily on opentransportdata.swiss under an open-use
+licence. We use the daily files of 28 consecutive operating days, from 1 to 28 October
+2026, split into two halves of two weeks each for the stability check of H1b. The raw
+files are never modified, and their checksums are verified against a manifest before
+any analysis (invariant I3: \IthreeStatus).
+
+The cleaning steps follow \texttt{docs/data.md}. We keep trains only, drop additional
+trips and pass-throughs, and count an arrival as measured only if its status is
+\emph{REAL}. Estimated, forecast and unknown times are dropped, and the share dropped is
+reported per operator. One hour needs special care: on 25 October 2026 the local hour from
+02:00 to 02:59 occurs twice, when clocks change from summer to winter time. Arrivals and
+planned connections that touch this hour are excluded from delay and gap computations
+(D-024, D-025). Table~\ref{tab:data-filters} lists the number of stop events before and
+after each filter.
+
+\input{tables/data_filters}
+
+As a sanity check on the scope of the data, invariant I5 requires the share of measured
+train arrivals that are less than three minutes late, the official Swiss punctuality
+rule~\citep[§1]{bav2026}, to lie in a plausible range. In our data this share is
+\IfiveValuePct{} of \IfiveArrivals{} measured arrivals (I5: \IfiveStatus). The
+assistant's correctness gates hold as well. The truth engine reproduces analytical values
+(I1: \IoneStatus) and agrees with the Simpful library (I2: \ItwoStatus). Every
+explanation sentence of the \IfourAnswers{} answers in the evaluation recomputes to the
+truth it states (I4: \IfourStatus).
+
+\subsubsection*{Connections}
+The Ist-Daten contain no table of planned connections. Following D-009, we reconstruct
+connections at the three study hubs, Zürich HB, Bern and Olten, as pairs of an arriving
+and a departing train at the same hub with a planned gap of two to fifteen minutes. The
+minimum transfer time is assumed to be two minutes. The passenger's time to change trains
+(the \emph{margin}) takes the values 3, 4, 5, 6, 8 and 10 minutes.
+
+\subsection{Questions and Analysis}
+\label{sec:analysis}
+SRQ2 and SRQ3 use a fixed set of evaluation questions, generated once from the data and
+the configuration with the study seed (\texttt{eval/questions.jsonl}); the language model
+answers exactly these questions. \placeholder{Real data: confirm that the set was
+committed with batch B2 (make questions) before the language model runs.} Each question names a hub, an arriving and a departing
+line, a time band, a group of days and the passenger's margin, the same form the prototype
+asks for (Section~\ref{sec:ui}). The set therefore contains the questions a commuter could
+ask, not questions chosen to produce interesting answers.
+
+Each hypothesis has one pre-registered test. Shares (H1a, H2a, H3a, H3c) are reported with
+a \CILevel{} Wilson interval, the count of H1b with its listed cases, the rank comparison
+of H1c with a permutation p-value under the study seed, the margin effect of H2b with a
+two-sided Fisher exact test, and the effect of grounding (H3b) with a McNemar test on
+claim slots paired by question, complemented by a Wilcoxon test on the mean truth per
+question. Bootstrap and permutation procedures use the seed in
+\texttt{config/study.yaml}, so a re-run on the same data gives identical numbers.
+
+\emph{Gates before verdicts.} A verdict is computed only if the invariants that guard the
+data and the engine pass (I1--I5). If one of them fails, every hypothesis is reported as
+\emph{blocked by invariant} and no number reaches this paper. This rule was fixed before
+the study and applies to the real data in the same way as to the synthetic test data.
+
+\emph{Language model runs.} SRQ3 runs the model in both prompt conditions, at two sampling
+temperatures and with three seeds each, on the UBELIX cluster of the University of Bern.
+Answers are cached, and the claim parser and both checkers
+run offline on the cached text. The prototype's chatbot view shows the same cached
+answers, so no text is generated while a citizen uses the assistant.
+
+\subsubsection*{Provenance}
+All numbers in this paper are generated from \texttt{results/results.json} (git commit
+\texttt{\ResultsGitSha}, configuration hash \texttt{\ResultsConfigHash}) and inserted by
+macros. A check (invariant I6: \IsixStatus) rejects any hand-typed decimal or percentage.

@@ -290,3 +290,86 @@ def test_citednum_escape_for_cited_literature(tmp_path):
     assert "\\newcommand{\\citednum}" in (PAPER / "main.tex").read_text()
     readme = (PAPER / "README.md").read_text()
     assert "\\citednum" in readme and "integer counts" in readme.lower()
+
+
+# --- UC-072: detail macros and the data-filter table -------------------------------------
+
+
+def test_detail_macros_always_defined_even_without_details():
+    tex = exp.render(SAMPLE)
+    for hid, keys in exp.HYPOTHESIS_DETAILS.items():
+        for key in keys:
+            assert f"\\newcommand{{\\{exp.macro_base(hid)}{exp.camel(key)}}}" in tex
+    assert "\\newcommand{\\IfourVocabularyGapAnswers}{--}" in tex
+    assert "\\newcommand{\\IfourVocabularyGapPct}{--}" in tex
+
+
+def test_detail_macros_take_values_from_details_and_invariant_details():
+    results = {
+        **SAMPLE,
+        "hypotheses": {
+            **SAMPLE["hypotheses"],
+            "H1a": {**SAMPLE["hypotheses"]["H1a"], "details": {"n_valid": 49, "n_low_coverage": 7}},
+            "H3a": {
+                "point": 0.2,
+                "ci_low": 0.1,
+                "ci_high": 0.3,
+                "verdict": "supported",
+                "details": {"unverifiable_rate": 0.05, "n_claims": 72},
+            },
+        },  # fmt: skip
+        "invariant_details": {
+            "I4": {"answers": 120, "vocabulary_gap_answers": 18},
+            "I5": {"arrivals": 1000, "value": 0.93},
+        },  # fmt: skip
+    }
+    tex = exp.render(results)
+    assert "\\newcommand{\\HoneaNValid}{49}" in tex
+    assert "\\newcommand{\\HoneaNLowCoverage}{7}" in tex
+    assert "\\newcommand{\\HoneaPointPct}{14\\%}" in tex
+    assert "\\newcommand{\\HoneaCIPct}{[11\\%, 17\\%]}" in tex
+    assert "\\newcommand{\\HthreeaUnverifiableRatePct}{5.0\\%}" in tex
+    assert "\\newcommand{\\IfourVocabularyGapAnswers}{18}" in tex
+    assert "\\newcommand{\\IfourVocabularyGapPct}{15\\%}" in tex
+    assert "\\newcommand{\\IfiveValuePct}{93\\%}" in tex
+
+
+@pytest.mark.parametrize(("key", "suffix"), [("n_low_coverage", "NLowCoverage"), ("r1", "Rone"),
+                                             ("wilcoxon_p", "WilcoxonP")])  # fmt: skip
+def test_camel_macro_suffix(key, suffix):
+    assert exp.camel(key) == suffix
+
+
+def test_data_table_from_quality_json_and_placeholder():
+    quality = {"filters": [{"filter": "scope_products", "before": 67, "after": 60},
+                           {"filter": "keep_status", "before": 60, "after": 32}]}  # fmt: skip
+    table = exp.data_table(quality)
+    assert "scope\\_products & 67 & 60 \\\\" in table and "\\label{tab:data-filters}" in table
+    assert "\\placeholder{run make data-quality}" in exp.data_table(None)
+
+
+def test_export_writes_the_data_table(tmp_path):
+    out = tmp_path / "paper" / "numbers.tex"
+    out.parent.mkdir()
+    quality = tmp_path / "quality.json"
+    quality.write_text('{"filters": [{"filter": "period", "before": 5, "after": 4}]}')
+    results = tmp_path / "results.json"
+    import json as _json
+
+    results.write_text(_json.dumps(SAMPLE))
+    assert exp.export(results, out, quality_path=quality) == 0
+    assert "period & 5 & 4" in (out.parent / "tables" / "data_filters.tex").read_text()
+    assert "\\newcommand{\\LlmModelId}" in out.read_text()
+
+
+def test_paper_uses_only_defined_macros():
+    """Every macro used in the UC-072 sections is defined by the placeholder export."""
+    tex = exp.render(exp.placeholder_results()) + "\\LlmModelId \\LlmRevision \\IsixStatus"
+    defined = set(re.findall(r"\\newcommand\{\\(\w+)\}", tex)) | {"LlmModelId", "LlmRevision",
+                                                                    "IsixStatus"}  # fmt: skip
+    used = set()
+    for name in ("data", "results", "discussion", "conclusion", "genai"):
+        src = (PAPER / "sections" / f"{name}.tex").read_text()
+        used |= set(re.findall(r"\\((?:H(?:one|two|three)|I(?:one|two|three|four|five|six))"
+                               r"[A-Za-z]*)", src))  # fmt: skip
+    assert used and used <= defined, used - defined

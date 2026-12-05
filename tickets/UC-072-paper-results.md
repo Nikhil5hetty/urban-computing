@@ -3,7 +3,7 @@ id: UC-072
 title: "Paper: empirical study, discussion, limitations, conclusion, abstract, GenAI declaration"
 epic: paper
 milestone: M4
-status: todo
+status: done
 owner: agent
 estimate_h: 4
 depends_on: [UC-050, UC-051, UC-052, UC-071]        # hard: needs merged code

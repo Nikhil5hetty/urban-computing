@@ -1,8 +1,7 @@
 % UC-071: Background and related work. Cite only entries verified in docs/literature.md.
 % Sources marked "verified (metadata)" are cited only for what docs/literature.md records
 % next to them (e.g. "as attributed by ...").
-% TODO(verify): add verified entries for Zadeh's computing with words and Mendel's
-% Perceptual Computer to docs/literature.md, then cite them in Section 2.1.
+% zadeh1996 (CWW) and mendel2010 (Per-C, cited by name only: verified metadata).
 % Pincay 2022 (issue #53 open): claim only what pincay2021 §5 states.
 \section{Background and Related Work}
 \label{sec:related}
@@ -14,9 +13,10 @@ models. A fifth, smaller strand concerns how passengers perceive punctuality.
 
 \subsection{Computing with Words in Citizen-Facing Systems}
 \label{sec:rw-cww}
-Computing with words (CWW) treats words as the objects of computation: their meaning is a
-fuzzy set, and a system reasons with these meanings instead of with crisp categories. A
-common way to structure such a system is the architecture of the Perceptual Computer, in
+Computing with words (CWW) treats words as the objects of computation \citep{zadeh1996}:
+their meaning is a fuzzy set, and a system reasons with these meanings instead of with
+crisp categories. A common way to structure such a system is the architecture of the
+Perceptual Computer \citep{mendel2010}, in
 which an \emph{encoder} turns inputs into fuzzy sets, a \emph{CWW engine} computes with
 them, and a \emph{decoder} turns the result back into words a person can act on. Our
 assistant follows this structure (Section~\ref{sec:concept}).
@@ -40,10 +40,10 @@ summary is the membership of the summarizer's proportion in the quantifier; we u
 the form given by \citet[Eq.~(2)]{pincay2021}, who attribute it to \citet{kacprzyk2009}, and
 by \citet[Eqs.~(5)--(6)]{hudec2022}, who attribute it to \citet{yager1982}.
 
-Validity alone does not say how much data a sentence rests on. \citet{hudec2018} use short
-quantified sentences to disseminate official statistics and combine validity with
-\emph{coverage}: a restricted summary may be fully valid and yet describe only a handful of
-records. Their quality measure $Q_c$ is a non-idempotent t-norm of validity and coverage
+Validity alone does not say how much of the data a sentence is about. \citet{hudec2018} use
+short quantified sentences to disseminate official statistics and combine validity with
+\emph{coverage}: a restricted summary may be fully valid and yet describe only a small share
+of all records. Their quality measure $Q_c$ is a non-idempotent t-norm of validity and coverage
 (for example the product, which we use) when the coverage reaches a threshold, and zero
 otherwise \citep[Eq.~(9)]{hudec2018}; they attribute
 the merge of validity and coverage to \citet{hudec2017}. The degree of sufficient coverage is
