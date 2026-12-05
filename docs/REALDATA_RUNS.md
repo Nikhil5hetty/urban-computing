@@ -32,9 +32,9 @@ runnable.
 
 | ✓ | Step | Command | Ticket | Expected output | Summary |
 |---|---|---|---|---|---|
-| [ ] | C1 submit | `sbatch slurm/run_llm.sbatch` | UC-040 | jobs for 2 conditions × 2 temps × 3 seeds | |
-| [ ] | C2 collect | `make llm-collect` | UC-040 | `data/interim/llm/**.jsonl` synced to the VM | |
-| [ ] | C3 query tool | `sbatch slurm/run_llm.sbatch query_tool` | UC-043 | optional | |
+| [x] | C1 submit | `sbatch slurm/run_llm.sbatch` | UC-040 | jobs for 2 conditions × 2 temps × 3 seeds | 12/12 tasks exit 0 on RTX 4090 (`job_gpu_preemptable`, arrays 24531958 + 24532429); 6,480 rows, 44 `invalid_json` (T=0.7); GPU smoke test passed; details in docs/llm.md |
+| [x] | C2 collect | `make llm-collect` | UC-040 | `data/interim/llm/**.jsonl` synced to the VM | not needed: batch D runs on UBELIX, where the outputs already are |
+| [ ] | C3 query tool | `sbatch slurm/run_llm.sbatch query_tool` | UC-043 | optional | skipped (stretch): `query_tool` is not in `llm.conditions` (config/study.yaml), and the script takes no condition argument |
 
 ## Batch D — evaluation (after UC-050…UC-054 merge)
 
