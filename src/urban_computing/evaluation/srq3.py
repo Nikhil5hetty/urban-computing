@@ -6,6 +6,11 @@ one mean of the scored claims per question and condition. The false-share differ
 uses all scored claims in each condition, including those without a scored counterpart.
 Hypothesis estimates require every primary completion. The audit tables describe the
 completions available at evaluation time.
+
+D-031: at temperature 0.0 decoding is greedy, so the configured seeds produce the same
+output. H3a, H3b and H3c count each greedy output once by keeping only the first
+configured seed at temperature 0.0; every seed is kept at the other temperatures. The
+audit tables keep all runs.
 """
 
 from __future__ import annotations
@@ -50,6 +55,7 @@ class _Run:
     seed: int
     question: Question
     checks: list[CheckResult]
+    raw: str = ""
 
 
 @dataclass
@@ -200,7 +206,7 @@ def _stored_runs(ctx: Context, output_dir: Path, question_path: Path) -> _StudyR
             checks = [
                 check(claim, values, vocab, config) for claim in parse_output(qid, raw, lexicon)
             ]
-            runs.append(_Run(condition, temperature, seed, question, checks))
+            runs.append(_Run(condition, temperature, seed, question, checks, raw))
     return _StudyRuns(runs, missing)
 
 
@@ -246,6 +252,34 @@ def _runs(ctx: Context) -> _StudyRuns:
     return ctx.cache["srq3_runs"]
 
 
+def _greedy(temperature: float) -> bool:
+    return temperature == 0.0
+
+
+def _hypothesis_runs(ctx: Context, runs: list[_Run]) -> list[_Run]:
+    """Return the runs that enter H3a-H3c: one seed at temperature 0.0 (D-031).
+
+    Input: all stored runs. Output: the runs at non-zero temperatures plus, at
+    temperature 0.0, only those with the first seed of ``llm.seeds`` in the config.
+    """
+    first_seed = ctx.config["llm"]["seeds"][0]
+    return [run for run in runs if not _greedy(run.temperature) or run.seed == first_seed]
+
+
+def _greedy_seed_divergence(runs: list[_Run]) -> int:
+    """Count (condition, question) pairs whose temperature-0.0 outputs differ across seeds."""
+    outputs = defaultdict(set)
+    for run in runs:
+        if _greedy(run.temperature):
+            outputs[run.condition, run.question.question_id].add(run.raw)
+    return sum(len(texts) > 1 for texts in outputs.values())
+
+
+def _with_seed_check(result: Result, runs: list[_Run]) -> Result:
+    result.details["n_greedy_outputs_differing_across_seeds"] = _greedy_seed_divergence(runs)
+    return result
+
+
 def _interval(count: int, total: int) -> tuple[float | None, float | None, float | None]:
     return wilson_ci(count, total) if total else (None, None, None)
 
@@ -281,7 +315,8 @@ def h3a(ctx: Context) -> Result:
     study = _runs(ctx)
     if incomplete := study.incomplete_result():
         return incomplete
-    return _false_share([run for run in study.runs if run.condition == _STATS])
+    runs = [run for run in study.runs if run.condition == _STATS]
+    return _with_seed_check(_false_share(_hypothesis_runs(ctx, runs)), runs)
 
 
 @experiment("H3b")
@@ -292,7 +327,8 @@ def h3b(ctx: Context) -> Result:
         return incomplete
     slots = {_STATS: {}, _GROUNDED: {}}
     truths = {_STATS: defaultdict(list), _GROUNDED: defaultdict(list)}
-    primary_runs = [run for run in study.runs if run.condition in STUDY_CONDITIONS]
+    all_primary_runs = [run for run in study.runs if run.condition in STUDY_CONDITIONS]
+    primary_runs = _hypothesis_runs(ctx, all_primary_runs)
     for run in primary_runs:
         for result in run.checks:
             qid = result.claim.question_id
@@ -321,7 +357,7 @@ def h3b(ctx: Context) -> Result:
     difference = None
     if rates[_GROUNDED] is not None and rates[_STATS] is not None:
         difference = rates[_GROUNDED] - rates[_STATS]
-    return Result(
+    result = Result(
         point=difference,
         p=mcnemar(improved, worsened) if paired else None,
         details={
@@ -338,6 +374,7 @@ def h3b(ctx: Context) -> Result:
             "wilcoxon_p": wilcoxon_paired(*means) if paired_questions else None,
         },
     )
+    return _with_seed_check(result, all_primary_runs)
 
 
 def _disagreement(runs: list[_Run]) -> Result:
@@ -365,7 +402,7 @@ def h3c(ctx: Context) -> Result:
     study = _runs(ctx)
     if incomplete := study.incomplete_result():
         return incomplete
-    return _disagreement(study.runs)
+    return _with_seed_check(_disagreement(_hypothesis_runs(ctx, study.runs)), study.runs)
 
 
 @table("srq3_breakdown")

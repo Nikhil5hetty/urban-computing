@@ -43,6 +43,7 @@ runnable.
 | [ ] | D1 eval | `make eval` | UC-053 | `results/results.json`, `results/REPORT.md` | |
 | [ ] | D2 ablations | `make ablations` | UC-054 | `results/tables/ablations.csv` | |
 | [ ] | D3 paper numbers | `make paper-numbers` | UC-070 | `paper/numbers.tex` | |
+| [ ] | D4 screenshots | `uv run streamlit run app/main.py --server.headless true --server.port 8599 --theme.base light --client.toolbarMode minimal &` then `uv run python app/screenshots.py --url http://localhost:8599 --chrome "/path/to/chrome"` (real data, no `-- --sample`) | UC-072 AC6 | `paper/figures/app_*.png` without the synthetic-data banner, incl. the chatbot view | |
 
 ## Rules
 

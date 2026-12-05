@@ -100,7 +100,10 @@ numbers are not a reproduction of theirs; the methodological baseline uses their
   claims concern explanations that can be verified, not whether citizens understand or
   trust them.
   \item \emph{Exploratory tests.} The hypotheses were pre-registered, but the eight tests
-  are reported without a correction for multiple testing. The H1c comparison was adapted
-  to tied validity scores after the pre-registration (D-030, proposed), before any real
-  data was analysed.
+  are reported without a correction for multiple testing. Two analysis rules were fixed
+  after the pre-registration but before any hypothesis was evaluated on real data: the
+  H1c comparison handles tied validity scores (D-030), and SRQ3 counts each greedy answer
+  at temperature zero once instead of once per seed (D-031). Claims from the same question
+  are still not independent, so the claim-level McNemar test and Wilson intervals may be
+  too optimistic; the per-question Wilcoxon test is reported alongside.
 \end{itemize}
