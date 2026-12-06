@@ -69,7 +69,11 @@ Run `make data-download` and `make data-verify` on the real-data machine (A1–A
 Downloads are staged outside `data/raw/` and published as read-only files. A rerun
 reuses files that match the manifest. A checksum mismatch stops the run and identifies
 the existing file for review. The manifest records the direct
-[service-point CSV URL](https://data.opentransportdata.swiss/dataset/39e5f264-257a-4f3f-bccc-5322c37058c5/resource/cda514e2-be34-48a7-b481-ad18cff2cb13/download/actual-date-swiss-service-point.csv).
+[service-point CSV URL](https://data.opentransportdata.swiss/dataset/39e5f264-257a-4f3f-bccc-5322c37058c5/resource/7295b149-ab77-4e6e-bda1-668e2cf3dd21/download/actual-date-swiss-service-point.csv).
+The portal republishes this daily export under a new resource id from time to time (seen on
+4 and 6 Dec 2026); a 404 on this URL means the id in `download.py` must be updated. The file
+is an "actual date" export, so a later download differs from the one in the manifest of the
+study run; only the stop ids of the three hubs are used.
 
 ## 5. Daily CSV ingestion (UC-011)
 

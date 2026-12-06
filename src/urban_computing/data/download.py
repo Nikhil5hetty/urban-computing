@@ -13,10 +13,11 @@ from zipfile import ZipFile
 
 _ARCHIVE = "https://archive.opentransportdata.swiss/istdaten"
 _SERVICE_NAME = "actual-date-swiss-service-point.csv"
-# Resource id changed on the portal (old 38ae9c04-…, now 404); checked 4 Dec 2026.
+# The portal republishes this daily export under new resource ids (38ae9c04-… until
+# 4 Dec, cda514e2-… until 6 Dec, both now 404); this one checked on 6 Dec 2026.
 _SERVICE_URL = (
     "https://data.opentransportdata.swiss/dataset/39e5f264-257a-4f3f-bccc-5322c37058c5/"
-    "resource/cda514e2-be34-48a7-b481-ad18cff2cb13/download/" + _SERVICE_NAME
+    "resource/7295b149-ab77-4e6e-bda1-668e2cf3dd21/download/" + _SERVICE_NAME
 )
 _SOURCE = "opentransportdata.swiss"
 _TERMS = "Open use. Must provide the source."
