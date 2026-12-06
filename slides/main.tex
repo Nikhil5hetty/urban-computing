@@ -39,7 +39,7 @@ Swiss public-transport assistant}
     \begin{column}{0.48\textwidth}
       \textbf{A chatbot's answer}
       \begin{itemize}
-        \item Fluent: ``most of your trains are slightly late''
+        \item Fluent, e.g.\ ``most of your trains are slightly late''
         \item Vague words that nobody checks
         \item Is the sentence \emph{true} for the data?
       \end{itemize}
@@ -49,7 +49,7 @@ Swiss public-transport assistant}
 
 \begin{frame}{Official view vs.\ my trip}
   \centering
-  \includegraphics[height=0.72\textheight]{app_official.png}\\[0.3em]
+  \includegraphics[width=\textwidth,trim={720 720 120 540},clip]{app_official.png}\\[0.3em]
   \small Bern, IR35, evening peak, 4 minutes to change (real data): officially \emph{safe},
   but \emph{at risk} for this passenger.
 \end{frame}
@@ -70,7 +70,7 @@ Swiss public-transport assistant}
 
 \begin{frame}{The assistant}
   \centering
-  \includegraphics[height=0.78\textheight]{app_answer.png}\\[0.2em]
+  \includegraphics[width=0.92\textwidth,trim={720 400 120 520},clip]{app_answer.png}\\[0.2em]
   \small Decision word, then every sentence with its truth, observations and coverage.
 \end{frame}
 
@@ -96,7 +96,8 @@ Swiss public-transport assistant}
       e.g.\ network: ``\emph{most} arrivals are on time'' vs.\ R36: ``\emph{about half} of
       the R36 arrivals are on time''
     \item \textbf{H1c} (supported): ranking by quality instead of validity changes the
-      top-20 (Kendall $\tau = -0.75$, $p = 0.001$)
+      top-20 (Kendall $\tau = -0.75$, $p = 0.001$; the validity list is saturated:
+      many summaries are tied at its cutoff)
   \end{itemize}
   \vspace{0.5em}
   $\Rightarrow$ compute coverage on the \emph{question's} segment, not on the network.
@@ -138,7 +139,7 @@ Swiss public-transport assistant}
     \midrule
     1 & H1a low coverage of valid local summaries & 98\,\% & supported \\
     1 & H1b masking cases & 7 & supported \\
-    1 & H1c ranking changes (Kendall $\tau$) & $-0.75$ & supported \\
+    1 & H1c ranking changes (Kendall $\tau$, many ties) & $-0.75$ & supported \\
     2 & H2a official vs.\ personal verdict differ & 42\,\% & supported \\
     2 & H2b more flips at short margins & $+12$ pp & supported \\
     3 & H3a false claims, statistics only & 65\,\% & supported \\
@@ -149,20 +150,16 @@ Swiss public-transport assistant}
 \end{frame}
 
 \begin{frame}{Demo}
-  \begin{columns}[c]
-    \begin{column}{0.55\textwidth}
-      \includegraphics[width=\linewidth]{app_chatbot.png}
-    \end{column}
-    \begin{column}{0.42\textwidth}
-      \begin{itemize}
-        \item Answer, official view and chatbot view for the same question
-        \item The chatbot view shows the stored model answer and checks each claim
-        \item No language model is called at run time
-      \end{itemize}
-      \vspace{0.5em}
-      \footnotesize\texttt{uv run streamlit run app/main.py}
-    \end{column}
-  \end{columns}
+  \centering
+  \includegraphics[width=\textwidth,trim={720 840 120 520},clip]{app_chatbot.png}\\[0.6em]
+  \raggedright
+  \begin{itemize}
+    \item Answer, official view and chatbot view for the same question
+    \item The chatbot view shows the stored model answer and checks each claim; here the
+      model put \emph{late} in the restriction field, so its claim cannot be checked
+    \item No language model is called at run time:
+      \texttt{uv run streamlit run app/main.py}
+  \end{itemize}
 \end{frame}
 
 \begin{frame}{Limitations}
