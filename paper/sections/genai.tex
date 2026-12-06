@@ -1,7 +1,7 @@
 % UC-072: Declaration on the use of generative AI (Human-IST seminar guidelines).
 % The studied model's id comes from config/study.yaml via \LlmModelId. Version numbers of
 % the coding tools must go in a macro or a table (I6), not in this text.
-% TODO(verify): the author confirms the roles below and adds the tool versions.
+% TODO(verify): the author confirms the roles below. Tool versions: tables/genai_tools.tex.
 \section*{Declaration on the Use of Generative AI}
 Generative AI was used in four roles in this project.
 
@@ -9,7 +9,7 @@ Generative AI was used in four roles in this project.
   \item \emph{Code.} All software of this study (data pipeline, fuzzy engine, assistant,
   evaluation, prototype and the scripts that build this paper) was written by coding
   agents, OpenAI Codex and Anthropic Claude Code, each working on separate, specified
-  tickets \placeholder{tool versions}.
+  tickets (Table~\ref{tab:genai-tools}).
   \item \emph{Project management and code review.} A scheduled Claude-based agent wrote
   the ticket specifications, reviewed every pull request against its ticket, and merged
   most of them, under the author's supervision. The author defined the research
@@ -25,4 +25,6 @@ Generative AI was used in four roles in this project.
 \end{itemize}
 
 Every cited source is recorded with its verification status in \texttt{docs/literature.md}.
+\input{tables/genai_tools}
+
 The author takes full responsibility for the content of this paper.

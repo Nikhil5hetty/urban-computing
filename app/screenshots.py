@@ -25,12 +25,12 @@ import websockets
 
 ROOT = Path(__file__).resolve().parents[1]
 QUESTION = {
-    "hub": "Zürich HB",
-    "arr_line": "IC1",
-    "time_band": "morning_peak",
+    "hub": "Bern",
+    "arr_line": "IR35",
+    "time_band": "evening_peak",
     "day": "all",
-    "margin": "3",
-}  # the UC-004 borderline segment
+    "margin": "4",
+}  # eval question q0003 (has a cached chatbot answer; the paper's SRQ2 example)
 VIEWS = {
     "app_form.png": {"view": "answer"},  # the question form (sidebar) next to the answer
     "app_answer.png": {**QUESTION, "view": "answer"},

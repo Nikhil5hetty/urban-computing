@@ -73,13 +73,18 @@ Several choices follow from the requirement that every statement be checkable.
 
 \subsection{Example}
 \label{sec:example}
-On the synthetic test data shown in the figures, a commuter at Zürich HB arriving with the
-IC1 in the morning peak and three minutes to change receives the answer \emph{risky}: about
-half of the observed connections would have been missed. With ten minutes to change, the
-same trains give the answer \emph{safe}. The official view, which ignores the time to
-change, rates the same arrivals \emph{risky}, because about half of them are three or more
-minutes late. The figures will be replaced by screenshots of the real data once the full
-evaluation has run.
+The figures show the prototype on the real data. A commuter at Bern who arrives with the
+IR35 in the evening peak and has four minutes to change receives the answer \emph{at risk},
+explained by ``With 4 minutes to change, few of your connections at Bern are missed''
+(Figure~\ref{fig:app-answer}). The official view, which ignores the time to change, rates the
+same arrivals \emph{safe}, because few of them are three or more minutes late
+(Figure~\ref{fig:app-official}); this is one of the flips counted in H2a. The chatbot view shows
+the stored answer of the language model for this question; its claim names a restriction
+that the data does not have, so the checker marks it as not checkable
+(Figure~\ref{fig:app-chatbot}). The default question of the form, Zürich HB with the EC in the
+morning peak, shows the fallback for the vocabulary gap: none of the core quantifiers is
+true enough, so the answer states the measured share of missed connections
+(Figure~\ref{fig:app-form}).
 
 \subsection{Verification in the Prototype}
 \label{sec:proto-verification}

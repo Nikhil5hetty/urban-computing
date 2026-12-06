@@ -1,5 +1,6 @@
 # Generated from results/results.json by `make paper-numbers` (invariant I6).
 numbers.tex
+tables/data_filters.tex
 # LaTeX build outputs
 *.aux
 *.bbl
