@@ -134,7 +134,7 @@ def test_cli_dry_run_and_verify(tmp_path, source):
     assert result.stdout.splitlines() == [
         "https://archive.opentransportdata.swiss/istdaten/2026/ist-daten-v2-2026-10.zip",
         "https://data.opentransportdata.swiss/dataset/39e5f264-257a-4f3f-bccc-5322c37058c5/"
-        "resource/cda514e2-be34-48a7-b481-ad18cff2cb13/download/"
+        "resource/7295b149-ab77-4e6e-bda1-668e2cf3dd21/download/"
         "actual-date-swiss-service-point.csv",
     ]
     assert not list(tmp_path.iterdir())
@@ -163,4 +163,4 @@ def test_fetch_identifies_the_project_and_uses_the_current_service_point_url(tmp
     download._fetch(download._SERVICE_URL, tmp_path / "x.csv")
     assert (tmp_path / "x.csv").read_bytes() == b"abc"
     assert seen["agent"].startswith("urban-computing-study/")
-    assert "cda514e2-be34-48a7-b481-ad18cff2cb13" in seen["url"]
+    assert "7295b149-ab77-4e6e-bda1-668e2cf3dd21" in seen["url"]
