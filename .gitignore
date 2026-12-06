@@ -42,3 +42,6 @@ paper/*.pdf
 .idea/
 .vscode/
 .env
+
+# Submission package built by scripts/package_submission.py (UC-074).
+submission/
