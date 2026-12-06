@@ -2,7 +2,7 @@
 
 This page lists the exact commands, hardware and runtimes that regenerate the reported
 numbers from a clean clone. It was verified on 6 Dec 2026 with UBELIX job 24568600.
-The run cloned commit fadc3bc and compared every output with the reported run, which was
+The run cloned commit fadc3bc (the branch of PR #81) and compared every output with the reported run, which was
 made at commit d9452f2 on 5 Dec.
 
 ## Hardware and software
@@ -37,8 +37,10 @@ make test-realdata
 make mine
 make questions          # eval/questions.jsonl must equal the committed file (git diff is empty)
 
-# C: language model on a GPU cluster (docs/llm.md); about 3 GPU-hours in total
+# C: language model on a GPU cluster; stage the model first and run offline (HF_HUB_OFFLINE),
+#    see docs/llm.md. 12 tasks, 6.2 GPU-hours on RTX 4090.
 sbatch slurm/run_llm.sbatch
+make llm-collect        # only if C and D run on different machines (REALDATA_RUNS C2)
 
 # D: evaluation and paper numbers
 make eval               # results/results.json, results/REPORT.md, results/tables/
@@ -71,7 +73,7 @@ batch C (`docs/llm.md`).
 | A7 `make test-realdata` | 1:21 |
 | B1 `make mine` | 1:11 |
 | B2 `make questions` | 0:11 |
-| C `run_llm.sbatch`, 12 tasks | 24–43 min per task on one RTX 4090, including model loading |
+| C `run_llm.sbatch`, 12 tasks | 24–43 min per task on one RTX 4090, including model loading; 6.2 GPU-hours in total, 2 h 17 min wall time with up to 4 tasks in parallel |
 | D1 `make eval` | 35:20 |
 | D3 `make paper-numbers` | 0:01 |
 
@@ -93,6 +95,6 @@ batch C (`docs/llm.md`).
 - **Paper numbers:** `paper/numbers.tex` differs only in `\ResultsGitSha`.
 - **Invariants:** I1–I5 pass, and I6 passes in the export.
 - **Language-model outputs:** the 6,480 batch C completions were copied into the clone,
-  not regenerated, because that takes about 3 GPU-hours. Their determinism was checked in
+  not regenerated, because that takes 6.2 GPU-hours. Their determinism was checked in
   batch C instead: at temperature 0.0 the three seeds gave identical outputs for all 540
   questions in both conditions, on different nodes (`docs/llm.md`).

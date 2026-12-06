@@ -50,9 +50,11 @@ def _check_results(root: Path, allow_sample: bool) -> Path:
     if not report.is_file():
         raise FileNotFoundError(f"{report} missing: run `make eval` first")
     results = root / "results" / "results.json"
-    sample = False
     if results.is_file():
         sample = bool(json.loads(results.read_text(encoding="utf-8")).get("meta", {}).get("sample"))
+    else:  # fall back to the report header written by evaluation/run.py
+        first = report.read_text(encoding="utf-8").splitlines()[:1]
+        sample = bool(first) and "(sample)" in first[0]
     if sample and not allow_sample:
         raise ValueError("results/ come from the synthetic fixture; run `make eval` on real data")
     return report

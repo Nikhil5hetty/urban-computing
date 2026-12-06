@@ -115,3 +115,11 @@ def test_rebuild_replaces_previous_package(repo: Path) -> None:
     (out / "stale.txt").write_text("old")
     mod.package(repo, out)
     assert not (out / "stale.txt").exists()
+
+
+def test_sample_report_is_refused_when_results_json_is_missing(repo: Path) -> None:
+    mod = _load()
+    (repo / "results/results.json").unlink()
+    (repo / "results/REPORT.md").write_text("# Project evaluation (sample)\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="synthetic"):
+        mod.package(repo, repo / "submission")
