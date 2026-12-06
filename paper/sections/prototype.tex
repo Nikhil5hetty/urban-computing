@@ -79,9 +79,11 @@ explained by ``With 4 minutes to change, few of your connections at Bern are mis
 (Figure~\ref{fig:app-answer}). The official view, which ignores the time to change, rates the
 same arrivals \emph{safe}, because few of them are three or more minutes late
 (Figure~\ref{fig:app-official}); this is one of the flips counted in H2a. The chatbot view shows
-the stored answer of the language model for this question; its claim names a restriction
-that the data does not have, so the checker marks it as not checkable
-(Figure~\ref{fig:app-chatbot}). The default question of the form, Zürich HB with the EC in the
+the stored answer of the language model for this question
+(Figure~\ref{fig:app-chatbot}). The model put the word \emph{late} in the restriction field
+of its claim, so the parser cannot map the claim to a summary, and both items of the answer
+are marked as not checkable, although the same sentence, ``few of the arrivals at Bern are
+late'', holds in the assistant's own answer. The default question of the form, Zürich HB with the EC in the
 morning peak, shows the fallback for the vocabulary gap: none of the core quantifiers is
 true enough, so the answer states the measured share of missed connections
 (Figure~\ref{fig:app-form}).
