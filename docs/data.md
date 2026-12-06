@@ -73,7 +73,11 @@ the existing file for review. The manifest records the direct
 The portal republishes this daily export under a new resource id from time to time (seen on
 4 and 6 Dec 2026); a 404 on this URL means the id in `download.py` must be updated. The file
 is an "actual date" export, so a later download differs from the one in the manifest of the
-study run; only the stop ids of the three hubs are used.
+study run. The file sets each stop's country (foreign stops are excluded) and canton (an SRQ1
+restriction), as well as the hub stop ids, so a rerun with a later export can differ slightly
+in these fields. For the 6 Dec 2026 export this was checked: it adds 3 service points and
+changes no country or canton, and the clean-clone run rebuilt `arrivals.parquet` and
+`connections.parquet` identical to the study run (`docs/REPRODUCE.md`).
 
 ## 5. Daily CSV ingestion (UC-011)
 
