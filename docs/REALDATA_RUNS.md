@@ -43,7 +43,7 @@ runnable.
 | [x] | D1 eval | `make eval` | UC-053 | `results/results.json`, `results/REPORT.md` | UBELIX 5 Dec, job 24566560, 39:00: I1–I5 pass; H1a–H3b supported, H3c inconclusive; `n_greedy_outputs_differing_across_seeds` 0 (D-031) |
 | [x] | D2 ablations | `make ablations` | UC-054 | `results/tables/ablations.csv` | covered by D1 (`make eval` writes `ablations.csv`). Do not run `make ablations` after D1: it empties `ablations.csv` and overwrites `results.json` (#78) |
 | [x] | D3 paper numbers | `make paper-numbers` | UC-070 | `paper/numbers.tex` | I6 pass; `numbers.tex` and `tables/data_filters.tex` written from the D1 results |
-| [ ] | D4 screenshots | `uv run streamlit run app/main.py --server.headless true --server.port 8599 --theme.base light --client.toolbarMode minimal &` then `uv run python app/screenshots.py --url http://localhost:8599 --chrome "/path/to/chrome"` (real data, no `-- --sample`) | UC-072 AC6 | `paper/figures/app_*.png` without the synthetic-data banner, incl. the chatbot view | |
+| [x] | D4 screenshots | `uv run streamlit run app/main.py --server.headless true --server.port 8599 --theme.base light --client.toolbarMode minimal &` then `uv run python app/screenshots.py --url http://localhost:8599 --chrome "/path/to/chrome"` (real data, no `-- --sample`) | UC-072 AC6 | `paper/figures/app_*.png` without the synthetic-data banner, incl. the chatbot view | 6 Dec, on this Mac with the UBELIX processed data and batch C outputs; question q0003 (Bern, IR35, evening peak, 4 min); no synthetic banner |
 
 ## Rules
 
