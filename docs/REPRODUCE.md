@@ -73,7 +73,7 @@ batch C (`docs/llm.md`).
 | A7 `make test-realdata` | 1:21 |
 | B1 `make mine` | 1:11 |
 | B2 `make questions` | 0:11 |
-| C `run_llm.sbatch`, 12 tasks | 24–43 min per task on one RTX 4090, including model loading; 6.2 GPU-hours in total, 2 h 17 min wall time with up to 4 tasks in parallel |
+| C `run_llm.sbatch`, 12 tasks | 24–43 min per task on one RTX 4090, including model loading; 6.2 GPU-hours in total. The reported run took 2 h 17 min wall time as two arrays of 6 tasks with up to 4 in parallel; the committed script (`--array=0-11%2`) runs at most 2 at a time, so expect about 3–4 h |
 | D1 `make eval` | 35:20 |
 | D3 `make paper-numbers` | 0:01 |
 
