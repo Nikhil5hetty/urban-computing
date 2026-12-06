@@ -1,0 +1,194 @@
+% UC-073: Seminar slide deck. Build: cd slides && tectonic main.tex
+% Every result number is copied (rounded) from results/REPORT.md of the real-data run
+% (5 Dec 2026). Screenshots: ../paper/figures/app_*.png (real data, question q0003).
+\documentclass[aspectratio=169,11pt]{beamer}
+\usetheme{default}
+\usecolortheme{beaver}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{footline}[frame number]
+\usepackage{booktabs}
+\graphicspath{{../paper/figures/}}
+
+\title{Can I Trust My Connection?}
+\subtitle{Fuzzy linguistic summaries as the explainable core of a\\
+Swiss public-transport assistant}
+\author{Nikhil Shetty}
+\institute{Human-IST Institute, University of Fribourg\\Seminar Urban Computing, AS 2026}
+\date{}
+
+\begin{document}
+
+\begin{frame}
+  \titlepage
+\end{frame}
+
+\begin{frame}{A citizen's question}
+  \begin{center}
+    \Large\emph{``Is my connection at Olten reliable? I have four minutes.''}
+  \end{center}
+  \vspace{1em}
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \textbf{The official answer}
+      \begin{itemize}
+        \item A train is punctual if it arrives less than 3 minutes late
+        \item Reported for the network as a whole
+        \item Ignores \emph{which} train and \emph{how much} time I have
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \textbf{A chatbot's answer}
+      \begin{itemize}
+        \item Fluent: ``most of your trains are slightly late''
+        \item Vague words that nobody checks
+        \item Is the sentence \emph{true} for the data?
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Official view vs.\ my trip}
+  \centering
+  \includegraphics[height=0.72\textheight]{app_official.png}\\[0.3em]
+  \small Bern, IR35, evening peak, 4 minutes to change (real data): officially \emph{safe},
+  but \emph{at risk} for this passenger.
+\end{frame}
+
+\begin{frame}{Why Computing with Words?}
+  \begin{itemize}
+    \item \textbf{Fuzzy linguistic summaries}: ``\emph{few} of your connections at Bern are
+      \emph{missed}'', with a truth value in $[0,1]$ computed from the data
+    \item Vague words (\emph{few}, \emph{about half}, \emph{most}, \emph{slightly late})
+      hold \emph{to a degree} --- like for a commuter
+    \item \textbf{One truth computation} gives both the decision word
+      (\emph{safe} / \emph{at risk} / \emph{risky}) and its explanation
+      \\$\Rightarrow$ the explanation is faithful by construction
+    \item Every stated truth is recomputed from the data (invariant I4: pass)
+    \item Quality measures (Hudec): coverage and regional quality
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{The assistant}
+  \centering
+  \includegraphics[height=0.78\textheight]{app_answer.png}\\[0.2em]
+  \small Decision word, then every sentence with its truth, observations and coverage.
+\end{frame}
+
+\begin{frame}{Study design}
+  \begin{itemize}
+    \item \textbf{Data}: opentransportdata.swiss Ist-Daten, 1--28 October 2026, measured
+      (REAL) arrival times of all operators
+    \item \textbf{Connections} reconstructed at three hubs: Zürich HB, Bern, Olten
+    \item \textbf{Fixed question set}: hub, line, time band, days, margin --- generated once
+      with the study seed and committed before the language-model runs
+    \item \textbf{Pre-registered} hypotheses H1a--H3c and decision rules; invariants I1--I5
+      pass on the real data, I6 (no hand-typed numbers in the paper) passes
+    \item Language model: Apertus-8B-Instruct, run locally on UBELIX (GPU)
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{SRQ1: Is the answer about my trip?}
+  \begin{itemize}
+    \item \textbf{H1a} (supported): \textbf{98\,\%} of valid restricted summaries fail
+      Hudec's coverage condition --- the local sentences about \emph{my} line are ranked
+      down by a network-wide quality measure
+    \item \textbf{H1b} (supported): \textbf{7} masking cases in both halves of the period,
+      e.g.\ network: ``\emph{most} arrivals are on time'' vs.\ R36: ``\emph{about half} of
+      the R36 arrivals are on time''
+    \item \textbf{H1c} (supported): ranking by quality instead of validity changes the
+      top-20 (Kendall $\tau = -0.75$, $p = 0.001$)
+  \end{itemize}
+  \vspace{0.5em}
+  $\Rightarrow$ compute coverage on the \emph{question's} segment, not on the network.
+\end{frame}
+
+\begin{frame}{SRQ2: At risk for whom?}
+  \begin{itemize}
+    \item \textbf{H2a} (supported): the official 3-minute view and the passenger's
+      margin-based view give a different verdict in \textbf{42\,\%} of question cells
+      (95\,\% CI 38--46\,\%)
+    \item \textbf{H2b} (supported): flips are \textbf{12 percentage points} more frequent
+      for short margins ($\le 4$ min) than for long ones ($\ge 6$ min), $p = 0.015$
+    \item Both directions occur: officially \emph{safe} but \emph{at risk} for a 4-minute
+      change; officially \emph{at risk} but \emph{safe} with 10 minutes
+  \end{itemize}
+  \vspace{0.5em}
+  $\Rightarrow$ ``Late'' depends on the passenger's own time to change.
+\end{frame}
+
+\begin{frame}{SRQ3: Can I trust the chatbot?}
+  \begin{itemize}
+    \item \textbf{H3a} (supported): with statistics only, \textbf{65\,\%} of checkable
+      quantified claims are fuzzily false (95\,\% CI 62--68\,\%)
+    \item \textbf{H3b} (supported): grounding the prompt in the fuzzy sentences lowers the
+      false share by \textbf{50 percentage points} ($p < 10^{-12}$)
+    \item \textbf{H3c} (inconclusive): the crisp and the fuzzy checker disagree on
+      \textbf{4.2\,\%} of claims (95\,\% CI 3.5--5.1\,\%), between the pre-registered
+      bounds of 2\,\% and 10\,\%
+  \end{itemize}
+  \vspace{0.5em}
+  $\Rightarrow$ The truth computation can audit text it did not write.
+\end{frame}
+
+\begin{frame}{All pre-registered hypotheses}
+  \centering
+  \begin{tabular}{llll}
+    \toprule
+    SRQ & Hypothesis & Estimate & Verdict \\
+    \midrule
+    1 & H1a low coverage of valid local summaries & 98\,\% & supported \\
+    1 & H1b masking cases & 7 & supported \\
+    1 & H1c ranking changes (Kendall $\tau$) & $-0.75$ & supported \\
+    2 & H2a official vs.\ personal verdict differ & 42\,\% & supported \\
+    2 & H2b more flips at short margins & $+12$ pp & supported \\
+    3 & H3a false claims, statistics only & 65\,\% & supported \\
+    3 & H3b grounding lowers false share & $-50$ pp & supported \\
+    3 & H3c crisp vs.\ fuzzy checker disagree & 4.2\,\% & inconclusive \\
+    \bottomrule
+  \end{tabular}
+\end{frame}
+
+\begin{frame}{Demo}
+  \begin{columns}[c]
+    \begin{column}{0.55\textwidth}
+      \includegraphics[width=\linewidth]{app_chatbot.png}
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \begin{itemize}
+        \item Answer, official view and chatbot view for the same question
+        \item The chatbot view shows the stored model answer and checks each claim
+        \item No language model is called at run time
+      \end{itemize}
+      \vspace{0.5em}
+      \footnotesize\texttt{uv run streamlit run app/main.py}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Limitations}
+  \begin{itemize}
+    \item Measured (REAL) times only; coverage differs between operators
+    \item Connections are reconstructed, not the operators' planned connections
+    \item Four weeks in October; connections at three hubs only
+    \item One language model, two prompt conditions
+    \item No user study: claims are about verifiable explanations, not about understanding
+    \item Eight tests without correction for multiple testing
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Take-aways}
+  \begin{itemize}
+    \item Fuzzy linguistic summaries can be the \textbf{explainable core} of a
+      citizen-facing assistant: decision and explanation from one truth computation
+    \item Answers must be about \textbf{my trip}: network-wide quality and the official
+      3-minute view often miss it
+    \item The same truth computation \textbf{audits chatbot text}; grounding the model in
+      fuzzy sentences makes its claims far less often false
+  \end{itemize}
+  \vspace{1.5em}
+  \begin{center}
+    Thank you --- questions?
+  \end{center}
+\end{frame}
+
+\end{document}
