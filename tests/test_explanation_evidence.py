@@ -170,11 +170,18 @@ def test_view_model_shows_the_evidence_range_and_the_note():
     vm = answer_view_model(answer(q, connections, arrivals, VOCAB, _config()))
     assert vm["evidence_note"] == EVIDENCE_NOTE
     assert vm["explanations"][0]["evidence_text"] is None  # own sentence
+    assert vm["explanations"][0]["evidence_caption"] is None
     texts = [e["evidence_text"] for e in vm["explanations"][1:]]
     assert texts and all(t.startswith("holds over 95 % range ") and t.endswith(" %") for t in texts)
+    for e in vm["explanations"][1:]:
+        # caption without coverage; coverage stays in the data
+        assert e["evidence_caption"] == f"based on {e['n']} observations, {e['evidence_text']}"
+        assert "coverage" not in e["evidence_caption"] and e["coverage"] is not None
     qc = answer_view_model(answer(q, connections, arrivals, VOCAB, CONFIG))
     assert qc["evidence_note"] is None
-    assert all(e["evidence_text"] is None for e in qc["explanations"])
+    assert all(e["evidence_text"] is None and e["evidence_caption"] is None
+               for e in qc["explanations"])  # fmt: skip
+    assert any(e["coverage"] is not None for e in qc["explanations"][1:])
 
 
 def test_evidence_text_format():

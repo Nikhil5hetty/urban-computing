@@ -533,9 +533,10 @@ sentence, which is the decision's own sentence and does not change) are selected
   Clopper–Pearson zero-variation guard), level `mining.evidence_ci_level`, clusters
   `mining.evidence_cluster` (train runs); passes iff G ≥ 2 and v_low ≥ β. Kept candidates are
   ranked by v_low (highest first), then larger n, then the sentence; at most three are shown.
-  Coverage is not a filter; the app shows it as information only, next to each sentence's
-  truth, n and evidence range ("holds over 95 % range 3–9 %"), under the note "Sentences are
-  shown only if the data backs them (H1.1 evidence check)". Every such Explanation carries its
+  Coverage is not a filter; it stays in the Explanation data, and the app's caption for an
+  evidence sentence shows its truth and "based on n observations, holds over 95 % range
+  3–9 %" (no coverage), under the note "Sentences are shown only if the data backs them
+  (H1.1 evidence check)". Every such Explanation carries its
   `evidence` (interval, level, lo, hi, v_low, G, zero_variation), and the Answer its
   `explanation_rule`.
 - At a hub a train run arrives once per day, so the train-run clustering of this check is

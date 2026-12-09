@@ -96,8 +96,10 @@ def answer_view_model(ans: Answer) -> dict:
     fallback_note or None, official_minimum {minutes, label} or None and official_note (the
     below-minimum sentence) or None under the official transfer rule (D-033), period, footer.
     Under `assistant.explanation_rule: evidence` (UC-078) every extra sentence also has
-    evidence_text ("holds over 95 % range 3–9 %"; else None) and evidence_note is the
-    one-line label for "Why" (else None).
+    evidence_text ("holds over 95 % range 3–9 %"; else None) and evidence_caption (the
+    app's caption line "based on n observations, holds over 95 % range 3–9 %", without
+    coverage; else None; coverage stays in `coverage`), and evidence_note is the one-line
+    label for "Why" (else None).
     """
     explanations = []
     for e in ans.explanations:
@@ -114,6 +116,11 @@ def answer_view_model(ans: Answer) -> dict:
                 "n": e.n,
                 "n_text": f"based on {e.n} observations",
                 "evidence_text": evidence_text(e.evidence),
+                "evidence_caption": (
+                    None
+                    if e.evidence is None
+                    else f"based on {e.n} observations, {evidence_text(e.evidence)}"
+                ),
             }
         )
     official = None

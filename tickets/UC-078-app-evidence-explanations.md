@@ -17,7 +17,8 @@ touches: [app/main.py, config/study.yaml, docs/REALDATA_RUNS.md, docs/decisions.
           src/urban_computing/evaluation/srq2_official.py,
           src/urban_computing/evaluation/srq3.py, src/urban_computing/llm/runner.py,
           tests/fixtures/regression/qc_answers_before_uc078.json,
-          tests/make_qc_answer_golden.py, tests/test_explanation_evidence.py,
+          tests/make_qc_answer_golden.py, tests/test_app_smoke.py,
+          tests/test_explanation_evidence.py,
           tests/test_interfaces.py, tests/test_pins.py, tests/test_srq1_h11.py,
           tests/test_srq2_official.py, tickets/UC-078-app-evidence-explanations.md]
 realdata: true
@@ -54,7 +55,8 @@ splits the zero-SE fallback by p̂.
 Fixture only: tests/test_explanation_evidence.py (evidence rule, qc golden, verify,
 view model), tests/test_pins.py (qc / fixed pins with `evidence` and `official` set),
 tests/test_srq1_h11.py (zero-SE split), tests/test_srq2_official.py (long-format rows),
-tests/test_interfaces.py (contract), tests/test_regression_snapshot.py (unchanged, green).
+tests/test_interfaces.py (contract), tests/test_app_smoke.py (Streamlit AppTest on the
+fixture), tests/test_regression_snapshot.py (unchanged, green).
 
 ## Notes / pitfalls
 - `owner: nikhil`, `agent: none`: the change crosses the Claude and Codex lanes.

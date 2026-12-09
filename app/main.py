@@ -134,11 +134,10 @@ def _answer_view(vm: dict) -> None:
         st.markdown(e["sentence"])
         if e["truth"] is None:
             st.caption(f"Measured share, {e['n_text']}.")
-        elif e["evidence_text"]:  # evidence rule (UC-078): range in place of the coverage line
+        elif e["evidence_caption"]:  # evidence rule (UC-078): range in place of the coverage line
             st.markdown(e["bar_html"], unsafe_allow_html=True)
             st.caption(f"truth {e['truth']}")
-            cov = f" (coverage {e['coverage']}, information only)" if e["coverage"] else ""
-            st.caption(f"{e['n_text']}, {e['evidence_text']}{cov}")
+            st.caption(e["evidence_caption"])
         else:
             st.markdown(e["bar_html"], unsafe_allow_html=True)
             st.caption(f"truth {e['truth']}")
