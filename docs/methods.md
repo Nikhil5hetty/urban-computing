@@ -313,6 +313,93 @@ Implementation: `urban_computing.fuzzy.miner` (pure NumPy), `evaluation/segments
   (tested). On 4 million synthetic rows (600 lines, 60 operators, 26 cantons, three
   segments, 25 308 records) the whole run takes about 20 s on a laptop.
 
+## 4.1 Citizen-relative quality (H1.1, D-032)
+
+Post-hoc revision of SRQ1 (UC-075). H1a–H1c above and their definitions are unchanged.
+Implementation: `urban_computing.evaluation.srq1_h11` (experiment `H11`, tables
+`srq1_h11_summaries`, `srq1_h11_runtime`) and `urban_computing.fuzzy.evidence`.
+
+**Why H1a cannot fail (the structural bound).** H1a mines over the whole network, so for a
+restricted summary i_C ≤ |R| / n_network (§3.1: only records in R can be counted). The
+coverage function f (hudec2018 Eq. (A.4), p. 1002) equals 0.5 exactly at the midpoint
+i_C = (r1 + r2)/2 = (0.02 + 0.15)/2 = 0.085. So every restriction holding less than 8.5 %
+of all network arrivals has C < 0.5, whatever its data; every single line is far below
+that. Hudec's coverage asks whether a summary is relevant to the whole data set; SRQ1 asks
+whether it is about the passenger's own trip.
+
+**Population.** Attribute `arrival_delay_minutes` (`delay_min`), `core` quantifiers,
+β = `mining.beta`. Measured arrivals of each study half separately (the whole-period
+segment is not used). Rows with NaN delay are dropped row-wise (§2).
+
+**Segments (Option A, relevance).** One segment per line and half. The line key is
+(`operator_abbr`, `product`, `line`), because a bare label such as "S1" is reused by
+different networks; the number of such labels is reported
+(`n_line_labels_multi_operator`). Rows with a blank key component are left out and counted
+(`n_rows_without_line_key`). Secondary analyses use `operator` and `canton` as the segment
+family (`details.secondary`).
+
+**Summaries per segment.**
+- Simple: "Q of the <line> arrivals are S", with C = 1 (hudec2018 p. 987).
+- Restricted: R ∈ the 6 time bands and the 4 weekday groups (crisp masks,
+  `evaluation/segments.py`), no combinations.
+- Truth: §2, v = μ_Q(p) with p the fuzzy proportion over the segment's complete rows (in R).
+- Coverage: §3.1 **within the segment**,
+  i_C = |{i in segment : μ_R(x_i) > 0 and μ_S(x_i) > 0}| / n_segment, with n_segment the
+  complete rows of the segment, C = f(i_C) with the unchanged r1 = 0.02 and r2 = 0.15
+  (hudec2018 p. 1002, D-027). Inside the segment these values mean what Hudec meant: a
+  sufficient share of the data being summarised. They are deliberately not re-tuned (D-032).
+- Relevance passes if C ≥ `mining.coverage_threshold` (0.5, hudec2018 Eq. (9)).
+- Structural cases: a restricted summary with |R| / n_segment < (r1 + r2)/2 cannot pass
+  relevance whatever the data (same argument as above, now within the line); counted as
+  `n_structural`.
+
+**Evidence (Option B).** `fuzzy.evidence.evidence_interval(mu_S, clusters, Q, level)`.
+The rows of a summary are the complete rows of segment ∩ R (all segment rows for a simple
+summary), with μ_i = μ_S(x_i), p̂ = (1/n) Σ μ_i (equal to the fuzzy proportion for crisp R).
+Rows are clustered by train run (`operating_day`, `journey_id`): one run arrives at many
+stops of its line, and these rows are not independent. G = number of clusters,
+S_g = Σ_{i∈g} μ_i over the n_g rows of cluster g.
+
+- CR1 cluster-robust standard error (the standard sandwich estimator with the G/(G − 1)
+  small-sample correction):
+  SE = sqrt( G/(G − 1) · Σ_g (S_g − n_g p̂)² ) / n; interval p̂ ± z·SE with
+  z = Φ⁻¹(1 − (1 − level)/2).
+- Wilson score interval for p̂ with G trials:
+  (p̂ + z²/(2G) ± z·sqrt(p̂(1 − p̂)/G + z²/(4G²))) / (1 + z²/G).
+- **Our convention (D-032):** the interval used is the hull of the two (the smaller lower
+  and the larger upper bound), clipped to [0, 1]. CR1 has zero width when all memberships
+  are equal; Wilson guards small G. For G < 2, CR1 is undefined and the hull is the Wilson
+  interval (the summary then fails evidence anyway).
+- v_low = min(μ_Q(lo), μ_Q(hi)). Every trapezoid is quasi-concave (its upper level sets are
+  intervals), so its minimum over an interval lies at an endpoint and v_low is exact
+  (tested against a dense grid, `tests/test_evidence.py`).
+- Evidence passes if G ≥ 2 and v_low ≥ β. Level: `mining.evidence_ci_level` = 0.95
+  (ablation 0.90 and 0.99).
+
+CR1 and Wilson are standard methods; the hull and the use of train runs as clusters are our
+choices.
+
+**Holds and metric.** A summary holds if it is valid (v ≥ β), relevance passes and
+evidence passes. H1.1 `share_valid_local_that_hold` = (valid summaries that hold) / (valid
+summaries) over the line segments, both halves pooled, simple and restricted together.
+95 % percentile cluster bootstrap over line keys (a resampled line brings both of its
+halves; B = `evaluation.bootstrap_resamples`, seed `study.seed`). Decision rule
+(eval/hypotheses.yaml, frozen once committed): supported if point ≥ 0.5 and ci_low ≥ 0.4,
+not supported if point < 0.25, otherwise inconclusive. Reported without verdict: fail
+reasons (relevance only, evidence only, both), `n_structural`, breakdowns by protoform,
+restriction family and half, the secondary segment families, and example sentences. A
+breakdown by quantifier (`by_quantifier`, `by_quantifier_restricted`) is added for
+interpretation: a valid restricted "few" summary has, by definition, few rows of R in the
+support of S, so i_C = |R ∩ supp S| / n_segment is small and relevance usually fails,
+while the simple "few" summary of the same line has C = 1 (§3.1, hudec2018 p. 987). This
+is a property of Hudec's coverage, not of the data.
+
+**Computation.** Per restriction, the sums per (segment, word) and per (segment, train run)
+are computed with `np.bincount` in O(rows), as in `mine_categorical`; tests check every
+value against `truth_restricted`, `quality.coverage` and `evidence_interval` on the
+segment's own arrays. The runtime is written to `srq1_h11_runtime.csv`, not to
+results.json, so results.json stays byte-identical across runs.
+
 ## 5. Assistant decision rule (UC-031)
 
 Implementation: `urban_computing.assistant.engine.answer` / `verify_answer` (decision D-029).

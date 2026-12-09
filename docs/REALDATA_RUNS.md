@@ -45,6 +45,22 @@ runnable.
 | [x] | D3 paper numbers | `make paper-numbers` | UC-070 | `paper/numbers.tex` | I6 pass; `numbers.tex` and `tables/data_filters.tex` written from the D1 results |
 | [x] | D4 screenshots | `uv run streamlit run app/main.py --server.headless true --server.port 8599 --theme.base light --client.toolbarMode minimal &` then `uv run python app/screenshots.py --url http://localhost:8599 --chrome "/path/to/chrome"` (real data, no `-- --sample`) | UC-072 AC6 | `paper/figures/app_*.png` without the synthetic-data banner, incl. the chatbot view | 6 Dec, on this Mac with the UBELIX processed data and batch C outputs; question q0003 (Bern, IR35, evening peak, 4 min); no synthetic banner |
 
+## Batch E — SRQ1 revision (D-032; after UC-075 merges)
+
+Adds the post-hoc hypothesis H1.1 (`H11`). Run on the same machine and data as batch D
+(`data/processed/` from batch A must exist; no download, no GPU). Keep a copy of the
+batch D results first, so you can check that H1a–H3c did not change:
+`cp -r results results_batchD`.
+
+| ✓ | Step | Command | Ticket | Expected output | Summary |
+|---|---|---|---|---|---|
+| [ ] | E1 eval | `make eval` (full run, so `results.json` keeps every hypothesis) | UC-075 | `results/results.json` with `H11`, `results/tables/srq1_h11_summaries.csv`, `srq1_h11_runtime.csv`, H11 rows in `ablations.csv` | |
+| [ ] | E2 paper numbers | `make paper-numbers` | UC-075 | `paper/numbers.tex` with the `\Honeone…` macros | |
+
+Do not run `make ablations` after E1: it empties `ablations.csv` and overwrites
+`results.json` (#78). E1 must leave every entry H1a–H3c of `results.json` unchanged
+(compare with `results_batchD/results.json`).
+
 ## Rules
 
 - Never edit `data/raw/`. If a step fails because of the data, open an issue with the
