@@ -11,11 +11,16 @@ passenger's own line:
 - Summaries per segment: simple "Q of the <line> arrivals are S" (C = 1, hudec2018 p. 987)
   and restricted with R ∈ the 6 time bands and the 4 weekday groups (crisp masks, no
   combinations); attribute `arrival_delay_minutes`, `core` quantifiers.
-- Relevance (Option A): Hudec coverage within the segment, i_C = |{i ∈ R : μ_S > 0}| /
-  n_segment, C = f(i_C) with the unchanged r1, r2; passes if C ≥ `coverage_threshold`.
-- Evidence (Option B): CR1 + Wilson hull of the fuzzy proportion over train-run clusters
-  (operating_day, journey_id); passes if G ≥ 2 and v_low ≥ β (`fuzzy.evidence`).
-- A valid summary (v ≥ β) holds if relevance and evidence pass.
+- Evidence: CR1 + Wilson hull of the fuzzy proportion over train-run clusters
+  (`mining.evidence_cluster`, default operating_day × journey_id); passes if G ≥ 2 and
+  v_low ≥ β (`fuzzy.evidence`).
+- A valid summary (v ≥ β) holds if evidence passes (D-032 revision of 9 Dec 2026).
+- Hudec coverage within the segment, i_C = |{i ∈ R : μ_S > 0}| / n_segment, C = f(i_C) with
+  the unchanged r1, r2, is reported (`coverage_ok` = C ≥ `coverage_threshold`) but is not a
+  gate: restricted "few" summaries fail it by construction, and the passenger chooses R by
+  asking the question.
+- Vocabulary gap: per (segment, R, word) with a complete row, whether no core quantifier
+  reaches β.
 
 Metric `share_valid_local_that_hold` = holding / valid summaries over line segments, halves
 pooled, simple and restricted together, with a percentile cluster bootstrap CI over line
@@ -50,7 +55,7 @@ LOG = logging.getLogger(__name__)
 
 ATTRIBUTE = "arrival_delay_minutes"
 HALVES = ("first", "second")
-CLUSTER = ("operating_day", "journey_id")  # one train run
+DEFAULT_CLUSTER = ("operating_day", "journey_id")  # one train run (D-032)
 SEGMENT_FAMILIES: dict[str, tuple[str, ...]] = {
     "line": ("operator_abbr", "product", "line"),  # primary (the passenger's own line)
     "operator": ("operator_abbr",),  # secondary
@@ -59,7 +64,7 @@ SEGMENT_FAMILIES: dict[str, tuple[str, ...]] = {
 PRIMARY = "line"
 QUANTIFIER_ORDER = ("few", "about_half", "most")
 N_EXAMPLES = 10
-FAIL_REASONS = ("relevance", "evidence", "both")
+FAIL_REASONS = ("evidence",)  # "" = holds
 
 
 @dataclass(frozen=True)
@@ -71,6 +76,7 @@ class _Settings:
     level: float
     n_boot: int
     alpha: float
+    cluster: tuple[str, ...]
 
     @property
     def structural_share(self) -> float:
@@ -89,6 +95,7 @@ def _settings(ctx: Context) -> _Settings:
         level=float(mining.get("evidence_ci_level", 0.95)),
         n_boot=int(evaluation.get("bootstrap_resamples", 2000)),
         alpha=float(evaluation.get("alpha", 0.05)),
+        cluster=tuple(mining.get("evidence_cluster") or DEFAULT_CLUSTER),
     )
 
 
@@ -124,7 +131,8 @@ def _sentence(family: str, key: tuple, q: str, word: str, restriction: str | Non
 
 
 def _summaries(ctx: Context, family: str) -> dict[str, Any]:
-    """All valid summaries of one segment family, with relevance, evidence and holds."""
+    """All valid summaries of one segment family (evidence, coverage, holds) and the
+    vocabulary-gap counts per (segment, R, word)."""
     cache_key = f"srq1_h11:{family}"
     if cache_key in ctx.cache:
         return ctx.cache[cache_key]
@@ -150,7 +158,7 @@ def _summaries(ctx: Context, family: str) -> dict[str, Any]:
     seg_half = seg_index["half"].tolist()
     seg_key = [tuple(r) for r in seg_index[list(key_cols)].itertuples(index=False, name=None)]
     n_seg = len(seg_key)
-    cl_code = rows.groupby(list(CLUSTER), sort=True, dropna=False).ngroup().to_numpy()
+    cl_code = rows.groupby(list(st.cluster), sort=True, dropna=False).ngroup().to_numpy()
     n_cl = int(cl_code.max()) + 1 if cl_code.size else 1
 
     delays = rows["delay_min"].to_numpy(dtype=np.float64)
@@ -158,6 +166,8 @@ def _summaries(ctx: Context, family: str) -> dict[str, Any]:
     n_segment = np.bincount(seg_code[complete], minlength=n_seg).astype(np.float64)
 
     out_rows: list[dict[str, Any]] = []
+    gap_by_word = dict.fromkeys(words, 0)
+    n_cells = 0
     for label, r_family, mask in _restrictions(rows, ctx):
         sel = mask & complete
         seg, cl = seg_code[sel], cl_code[sel]
@@ -187,18 +197,17 @@ def _summaries(ctx: Context, family: str) -> dict[str, Any]:
                 i_c = np.divide(support, n_segment, out=np.full(n_seg, np.nan),
                                 where=n_segment > 0)  # fmt: skip
                 cov = np.array([coverage_from_ratio(float(x), st.r1, st.r2) for x in i_c])
+            has_rows = n_r > 0
+            any_valid = np.zeros(n_seg, dtype=bool)
             for q in QUANTIFIER_ORDER:
                 qfn = quants[q]
-                truth = np.where(n_r > 0, qfn(ci["p_hat"]), np.nan)
+                truth = np.where(has_rows, qfn(ci["p_hat"]), np.nan)
                 v_low = lowest_truth(qfn, ci["lo"], ci["hi"])
-                for j in np.flatnonzero(np.isfinite(truth) & (truth >= st.beta)):
-                    relevance = bool(cov[j] >= st.c_min)
+                is_valid = np.isfinite(truth) & (truth >= st.beta)
+                any_valid |= is_valid
+                for j in np.flatnonzero(is_valid):
                     evidence = bool(n_clusters[j] >= 2 and v_low[j] >= st.beta)
-                    reason = (
-                        "" if relevance and evidence
-                        else "both" if not relevance and not evidence
-                        else "relevance" if not relevance else "evidence"
-                    )  # fmt: skip
+                    reason = "" if evidence else "evidence"
                     out_rows.append({
                         "segment_family": family,
                         "segment_key": _key_text(seg_key[j]),
@@ -220,13 +229,16 @@ def _summaries(ctx: Context, family: str) -> dict[str, Any]:
                         "r_share": float(r_share[j]),
                         "structural": bool(label is not None
                                            and r_share[j] < st.structural_share),
-                        "relevance": relevance,
+                        "coverage_ok": bool(cov[j] >= st.c_min),
                         "evidence": evidence,
-                        "holds": relevance and evidence,
+                        "holds": evidence,
                         "fail_reason": reason,
                         "sentence": _sentence(family, seg_key[j], q, word, label),
                         "_key": seg_key[j],
                     })  # fmt: skip
+            # Vocabulary gap: a cell with data where no core quantifier reaches β.
+            n_cells += int(has_rows.sum())
+            gap_by_word[word] += int((has_rows & ~any_valid).sum())
     r_order = {lab: i for i, (lab, _, _) in enumerate(_restrictions(rows.iloc[:0], ctx))}
     w_order = {w: i for i, w in enumerate(words)}
     out_rows.sort(key=lambda r: (
@@ -238,6 +250,8 @@ def _summaries(ctx: Context, family: str) -> dict[str, Any]:
         "n_segments": int(np.count_nonzero(n_segment)),
         "n_keys": len({k for k, n in zip(seg_key, n_segment, strict=True) if n > 0}),
         "n_rows_without_key": n_without_key,
+        "n_cells": n_cells,
+        "n_gap_by_word": gap_by_word,
         "runtime_s": time.perf_counter() - started,
     }
     LOG.info("H11 %s: %d valid summaries in %.1f s", family, len(out_rows), result["runtime_s"])
@@ -290,7 +304,7 @@ def _metric(ctx: Context, family: str) -> dict[str, Any]:
 
 def _example(r: dict) -> dict[str, Any]:
     keys = ("sentence", "segment_key", "half", "restriction", "n", "n_clusters", "truth",
-            "ci_lo", "ci_hi", "v_low", "coverage", "fail_reason")  # fmt: skip
+            "ci_lo", "ci_hi", "v_low", "coverage", "coverage_ok", "fail_reason")  # fmt: skip
     return {k: r[k] for k in keys}
 
 
@@ -311,23 +325,37 @@ def multi_operator_labels(arrivals: pd.DataFrame) -> list[str]:
 
 @experiment("H11")
 def h11(ctx: Context) -> Result:
-    """Share of valid local summaries (line segments, halves pooled) that hold: relevant
-    within the line (Hudec C ≥ c_min) and valid over the CI of their fuzzy proportion.
+    """Share of valid local summaries (line segments, halves pooled) that hold, i.e. stay
+    valid over the confidence interval of their fuzzy proportion (train-run clusters).
 
     Returns the share (unitless) with a cluster-bootstrap CI over line keys; details give
-    counts, fail reasons, the structural bound, breakdowns, secondary segment families
-    (operator, canton) and example sentences. D-032, docs/methods.md §4.1.
+    counts, Hudec coverage within the line (reported, not a gate), the structural bound,
+    breakdowns, the vocabulary gap, secondary segment families (operator, canton) and
+    example sentences. D-032 (revised 9 Dec 2026), docs/methods.md §4.1.
     """
     st = _settings(ctx)
     main = _metric(ctx, PRIMARY)
-    rows = _summaries(ctx, PRIMARY)["rows"]
-    failing = [r for r in rows if not r["holds"]]
+    summ = _summaries(ctx, PRIMARY)
+    rows = summ["rows"]
     structural = [r for r in rows if r["structural"]]
     arrivals, _, _ = _i4_tables(ctx)
 
     def by(field: str, values: tuple) -> dict[str, dict]:
         return {v: _share([r for r in rows if r[field] == v]) for v in values}
 
+    def coverage_counts(sub: list[dict]) -> dict[str, Any]:
+        hold = [r for r in sub if r["holds"]]
+        n_hold_ok = sum(r["coverage_ok"] for r in hold)
+        return {
+            "n_valid": len(sub),
+            "n_valid_coverage_ok": sum(r["coverage_ok"] for r in sub),
+            "n_hold": len(hold),
+            "n_hold_coverage_ok": n_hold_ok,
+            "share_hold_coverage_ok": n_hold_ok / len(hold) if hold else None,
+        }
+
+    coverage = coverage_counts(rows)
+    gap_by_word = summ["n_gap_by_word"]
     details = {
         "settings": {
             "beta": st.beta,
@@ -335,43 +363,41 @@ def h11(ctx: Context) -> Result:
             "coverage_r1": st.r1,
             "coverage_r2": st.r2,
             "evidence_ci_level": st.level,
+            "evidence_cluster": list(st.cluster),
             "bootstrap_resamples": st.n_boot,
             "structural_share": st.structural_share,
-        },  # fmt: skip
+        },
+        "rule": "holds = valid and evidence (coverage reported, not required)",
         "segment_key": list(SEGMENT_FAMILIES[PRIMARY]),
         "n_line_segments": main["n_segments"],
         "n_lines": main["n_keys"],
         "n_valid": main["n_valid"],
         "n_hold": main["n_hold"],
-        "n_fail_relevance_only": sum(r["fail_reason"] == "relevance" for r in failing),
-        "n_fail_evidence_only": sum(r["fail_reason"] == "evidence" for r in failing),
-        "n_fail_both": sum(r["fail_reason"] == "both" for r in failing),
+        "n_fail_evidence": main["n_valid"] - main["n_hold"],
+        # Hudec coverage within the line: descriptive only (D-032 revision).
+        "n_valid_coverage_ok": coverage["n_valid_coverage_ok"],
+        "n_hold_coverage_ok": coverage["n_hold_coverage_ok"],
+        "share_hold_coverage_ok": coverage["share_hold_coverage_ok"],
+        "by_quantifier_coverage": {
+            q: coverage_counts([r for r in rows if r["quantifier"] == q]) for q in QUANTIFIER_ORDER
+        },
         "n_structural": len(structural),
         "n_structural_hold": sum(r["holds"] for r in structural),
         "by_protoform": by("protoform", ("simple", "restricted")),
         "by_restriction_family": by("restriction_family", ("none", "time_band", "weekday_group")),
         "by_half": by("half", HALVES),
-        # Not in the D-032 list; added for interpretation (no verdict). Restricted "few"
-        # summaries have small R ∩ supp(S) by definition, so their coverage is low.
         "by_quantifier": by("quantifier", QUANTIFIER_ORDER),
-        "by_quantifier_restricted": {
-            q: {
-                **_share(
-                    sub := [
-                        r for r in rows if r["quantifier"] == q and r["protoform"] == "restricted"
-                    ]
-                ),  # fmt: skip
-                "n_fail_relevance": sum(not r["relevance"] for r in sub),
-            }
-            for q in QUANTIFIER_ORDER
-        },
+        # Vocabulary gap: (segment, R, word) cells with data where no core quantifier is valid.
+        "n_cells": summ["n_cells"],
+        "n_gap_total": sum(gap_by_word.values()),
+        "n_gap_by_word": gap_by_word,
         "secondary": {
             family: {k: v for k, v in _metric(ctx, family).items()}
             for family in SEGMENT_FAMILIES
             if family != PRIMARY
         },
         "n_line_labels_multi_operator": len(multi_operator_labels(arrivals)),
-        "n_rows_without_line_key": _summaries(ctx, PRIMARY)["n_rows_without_key"],
+        "n_rows_without_line_key": summ["n_rows_without_key"],
         "examples_hold": _examples(rows, True),
         "examples_fail": _examples(rows, False),
     }
@@ -383,7 +409,8 @@ def h11(ctx: Context) -> Result:
 @table("srq1_h11_summaries")
 def summaries_table(ctx: Context) -> Table:
     """One row per valid summary of the line segments (H11): key, half, protoform, R, S, Q,
-    n, G, truth, p̂, CI, v_low, coverage, |R|/n_segment, holds and fail reason."""
+    n, G, truth, p̂, CI, v_low, coverage and coverage_ok (descriptive), |R|/n_segment,
+    structural, holds and fail reason ("evidence" or empty)."""
     rows = [{k: v for k, v in r.items() if k != "_key"} for r in _summaries(ctx, PRIMARY)["rows"]]
     return Table("srq1_h11_summaries", rows)
 

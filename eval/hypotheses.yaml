@@ -98,14 +98,15 @@ hypotheses:
     ticket: UC-052
 
   # SRQ1 revision, POST HOC (D-032): defined after the H1a result (5 Dec 2026), before the
-  # rerun. H1a-H1c above stay unchanged. The paper calls it "H1.1"; the id has no dot
+  # rerun; statement revised 9 Dec 2026 (relevance gate dropped, D-032 revision) before any
+  # real-data run. H1a-H1c above stay unchanged. The paper calls it "H1.1"; the id has no dot
   # because it becomes a LaTeX macro name (scripts/export_paper_numbers.py).
   - id: H11
     rq: SRQ1
     statement: >
-      Judged against the passenger's own line (Hudec coverage within the line's
-      arrivals) and requiring each summary to stay valid over the 95 % confidence
-      interval of its fuzzy proportion, a majority of valid local summaries still hold.
+      Judged on the passenger's own line, a majority of valid local summaries stay valid
+      over the 95 % confidence interval of their fuzzy proportion (train-run clusters);
+      Hudec coverage within the line is reported, not required.
     metric: share_valid_local_that_hold
     test: proportion with 95 % cluster-bootstrap CI over lines
     supported_if: "point >= 0.5 and ci_low >= 0.4"
