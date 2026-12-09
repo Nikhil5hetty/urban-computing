@@ -130,6 +130,7 @@ def _prompt_renderer(condition: str, config: dict) -> Callable[[Question], str]:
     import pandas as pd
 
     from urban_computing.assistant import engine
+    from urban_computing.assistant.transfer import pin_fixed
     from urban_computing.data.connections import _hub_ids
     from urban_computing.fuzzy.vocabulary import load_vocabulary
 
@@ -141,6 +142,8 @@ def _prompt_renderer(condition: str, config: dict) -> Callable[[Question], str]:
     if not settings.get("hub_stop_ids"):
         atlas = Path(data["service_points_dir"]) / "actual-date-swiss-service-point.csv"
         settings["hub_stop_ids"] = _hub_ids(atlas, settings["hubs"])
+    # Batch C prompts use the fixed 2-minute rule; pinned whatever transfer_rule says (D-033).
+    config = pin_fixed(config)
 
     if condition == "stats_only":
         return lambda question: render_prompt(

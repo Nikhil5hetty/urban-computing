@@ -32,6 +32,11 @@ class AppData:
     connections: pd.DataFrame
     sample: bool
     tmp: Any = field(default=None, repr=False)  # keeps the sample's temp dir alive
+    # Official transfer rule (D-033, UC-076): connections annotated with T_pair / offered and
+    # the config with `transfer_rule: official`; None if transfer_times.json is missing.
+    official_connections: pd.DataFrame | None = None
+    official_config: dict | None = None
+    official_problem: str | None = None
 
 
 def load(sample: bool, root: Path = ROOT) -> AppData:
@@ -64,7 +69,37 @@ def load(sample: bool, root: Path = ROOT) -> AppData:
     arrivals, connections, hub_ids = _i4_tables(ctx)
     if hub_ids:
         config = {**config, "connections": {**config["connections"], "hub_stop_ids": hub_ids}}
-    return AppData(config, load_vocabulary(vocab_path), arrivals, connections, sample, tmp)
+    data = AppData(config, load_vocabulary(vocab_path), arrivals, connections, sample, tmp)
+    _load_official(data, Path(paths["processed_dir"]), Path(paths["interim_dir"]), hub_ids)
+    return data
+
+
+def _load_official(data: AppData, processed: Path, interim: Path, hub_ids) -> None:
+    """Official transfer times (D-033): data/processed/transfer_times.json and
+    hub_journeys.parquet (`make data-transfer-times`); the synthetic HRDF with --sample."""
+    from urban_computing.assistant.transfer import with_official
+    from urban_computing.data import transfer_times as hrdf
+
+    if data.sample:
+        zip_path = hrdf.synthetic_hrdf(processed / "official" / "synthetic_hrdf.zip")
+        source = {"file": zip_path.name, "release": "synthetic", "url": None, "sha256": None}
+        paths = hrdf.write_outputs(
+            zip_path, interim, hub_ids, data.config, processed / "official", source
+        )
+        tt_path, journeys_path = paths["transfer_times"], paths["hub_journeys"]
+    else:
+        tt_path = processed / "transfer_times.json"
+        journeys_path = processed / "hub_journeys.parquet"
+    if not tt_path.exists():
+        data.official_problem = (
+            "Official transfer times are not built (`make data-transfer-times`); "
+            "this answer uses the fixed 2-minute rule."
+        )
+        return
+    journeys = pd.read_parquet(journeys_path) if journeys_path.exists() else None
+    data.official_connections, data.official_config = with_official(
+        data.connections, data.config, hrdf.load_transfer_times(tt_path), journeys
+    )
 
 
 def lines_at(data: AppData, hub: str, column: str = "arr_line") -> list[str]:

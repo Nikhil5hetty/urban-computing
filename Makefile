@@ -1,8 +1,8 @@
 # One entry point for humans and coding agents. Every ticket's tests run under `make check`.
 .PHONY: install check lint test test-realdata eval eval-sample board-dry-run clean-results \
 	realdata-status data-download data-verify data-ingest data-quality data-arrivals \
-	data-connections mine questions llm-collect ablations paper-numbers dispatch-plan \
-	codex-next codex-loop
+	data-connections data-transfer-times mine questions questions-official llm-collect ablations \
+	paper-numbers dispatch-plan codex-next codex-loop
 
 install:
 	uv sync --locked --extra dev
@@ -45,7 +45,7 @@ need = @test -f $(1) || { echo "$(1) missing: ticket $(2) not merged yet"; exit 
 realdata-status:
 	@for pair in download_data.py:UC-010 ingest.py:UC-011 data_quality.py:UC-012 \
 	  build_arrivals.py:UC-013 build_connections.py:UC-014 mine_summaries.py:UC-023 \
-	  make_questions.py:UC-033 run_llm.py:UC-040 collect_llm.sh:UC-040 \
+	  make_questions.py:UC-033 build_transfer_times.py:UC-076 run_llm.py:UC-040 collect_llm.sh:UC-040 \
 	  export_paper_numbers.py:UC-070; do \
 	  f=$${pair%%:*}; t=$${pair##*:}; \
 	  if [ -f scripts/$$f ]; then echo "ready    $$f ($$t)"; else echo "waiting  $$f ($$t)"; fi; \
@@ -75,6 +75,11 @@ data-connections:
 	$(call need,scripts/build_connections.py,UC-014)
 	uv run python scripts/build_connections.py
 
+# Official transfer times (UC-076, D-033). HRDF_ZIP=/path.zip uses a manually copied zip.
+data-transfer-times:
+	$(call need,scripts/build_transfer_times.py,UC-076)
+	uv run python scripts/build_transfer_times.py $(if $(HRDF_ZIP),--hrdf-zip $(HRDF_ZIP),)
+
 mine:
 	$(call need,scripts/mine_summaries.py,UC-023)
 	uv run python scripts/mine_summaries.py
@@ -82,6 +87,11 @@ mine:
 questions:
 	$(call need,scripts/make_questions.py,UC-033)
 	uv run python scripts/make_questions.py
+
+# H2.1 question set on the official rule (UC-076); eval/questions.jsonl stays unchanged.
+questions-official:
+	$(call need,scripts/make_questions.py,UC-033)
+	uv run python scripts/make_questions.py --official --output eval/questions_official.jsonl
 
 llm-collect:
 	$(call need,scripts/collect_llm.sh,UC-040)

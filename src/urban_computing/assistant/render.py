@@ -80,7 +80,8 @@ def answer_view_model(ans: Answer) -> dict:
     (0..1), bar_html (bar in the badge colour) or None, coverage text or None, n, n_text}],
     own_sentences (the sentences on the passenger's own connections / arrivals, for the
     side-by-side Official view), official {decision, label, color, sentences} or None,
-    fallback_note or None, period, footer.
+    fallback_note or None, official_minimum {minutes, label} or None and official_note (the
+    below-minimum sentence) or None under the official transfer rule (D-033), period, footer.
     """
     explanations = []
     for e in ans.explanations:
@@ -123,6 +124,12 @@ def answer_view_model(ans: Answer) -> dict:
             if ans.provenance.fallback
             else None
         ),
+        "official_minimum": (
+            None
+            if ans.official_min_transfer_min is None
+            else {"minutes": ans.official_min_transfer_min, "label": ans.official_min_label}
+        ),
+        "official_note": ans.official_note(),
         "period": ans.provenance.period,
         "footer": footer_text(ans),
     }

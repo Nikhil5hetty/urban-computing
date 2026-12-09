@@ -19,6 +19,17 @@ _SERVICE_URL = (
     "https://data.opentransportdata.swiss/dataset/39e5f264-257a-4f3f-bccc-5322c37058c5/"
     "resource/7295b149-ab77-4e6e-bda1-668e2cf3dd21/download/" + _SERVICE_NAME
 )
+# Official timetable 2026 in HRDF, release of 29 Sep 2026 (UC-076, D-033). Pinned: a file
+# with another checksum is rejected. Dataset "Timetable 2026 (HRDF) Format 5.4".
+HRDF_NAME = "OeV_Sammlung_CH_HRDF_5_40_41_2026_20260929_215538.zip"
+HRDF_URL = (
+    "https://data.opentransportdata.swiss/dataset/ada89f1d-4483-4ae7-ae4e-b01e13dbf196/"
+    "resource/f35c3896-a851-4930-a1fe-bebd8dff9de7/download/"
+    "oev_sammlung_ch_hrdf_5_40_41_2026_20260929_215538.zip"
+)
+HRDF_SHA256 = "9eb55a710315016c1599abcf84ea7498712e7334da7299bc277260d9745ff869"
+HRDF_BYTES = 554_547_470
+HRDF_RELEASE = "2026-09-29"
 _SOURCE = "opentransportdata.swiss"
 _TERMS = "Open use. Must provide the source."
 _BUFFER_BYTES = 1024 * 1024
@@ -162,6 +173,50 @@ def download_service_points(raw_dir: Path, dry_run: bool = False) -> Path:
     return target
 
 
+def download_hrdf(
+    raw_dir: Path,
+    dry_run: bool = False,
+    source: Path | None = None,
+    *,
+    sha256: str = HRDF_SHA256,
+) -> Path:
+    """Fetch the pinned HRDF timetable zip into raw_dir/hrdf/ and return its path.
+
+    `source`: a manually copied zip used instead of the download (e.g. when the cluster
+    cannot reach the portal). Either way the file must have the pinned SHA-256, otherwise
+    ValueError; it is published read-only like every raw file. An existing verified copy
+    is kept. A dry run prints the URL.
+    """
+    target = raw_dir / "hrdf" / HRDF_NAME
+    if dry_run:
+        print(HRDF_URL)
+        return target
+    if target.exists():
+        if _sha256(target) != sha256:
+            raise ValueError(f"Checksum mismatch in existing raw file: {target}")
+        return target
+    data_dir = raw_dir.parent
+    data_dir.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(prefix=".hrdf-", dir=data_dir) as tmp:
+        staged = Path(tmp) / HRDF_NAME
+        if source is not None:
+            shutil.copyfile(source, staged)
+        else:
+            try:
+                _fetch(HRDF_URL, staged)
+            except OSError as error:
+                raise OSError(
+                    f"Cannot download {HRDF_URL} ({error}). Fetch it on a machine with access "
+                    f"and pass it with `--hrdf-zip PATH` (make data-transfer-times "
+                    f"HRDF_ZIP=PATH); it must have SHA-256 {sha256}."
+                ) from error
+        digest = _sha256(staged)
+        if digest != sha256:
+            raise ValueError(f"HRDF zip has SHA-256 {digest}, expected {sha256}")
+        _publish(staged, target, None)
+    return target
+
+
 def write_manifest(files: list[Path], manifest_path: Path) -> None:
     """Write SHA-256, byte length, source URL and UTC publication time per raw file.
 
@@ -185,6 +240,8 @@ def write_manifest(files: list[Path], manifest_path: Path) -> None:
         stat = path.stat()
         if path.name == _SERVICE_NAME:
             url = _SERVICE_URL
+        elif path.name == HRDF_NAME:
+            url = HRDF_URL
         elif path.suffix == ".zip":
             url = _archive_url(path.stem[-7:])
         elif path.parent.name == "ist-daten":

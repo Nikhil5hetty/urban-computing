@@ -84,14 +84,45 @@ HYPOTHESIS_DETAILS = {
         "n_gap_total",
         "n_cells",
     ),
+    # Post-hoc SRQ2 realignment "H2.1" / "H2.2" (UC-076, D-033): `\HtwooneNCells`, ...
+    "H21": (
+        "n_cells",
+        "n_compared",
+        "n_flips",
+        "n_fallback",
+        "n_cells_lt20_usable",
+        "n_excluded_t_pair_above_margin",
+        "n_below_official_minimum",
+        "h2a_point",
+        "flip_rate_fixed_2min",
+        "arrival_match_rate",
+    ),
+    "H22": (
+        "n_small",
+        "n_flips_small",
+        "flip_rate_small",
+        "n_large",
+        "n_flips_large",
+        "flip_rate_large",
+        "n_between",
+    ),
 }
 INVARIANT_DETAILS = {
     "I4": ("answers", "explanation_sentences", "vocabulary_gap_answers"),
     "I5": ("arrivals", "punctual", "value"),
 }
 P_KEYS = ("wilcoxon_p",)
-PCT_KEYS = ("unverifiable_rate", "value", "share_hold_coverage_ok")
-POINT_PCT = ("H1a", "H2a", "H3a", "H3c", "H11")  # shares: `\HoneaPointPct`, `\HoneaCIPct`
+PCT_KEYS = (
+    "unverifiable_rate",
+    "value",
+    "share_hold_coverage_ok",
+    "h2a_point",
+    "flip_rate_fixed_2min",
+    "arrival_match_rate",
+    "flip_rate_small",
+    "flip_rate_large",
+)
+POINT_PCT = ("H1a", "H2a", "H3a", "H3c", "H11", "H21")  # shares: `\HoneaPointPct`, `\HoneaCIPct`
 
 DIGITS = ("zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine")
 FIELDS = (("point", "Point"), ("ci_low", "CILow"), ("ci_high", "CIHigh"), ("p", "P"),

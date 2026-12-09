@@ -168,3 +168,33 @@ python3 -m json.tool data/processed/connections_log.json
 **TODO(verify, UC-014)** Record the wall time against the 15-minute target and the observed
 candidate and retained counts per hub per day. The ticket expects thousands of pairs
 per hub per day. Confirm that the logged identifiers match the table above.
+
+## 7. Official timetable 2026 (HRDF), UC-076
+
+- Dataset "Timetable 2026 (HRDF) Format 5.4", opentransportdata.swiss (CKAN
+  `fahrplan-2026-hrdf-format-5-4`). Release used: `OeV_Sammlung_CH_HRDF_5_40_41_2026_20260929_215538.zip`
+  (29 Sep 2026, the last release before the study period; 554,547,470 bytes; sha256
+  `9eb55a710315016c1599abcf84ea7498712e7334da7299bc277260d9745ff869`), valid 14 Dec 2025 –
+  12 Dec 2026 (`ECKDATEN`). Pinned URL and checksum in `data/download.py`; stored read-only as
+  `data/raw/hrdf/<file>` and listed in `data/MANIFEST.json`.
+- Terms: open use, the source must be named (opendata.swiss terms `terms_open`); D-005 extended
+  by D-033.
+- Format: HAFAS Rohdatenformat 5.40.41 (HaCon, 24 Jan 2019; the version the files declare), Swiss
+  realisation guide SKI V 2.0.7 (28 May 2024). Layout citations in methods §5.2.
+- Files read (straight from the zip): `UMSTEIGB`, `UMSTEIGV`, `UMSTEIGL`, `UMSTEIGZ` (transfer
+  times), `METABHF` (walk links and stop groups, reported only), `BITFELD`, `FPLAN` (trips that
+  stop at a hub; 3.7 GB, streamed once), `INFOTEXT_DE` (`*I JY` → Swiss Journey ID), `BAHNHOF`,
+  `BETRIEB_DE`, `ECKDATEN`.
+- Outputs of `make data-transfer-times` (needs `data/interim/ist`):
+  `data/processed/transfer_times.json` (source, network default, per hub the UMSTEIGB value
+  and the UMSTEIGL / UMSTEIGV / UMSTEIGZ rules at the stop, 999 kept, METABHF entries),
+  `hrdf_hub_trips.parquet` (HRDF trip, SJYID and planned minutes at the hub per study day),
+  `hub_journeys.parquet` (hub stop events matched to HRDF trips) and `hub_journeys_log.json`
+  (match rates per hub, FPLAN counts).
+- Known values (transfer-times check, 9 Dec 2026): UMSTEIGB Zürich HB 7, Bern 6, Olten 5
+  (network default 2); UMSTEIGL 8 rules at Zürich HB; UMSTEIGV one rule at Bern (RBS → RBS 3);
+  UMSTEIGZ 437 rows at Zürich HB (87 with 999), 6 at Bern, 4 at Olten (all 999).
+- Quirks: `UMSTEIGZ` 999 is undefined in the documents (read as "not offered", D-033); FPLAN
+  Takt trips (repeated trips in one record) are counted and skipped; `BITFELD` has two padding
+  bits before the first day (norm §5.2), checked when reading.
+

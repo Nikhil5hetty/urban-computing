@@ -116,6 +116,39 @@ hypotheses:
     decision: D-032
     ticket: UC-075
 
+  # SRQ2 realignment, POST HOC (D-033): defined after the H2a/H2b results, before the
+  # official-rule run (REALDATA_RUNS Batch F). H2a and H2b above stay unchanged, on the fixed
+  # 2-minute rule. The paper calls them "H2.1" and "H2.2" (ids without dots, see H11).
+  - id: H21
+    rq: SRQ2
+    statement: >
+      For connections the official timetable offers at the hubs, the crisp verdict (SBB
+      3-minute rule) and the perception-aware fuzzy verdict (the hub's official minimum
+      transfer time plus the passenger's buffer) give a different decision word for a
+      non-trivial share of cells.
+    metric: verdict_flip_rate_official
+    test: proportion with Wilson 95% CI
+    supported_if: "point >= 0.10 and ci_low > 0.02"
+    not_supported_if: "point < 0.02"
+    post_hoc: true
+    added: 2026-12-09
+    decision: D-033
+    ticket: UC-076
+
+  - id: H22
+    rq: SRQ2
+    statement: >
+      Flips concentrate on small buffers (b <= 1 min above the official minimum) compared
+      to large buffers (b >= 3 min).
+    metric: flip_rate_small_minus_large_buffer
+    test: Fisher exact test, two-sided
+    supported_if: "point > 0 and p < 0.05"
+    not_supported_if: "point <= 0 or p >= 0.05"
+    post_hoc: true
+    added: 2026-12-09
+    decision: D-033
+    ticket: UC-076
+
 # Invariants: correctness gates, not hypotheses. Any failure blocks the paper numbers.
 invariants:
   - id: I1

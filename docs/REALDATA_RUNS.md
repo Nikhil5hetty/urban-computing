@@ -62,6 +62,51 @@ Do not run `make ablations` after E1: it empties `ablations.csv` and overwrites
 `results.json` (#78). E1 must leave every entry H1a–H3c of `results.json` unchanged
 (compare with `results_batchD/results.json`).
 
+## Batch F — SRQ2 official transfer times (D-033; after UC-076 merges, and after batch E is merged)
+
+Adds the post-hoc hypotheses H2.1 (`H21`) and H2.2 (`H22`). Same machine and data as batch E
+(`data/interim/ist` from A3 and `data/processed/` from A5/A6 must exist; no GPU). Back up the
+batch E results first: `cp -r results results_batchE` and
+`cp paper/numbers.tex results_batchE/numbers.tex` (**never put a backup inside `paper/`**:
+I6 rejects numbers there outside `numbers.tex`).
+
+F1 streams the 3.7 GB FPLAN once (minutes of CPU): run F1–F4 in one Slurm job like
+`slurm/realdata_E.sbatch` (steps `make data-transfer-times`, `make questions-official`,
+`make eval`, `make paper-numbers`), not on the login node. If the cluster cannot reach
+opentransportdata.swiss, F1 stops and prints the URL: download the zip on another machine,
+copy it to UBELIX and run
+`make data-transfer-times HRDF_ZIP=/path/to/OeV_Sammlung_CH_HRDF_5_40_41_2026_20260929_215538.zip`
+(its SHA-256 must equal the pinned one).
+
+| ✓ | Step | Command | Ticket | Expected output | Summary |
+|---|---|---|---|---|---|
+| [ ] | F0 backup | `cp -r results results_batchE && cp paper/numbers.tex results_batchE/numbers.tex` | — | batch E results kept outside `paper/` | |
+| [ ] | F1 transfer times | `make data-transfer-times` | UC-076 | `data/raw/hrdf/OeV_…_215538.zip` (read-only, in MANIFEST), `data/processed/transfer_times.json`, `hrdf_hub_trips.parquet`, `hub_journeys.parquet`, `hub_journeys_log.json`; the last line prints the SJYID match of hub arrivals and "applied" / "partly applied" | |
+| [ ] | F2 questions | `make questions-official` | UC-076 | `eval/questions_official.jsonl` + `eval/questions_official_manifest.json` (commit both); margins = T_cell + b | |
+| [ ] | F3 eval | `make eval` (full run) | UC-076 | `results.json` with `H21`, `H22`; tables `srq2_official_cells`, `srq2_official_sensitivity`, `srq2_official_pairs` | |
+| [ ] | F4 paper numbers | `make paper-numbers` | UC-076 | `paper/numbers.tex` with the `\Htwoone…`, `\Htwotwo…` macros; I6 pass | |
+| [ ] | F5 unchanged check | script below | UC-076 | no changed hypothesis among H1a–H3c and H11; invariants and every ablation row equal batch E | |
+| [ ] | F6 screenshots | as D4 (real data, no `-- --sample`) | UC-072 / UC-076 | retake `paper/figures/app_form.png`, `app_answer.png`, `app_official.png` and `app_chatbot.png`: the app now shows the official minimum next to the slider and the transfer rule in each view | |
+
+F5:
+
+```sh
+python3 - <<'PY'
+import csv, json
+old = json.load(open("results_batchE/results.json"))
+new = json.load(open("results/results.json"))
+keys = ["H1a", "H1b", "H1c", "H2a", "H2b", "H3a", "H3b", "H3c", "H11"]
+print("changed hypotheses:", [k for k in keys if old["hypotheses"][k] != new["hypotheses"][k]])
+print("invariants equal:", old["invariants"] == new["invariants"])
+rows = lambda p: list(csv.DictReader(open(p)))
+same = rows("results_batchE/tables/ablations.csv") == rows("results/tables/ablations.csv")
+print("ablation rows equal:", same)
+PY
+```
+
+Do not run `make ablations` after F3: it empties `ablations.csv` and overwrites
+`results.json` (#78). F3 must leave every entry H1a–H3c and H11 of `results.json` unchanged.
+
 ## Rules
 
 - Never edit `data/raw/`. If a step fails because of the data, open an issue with the

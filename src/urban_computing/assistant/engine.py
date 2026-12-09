@@ -15,6 +15,12 @@ CWW pipeline (docs/methods.md §5, decision D-029):
 5. Explanation: the best core-quantifier sentence on p_miss, plus up to three valid summaries
    (truth >= beta) with the highest Qc, mined with the hub's arrivals as the segment.
 `verify_answer` recomputes every number from the data (invariant I4).
+
+`connections.transfer_rule: official` (D-033, UC-076) replaces the fixed 2-minute minimum by
+the official HRDF transfer times: only offered pairs with T_pair <= margin are used, slack
+subtracts T_pair per row, the fallback uses slack = (margin - T_cell) - arrival delay, and the
+answer flags margins below the cell minimum T_cell. Connections must be annotated by
+`assistant.transfer.with_official`. The default "fixed" path is unchanged (D-029).
 """
 
 from __future__ import annotations
@@ -35,6 +41,7 @@ from urban_computing.assistant.crisp import (
     crisp_answer,
     hub_stop_keys,
 )
+from urban_computing.assistant.transfer import cell_minimum, usable_mask
 from urban_computing.data.arrivals import _stop_key
 from urban_computing.fuzzy.miner import QUANTIFIER_TEXT, mine
 from urban_computing.fuzzy.truth import fuzzy_proportion, truth_restricted, truth_simple
@@ -48,6 +55,7 @@ OWN_CONNECTIONS = "own_connections"  # Explanation.restriction marker of the p_m
 OWN_ARRIVALS = "own_arrivals"  # ... in the arrivals fallback
 VOCAB_PATH = Path(__file__).resolve().parents[3] / "config" / "vocabulary.yaml"
 _FAMILY_COLUMN = {"operator": "operator_abbr"}
+FIXED, OFFICIAL = "fixed", "official"  # connections.transfer_rule (D-009 / D-033)
 
 
 class NoDataError(ValueError):
@@ -110,12 +118,20 @@ def connection_segment(question: Question, connections: pd.DataFrame) -> pd.Data
     return c.loc[sel]
 
 
-def personal_slack(seg: pd.DataFrame, margin_min: float, min_transfer_min: float) -> np.ndarray:
+def personal_slack(
+    seg: pd.DataFrame, margin_min: float, min_transfer_min: float | np.ndarray
+) -> np.ndarray:
     """s = margin + (actual gap - planned gap) - min transfer (minutes); -inf if B cancelled.
 
     The observed connection tells how delays shift a transfer (actual - planned gap =
     departure delay - arrival delay); the passenger plans `margin_min` minutes (D-029).
+    `min_transfer_min` is one value (fixed rule, D-009) or one value per row of `seg`
+    (official rule: T_pair, D-033).
     """
+    if np.ndim(min_transfer_min):
+        min_transfer_min = np.asarray(min_transfer_min, dtype=np.float64)
+        if min_transfer_min.shape != (len(seg),):
+            raise ValueError("min_transfer_min must be a scalar or one value per row")
     shift = seg["actual_gap_min"].astype("float64") - seg["planned_gap_min"].astype("float64")
     s = np.array((margin_min + shift - min_transfer_min).to_numpy(), dtype=np.float64)  # copy
     s[seg["b_cancelled"].fillna(False).astype(bool).to_numpy()] = -np.inf
@@ -182,6 +198,8 @@ def _p_miss(
     `missed`), or in the fallback arrival delay >= margin (arrives after a punctual
     departure; the region where late_for_my_transfer = 1).
     """
+    if transfer_rule(config) == OFFICIAL:
+        return _p_miss_official(question, connections, arrivals, vocab, config)
     seg = connection_segment(question, connections)
     if len(seg) >= FALLBACK_MIN_CONNECTIONS:
         min_transfer = float(config["connections"]["min_transfer_minutes_default"])
@@ -203,6 +221,59 @@ def _p_miss(
     mu = vocab.late_for_my_transfer(question.margin_min)(delay)
     k = int((delay[~np.isnan(delay)] >= question.margin_min).sum())
     return fuzzy_proportion(mu), n, True, "arrival_delay_minutes:late_for_my_transfer", k
+
+
+def transfer_rule(config: dict) -> str:
+    """`connections.transfer_rule`: "fixed" (D-009, the default) or "official" (D-033)."""
+    rule = (config.get("connections") or {}).get("transfer_rule", FIXED)
+    if rule not in (FIXED, OFFICIAL):
+        raise ValueError(f"connections.transfer_rule must be fixed or official, got {rule!r}")
+    return rule
+
+
+def official_segment(question: Question, connections: pd.DataFrame) -> pd.DataFrame:
+    """Question rows the passenger can use under the official rule (D-033): offered pairs
+    (T_pair != 999, T_pair <= planned gap <= 15) with T_pair <= the passenger's margin."""
+    if "t_pair" not in connections.columns:
+        raise ValueError(
+            "transfer_rule official needs connections annotated by "
+            "assistant.transfer.with_official (official transfer times)"
+        )
+    seg = connection_segment(question, connections)
+    return seg.loc[usable_mask(seg, question.margin_min)]
+
+
+def _p_miss_official(
+    question: Question,
+    connections: pd.DataFrame,
+    arrivals: pd.DataFrame,
+    vocab: Vocabulary,
+    config: dict,
+) -> tuple[float, int, bool, str, int]:
+    """Official rule (D-033). Main path: s = margin + (actual - planned gap) - T_pair over the
+    usable offered pairs. Fallback (< 20 such pairs): slack = (margin - T_cell) - arrival
+    delay (punctual departure assumed), mu = mu_missed(slack); k = rows with slack < 0."""
+    missed = vocab.summarizers["connection_slack_minutes"]["missed"]
+    seg = official_segment(question, connections)
+    if len(seg) >= FALLBACK_MIN_CONNECTIONS:
+        s = personal_slack(seg, question.margin_min, seg["t_pair"].to_numpy(dtype=np.float64))
+        n = int((~np.isnan(s)).sum())
+        if n == 0:
+            raise NoDataError("no usable offered connection has a known gap")
+        k = int((s[~np.isnan(s)] < 0).sum())
+        return fuzzy_proportion(missed(s)), n, False, "connection_slack_minutes:missed", k
+    t_cell, _, _ = cell_minimum(question, config["connections"]["official"])
+    own = own_arrivals(hub_arrivals(question, arrivals, config), question)
+    delay = own["delay_min"].astype("float64").to_numpy()
+    n = int((~np.isnan(delay)).sum())
+    if n == 0:
+        raise NoDataError(
+            f"fewer than {FALLBACK_MIN_CONNECTIONS} usable offered connections and no measured "
+            f"arrivals for {question.arr_line or question.arr_product} at {question.hub}"
+        )
+    slack = (question.margin_min - t_cell) - delay
+    k = int((slack[~np.isnan(slack)] < 0).sum())
+    return fuzzy_proportion(missed(slack)), n, True, "arrival_slack_minutes:missed", k
 
 
 def _best_quantifier(p: float, vocab: Vocabulary) -> tuple[str, float]:
@@ -355,6 +426,14 @@ def answer(
         crisp_decision, crisp_sentences = crisp.crisp_decision, crisp.crisp_sentences
     except NoArrivalsError:
         pass
+    official = {}
+    if transfer_rule(config) == OFFICIAL:
+        t_cell, _, label = cell_minimum(question, config["connections"]["official"])
+        official = {
+            "below_official_minimum": question.margin_min < t_cell,
+            "official_min_transfer_min": t_cell,
+            "official_min_label": label,
+        }
     period = config["data"]["period"]
     return Answer(
         question=question,
@@ -368,6 +447,7 @@ def answer(
             config_hash=_config_hash(config),
             fallback=fallback,
         ),
+        **official,
     )
 
 

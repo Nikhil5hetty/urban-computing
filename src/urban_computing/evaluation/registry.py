@@ -29,6 +29,7 @@ EXPERIMENT_MODULES = (
     "urban_computing.evaluation.srq1",  # UC-050: H1a H1b H1c
     "urban_computing.evaluation.srq1_h11",  # UC-075: H11 (post hoc, D-032)
     "urban_computing.evaluation.srq2",  # UC-051: H2a H2b
+    "urban_computing.evaluation.srq2_official",  # UC-076: H21 H22 (post hoc, D-033)
     "urban_computing.evaluation.srq3",  # UC-052: H3a H3b H3c
     "urban_computing.evaluation.ablations",  # UC-054 (tables only)
 )
