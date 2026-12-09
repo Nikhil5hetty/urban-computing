@@ -99,8 +99,12 @@ hypotheses:
 
   # SRQ1 revision, POST HOC (D-032): defined after the H1a result (5 Dec 2026), before the
   # rerun; statement revised 9 Dec 2026 (relevance gate dropped, D-032 revision) before any
-  # real-data run. H1a-H1c above stay unchanged. The paper calls it "H1.1"; the id has no dot
-  # because it becomes a LaTeX macro name (scripts/export_paper_numbers.py).
+  # real-data run. Evidence interval revised 9 Dec 2026 AFTER the Batch E real-data run
+  # (D-032 revision R2, post hoc): CR1 with Student t over train-run clusters replaces the
+  # hull of CR1 and Wilson with G trials; thresholds unchanged; the registered Wilson-hull
+  # result is reported next to it (details.registered_wilson_hull). H1a-H1c above stay
+  # unchanged. The paper calls it "H1.1"; the id has no dot because it becomes a LaTeX macro
+  # name (scripts/export_paper_numbers.py).
   - id: H11
     rq: SRQ1
     statement: >

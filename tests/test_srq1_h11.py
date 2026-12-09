@@ -1,4 +1,4 @@
-"""UC-075 / D-032: SRQ1 revision H1.1 (id H11), citizen-relative quality."""
+"""UC-075 / UC-077 / D-032 (R2): SRQ1 revision H1.1 (id H11), citizen-relative quality."""
 
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ from urban_computing.evaluation import srq1_h11
 from urban_computing.evaluation.registry import Context, Result
 from urban_computing.evaluation.run import run, verdict
 from urban_computing.fuzzy import quality
-from urban_computing.fuzzy.evidence import evidence_interval
+from urban_computing.fuzzy.evidence import INTERVALS, evidence_interval, passes_evidence
 from urban_computing.fuzzy.truth import truth_restricted, truth_simple
 from urban_computing.fuzzy.vocabulary import load_vocabulary
 
@@ -55,6 +55,11 @@ def _line(delays, *, line="S7", operator="BLS", product="S", day=FIRST, bands=No
 
 def _rows(ctx: Context) -> list[dict]:
     return srq1_h11.summaries_table(ctx).rows
+
+
+def _all_rows(ctx: Context) -> list[dict]:
+    """Rows with the hidden per-interval fields (`_holds`, `_binding`)."""
+    return srq1_h11._summaries(ctx, "line")["rows"]
 
 
 def _find(rows, key, restriction="", word="on_time", q="most", half="first"):
@@ -107,8 +112,10 @@ def mixed_arrivals():
 def test_vectorised_values_equal_the_truth_coverage_and_evidence_engines(mixed_arrivals):
     ctx = _ctx(mixed_arrivals)
     config = ctx.config
-    rows = _rows(ctx)
+    rows = _all_rows(ctx)
     assert rows
+    mining = config["mining"]
+    assert mining["evidence_interval"] == "cr1_t"  # D-032 R2
     for r in rows:
         seg = mixed_arrivals.loc[
             (mixed_arrivals["half"] == r["half"])
@@ -133,9 +140,15 @@ def test_vectorised_values_equal_the_truth_coverage_and_evidence_engines(mixed_a
         else:
             mask = np.ones(len(seg), bool)
             truth, cov = truth_simple(mu_s, q), 1.0
-        ev = evidence_interval(mu_s[mask], (seg["operating_day"].astype(str) + "|"
-                               + seg["journey_id"]).to_numpy()[mask], q,
-                               config["mining"]["evidence_ci_level"])  # fmt: skip
+        clusters = (seg["operating_day"].astype(str) + "|" + seg["journey_id"]).to_numpy()[mask]
+        ev = evidence_interval(mu_s[mask], clusters, q, mining["evidence_ci_level"],
+                               mining["evidence_interval"])  # fmt: skip
+        for m in INTERVALS:  # every interval of the same pass equals the scalar engine
+            ev_m = evidence_interval(mu_s[mask], clusters, q, mining["evidence_ci_level"], m)
+            assert r["_holds"][m] == passes_evidence(ev_m["n_clusters"], ev_m["v_low"], 0.6), m
+        assert r["holds_wilson_hull"] == r["_holds"]["wilson_hull"]
+        assert r["holds"] == r["_holds"]["cr1_t"]
+        assert r["zero_variation"] == ev["zero_variation"]
         assert r["truth"] == pytest.approx(truth, abs=1e-12)
         assert r["coverage"] == pytest.approx(cov, abs=1e-12)
         assert r["n_clusters"] == ev["n_clusters"]
@@ -155,6 +168,7 @@ def test_holds_is_validity_and_evidence_and_coverage_is_only_reported(mixed_arri
         assert r["holds"] == r["evidence"]  # coverage is not a gate (D-032 revision)
         assert r["fail_reason"] == ("" if r["holds"] else "evidence")
         assert "relevance" not in r
+        assert not any(k.startswith("_") for k in r)
     result = srq1_h11.h11(ctx)
     d = result.details
     assert d["n_valid"] == d["n_hold"] + d["n_fail_evidence"]
@@ -343,6 +357,18 @@ BEFORE = {
     "srq1_masking_cases": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
     "ablations": "1cf79295b2c52b6ac60ff8269ed57dc5a81aac213f0a5592e4cb43ecad947079",
 }
+# UC-077 (D-032 R2): H2a–H3c of the sample run on main at 8a072a2, before R2.
+BEFORE_SRQ23 = {
+    "H2a": "ca4d6b493f62d44458a1042ce51e92848efadf4123081f01307ace773de83cd0",
+    "H2b": "7218645c2f57bb7d64ff062f46b8d800f3819de23ec9c6d7b2a34740d87c6410",
+    "H3a": "6ce43594889e955fb2461a82a351a3c6fd2136529e08247128d085703b7d3895",
+    "H3b": "7b0e17a53db162c4dc482d7218b2cbf078bdf5c8954abeb51d6caed95b76a414",
+    "H3c": "f19cc6bbf32d567cf810a6eb14987e7488cb8700da8dc2d5548497b3a8c6379b",
+}
+# H11 of the same run under the registered wilson_hull rule (UC-075), and its
+# evidence_cluster = operating_day ablation value.
+BEFORE_H11 = {"point": 0.1276595744680851, "ci_low": 0.0, "ci_high": 0.3, "n_valid": 47,
+              "n_hold": 6, "days_wilson_hull": 0.0}  # fmt: skip
 
 
 def _round(x):
@@ -393,6 +419,7 @@ def test_existing_srq1_baseline_and_ablation_outputs_are_unchanged(sample_run):
     ablation_rows = _csv(tables / "ablations.csv")
     after["ablations"] = _digest([r for r in ablation_rows if r["hypothesis"] != "H11"])
     assert after == BEFORE
+    assert {h: _digest(results["hypotheses"][h]) for h in BEFORE_SRQ23} == BEFORE_SRQ23
 
 
 def test_sample_run_reports_h11_and_its_ablations(sample_run):
@@ -411,4 +438,99 @@ def test_sample_run_reports_h11_and_its_ablations(sample_run):
         ("delay_breakpoints", "-1"), ("delay_breakpoints", "+1"),
         ("evidence_ci_level", "0.9"), ("evidence_ci_level", "0.99"),
         ("delay_words_3", "merged_late"), ("evidence_cluster", "operating_day"),
+        ("evidence_interval", "wilson_hull"),  # UC-077: the registered Batch E rule
     }  # fmt: skip
+    old = next(r for r in rows if r["ablation"] == "evidence_interval")
+    assert float(old["value"]) == pytest.approx(BEFORE_H11["point"], abs=1e-12)
+
+
+def test_registered_wilson_hull_reproduces_the_uc075_value_on_the_fixture(sample_run):
+    """Test 4 (UC-077): the Batch E rule computed in the same run equals H11 before R2."""
+    _, results = sample_run
+    reg = results["hypotheses"]["H11"]["details"]["registered_wilson_hull"]
+    assert reg["interval"] == "wilson_hull"
+    for key in ("point", "ci_low", "ci_high", "n_valid", "n_hold"):
+        assert reg[key] == pytest.approx(BEFORE_H11[key], abs=1e-12), key
+    assert reg["verdict"] == "not_supported"  # decision rule only (no invariant gate)
+
+
+def test_interval_diagnostic_a_equals_the_registered_result(sample_run):
+    """Test 5 (UC-077): diagnostic (a) = details.registered_wilson_hull.point, and the day
+    clustering under (a) equals the UC-075 evidence_cluster ablation value."""
+    workspace, results = sample_run
+    assert results["tables"]["srq1_h11_interval_diagnostic"] == (
+        "tables/srq1_h11_interval_diagnostic.csv")  # fmt: skip
+    diag = _csv(workspace / "results" / "tables" / "srq1_h11_interval_diagnostic.csv")
+
+    def share(clustering, interval, subset="all"):
+        (row,) = [r for r in diag if (r["clustering"], r["interval"], r["measure"], r["subset"])
+                  == (clustering, interval, "share_hold", subset)]  # fmt: skip
+        return float(row["value"])
+
+    h11 = results["hypotheses"]["H11"]
+    assert share("train_runs", "wilson_hull") == pytest.approx(
+        h11["details"]["registered_wilson_hull"]["point"], abs=1e-12)  # fmt: skip
+    assert share("train_runs", "cr1_t") == pytest.approx(h11["point"], abs=1e-12)
+    assert share("days", "wilson_hull") == pytest.approx(BEFORE_H11["days_wilson_hull"], abs=1e-12)
+
+
+# ----------------------------------------------------------------- UC-077: cr1_t (D-032 R2)
+
+
+def test_fourteen_similar_days_hold_under_cr1_t_but_not_under_the_wilson_hull():
+    """Test 3 (UC-077): day clusters (G = 14) with similar shares of late trains."""
+    late = [2, 3, 2, 3, 2, 2, 3, 2, 3, 2, 2, 3, 2, 3]
+    frames = [_line([6.0] * k + [0.0] * (50 - k), day=date(2026, 10, 1 + d),
+                    bands=["midday"] * 50) for d, k in enumerate(late)]  # fmt: skip
+    config = _config()
+    config["mining"]["evidence_cluster"] = ["operating_day"]
+    ctx = _ctx(pd.concat(frames, ignore_index=True), config)
+    (row,) = [r for r in _all_rows(ctx) if r["half"] == "first" and r["restriction"] == ""
+              and r["summarizer"].endswith(":late") and r["quantifier"] == "few"]  # fmt: skip
+    assert row["n_clusters"] == 14 and row["truth"] == 1.0
+    assert row["holds"] and row["_holds"]["cr1_t"]
+    assert not row["holds_wilson_hull"] and row["_binding"] == "wilson"
+
+
+def test_interval_setting_switches_the_headline_rule(mixed_arrivals):
+    ctx = _ctx(mixed_arrivals)
+    new = srq1_h11.h11(ctx)
+    config = _config()
+    config["mining"]["evidence_interval"] = "wilson_hull"
+    old = srq1_h11.h11(_ctx(mixed_arrivals, config))
+    reg = new.details["registered_wilson_hull"]
+    assert (old.point, old.ci_low, old.ci_high) == (reg["point"], reg["ci_low"], reg["ci_high"])
+    assert new.details["settings"]["evidence_interval"] == "cr1_t"
+    assert old.details["settings"]["evidence_interval"] == "wilson_hull"
+    config["mining"]["evidence_interval"] = "bootstrap"
+    with pytest.raises(ValueError):
+        srq1_h11.h11(_ctx(mixed_arrivals, config))
+
+
+def test_interval_diagnostic_table_is_consistent(mixed_arrivals):
+    ctx = _ctx(mixed_arrivals)
+    diag = srq1_h11.interval_diagnostic_table(ctx).rows
+    assert {r["clustering"] for r in diag} == {"train_runs", "days"}
+    assert "verdict" not in diag[0]
+    for name, cols in srq1_h11.DIAGNOSTIC_CLUSTERINGS.items():
+        rows = srq1_h11._summaries(ctx, "line", cols)["rows"]
+        sub = [r for r in diag if r["clustering"] == name]
+        shares = {(r["interval"], r["subset"]): r for r in sub if r["measure"] == "share_hold"}
+        assert {i for i, _ in shares} == set(srq1_h11.DIAGNOSTIC_INTERVALS)
+        for interval in srq1_h11.DIAGNOSTIC_INTERVALS:
+            total = shares[(interval, "all")]
+            assert total["n"] == len(rows)
+            assert total["k"] == sum(r["_holds"][interval] for r in rows)
+            assert total["k"] == sum(shares[(interval, q)]["k"] for q in ("few", "about_half",
+                                                                         "most"))  # fmt: skip
+        binding = [r for r in sub if r["measure"] == "binding_side"]
+        n_fail = sum(not r["_holds"]["wilson_hull"] for r in rows)
+        assert {r["n"] for r in binding} == {n_fail}
+        assert sum(r["k"] for r in binding) == n_fail
+        g = {r["subset"]: r["value"] for r in sub if r["measure"] == "clusters_per_summary"}
+        assert g["min"] <= g["median"] <= g["max"]
+        (guard,) = [r for r in sub if r["measure"] == "zero_variation_guard"]
+        assert guard["k"] == sum(r["zero_variation"] for r in rows)
+    days_g = [r["value"] for r in diag if r["clustering"] == "days" and r["subset"] == "max"
+              and r["measure"] == "clusters_per_summary"]  # fmt: skip
+    assert days_g == [1.0]  # mixed_arrivals: one day per half

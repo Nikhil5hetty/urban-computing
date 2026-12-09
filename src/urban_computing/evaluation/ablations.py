@@ -16,6 +16,7 @@ eval/hypotheses.yaml would change ("verdict_changes"). Runtimes go to a separate
 | evidence_ci_level | 0.90, 0.99 | `mining.evidence_ci_level` (D-032) | H11 |
 | delay_words_3 | merged_late | slightly_late + late → `late` [1, 3, 8, 10] (vocabulary) | H11 |
 | evidence_cluster | operating_day | `mining.evidence_cluster` = [operating_day] (D-032) | H11 |
+| evidence_interval | wilson_hull | `mining.evidence_interval` (registered rule, D-032 R2) | H11 |
 | quantifiers | core+extended | `extended` words added to `core` (vocabulary) | H1*, H3* |
 | min_transfer | 1, 3, 4 min | `connections.min_transfer_minutes_default` | H2a, H2b |
 | crisp_late | official_ge_3 | `crisp_baseline.official_late`: "late" = delay ≥ 3 (D-007) | H3c |
@@ -155,6 +156,16 @@ def ablations(config: dict) -> list[Ablation]:
             note="Conservative: clusters = operating days (same-day correlation, disruptions).",
         )
     )
+    if mining.get("evidence_interval", "cr1_t") != "wilson_hull":
+        out.append(
+            Ablation(
+                "evidence_interval",
+                "wilson_hull",
+                H11,
+                {"mining": {"evidence_interval": "wilson_hull"}},
+                note="Registered Batch E rule: CR1 (z) + Wilson (G trials) hull (D-032 R2).",
+            )
+        )
     out.append(
         Ablation("quantifiers", "core+extended", SRQ1 + SRQ3, vocab_edit=with_extended_quantifiers)
     )
