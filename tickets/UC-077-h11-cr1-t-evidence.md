@@ -3,7 +3,7 @@ id: UC-077
 title: "H1.1 evidence check: CR1 with t instead of the Wilson hull (D-032 revision R2)"
 epic: evaluation
 milestone: M4
-status: in-progress
+status: done
 owner: nikhil
 estimate_h: 3
 depends_on: [UC-075]           # hard: H11, evidence module and ablations are merged

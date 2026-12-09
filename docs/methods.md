@@ -317,10 +317,13 @@ Implementation: `urban_computing.fuzzy.miner` (pure NumPy), `evaluation/segments
 
 Post-hoc revision of SRQ1 (UC-075). H1a–H1c above and their definitions are unchanged.
 Implementation: `urban_computing.evaluation.srq1_h11` (experiment `H11`, tables
-`srq1_h11_summaries`, `srq1_h11_runtime`) and `urban_computing.fuzzy.evidence`. Rule as
-revised on 9 Dec 2026, before any real-data run (D-032 revision): a valid summary **holds
-if it stays valid over the confidence interval of its fuzzy proportion**; Hudec coverage
-within the line is reported, not required.
+`srq1_h11_summaries`, `srq1_h11_interval_diagnostic`, `srq1_h11_runtime`) and
+`urban_computing.fuzzy.evidence`. Rule as revised on 9 Dec 2026, before any real-data run
+(D-032 revision R1): a valid summary **holds if it stays valid over the confidence interval
+of its fuzzy proportion**; Hudec coverage within the line is reported, not required. The
+interval itself was revised on 9 Dec 2026 **after** the Batch E real-data run (D-032
+revision R2, post hoc, UC-077): CR1 with Student t replaces the hull of CR1 and Wilson;
+both results are reported.
 
 **Why H1a cannot fail (the structural bound).** H1a mines over the whole network, so for a
 restricted summary i_C ≤ |R| / n_network (§3.1: only records in R can be counted). The
@@ -347,7 +350,7 @@ are left out and counted (`n_rows_without_line_key`). Secondary analyses use `op
 - Truth: §2, v = μ_Q(p) with p the fuzzy proportion over the segment's complete rows (in R).
   A summary is valid if v ≥ β.
 
-**Evidence (the gate).** `fuzzy.evidence.evidence_interval(mu_S, clusters, Q, level)`.
+**Evidence (the gate).** `fuzzy.evidence.evidence_interval(mu_S, clusters, Q, level, method)`.
 The rows of a summary are the complete rows of segment ∩ R (all segment rows for a simple
 summary), with μ_i = μ_S(x_i), p̂ = (1/n) Σ μ_i (equal to the fuzzy proportion for crisp R).
 Rows are clustered by train run (`mining.evidence_cluster`, default `operating_day`,
@@ -355,23 +358,49 @@ Rows are clustered by train run (`mining.evidence_cluster`, default `operating_d
 independent. G = number of clusters, S_g = Σ_{i∈g} μ_i over the n_g rows of cluster g.
 
 - CR1 cluster-robust standard error (the standard sandwich estimator with the G/(G − 1)
-  small-sample correction):
-  SE = sqrt( G/(G − 1) · Σ_g (S_g − n_g p̂)² ) / n; interval p̂ ± z·SE with
-  z = Φ⁻¹(1 − (1 − level)/2).
-- Wilson score interval for p̂ with G trials:
-  (p̂ + z²/(2G) ± z·sqrt(p̂(1 − p̂)/G + z²/(4G²))) / (1 + z²/G).
-- **Our convention (D-032):** the interval used is the hull of the two (the smaller lower
-  and the larger upper bound), clipped to [0, 1]. CR1 has zero width when all memberships
-  are equal; Wilson guards small G. For G < 2, CR1 is undefined and the hull is the Wilson
-  interval (the summary then fails evidence anyway).
+  small-sample correction): SE = sqrt( G/(G − 1) · Σ_g (S_g − n_g p̂)² ) / n.
+- **Rule (`mining.evidence_interval: cr1_t`, D-032 R2):** p̂ ± t_{G−1, 1−α/2} · SE, with
+  the Student t quantile for G − 1 degrees of freedom and α = 1 − level, clipped to [0, 1].
+  CR1 needs G ≥ 2.
+- **Zero-variation guard (our convention, D-032 R2).** If SE = 0, every cluster has the same
+  mean (in practice p̂ = 0 or p̂ = 1) and the CR1 interval has zero width. The interval is
+  then the Clopper–Pearson exact interval with the **n rows** as trials: for p̂ = 0,
+  [0, 1 − (α/2)^(1/n)]; for p̂ = 1, [(α/2)^(1/n), 1] (in general the beta quantiles
+  B⁻¹(α/2; x, n − x + 1) and B⁻¹(1 − α/2; x + 1, n − x) with x = Σ μ_i). A tiny sample
+  without variation cannot pass (n = 5: upper bound 0.52, "few" fails), a large one can
+  (n = 1000: 0.0037), and no whole cluster is treated as a single trial. The guard is
+  counted in the interval diagnostic.
 - v_low = min(μ_Q(lo), μ_Q(hi)). Every trapezoid is quasi-concave (its upper level sets are
   intervals), so its minimum over an interval lies at an endpoint and v_low is exact
   (tested against a dense grid, `tests/test_evidence.py`).
 - Evidence passes if G ≥ 2 and v_low ≥ β. Level: `mining.evidence_ci_level` = 0.95.
 
-CR1 and Wilson are standard methods; the hull and the use of train runs as clusters are our
-choices. Clustering by operating day instead is the conservative check for same-day
-correlation (disruption days) and is run as an ablation.
+CR1, Student t with G − 1 degrees of freedom and Clopper–Pearson are standard methods; the
+guard, the use of train runs as clusters, and the choice of t are our choices. Clustering
+by operating day instead is the conservative check for same-day correlation (disruption
+days) and is run as an ablation.
+
+**Why Wilson with G trials was replaced (D-032 R2, post hoc).** The rule registered in
+UC-075 (Batch E) used the hull of the CR1 interval with z and the Wilson score interval
+with G trials, (p̂ + z²/(2G) ± z·sqrt(p̂(1 − p̂)/G + z²/(4G²))) / (1 + z²/G). Wilson
+treats each cluster as one coin toss: it ignores how much the clusters actually differ
+and that a cluster's share is a mean of many fractional memberships. In the Batch E
+diagnosis on real data the hull gave exactly the same holding counts as Wilson alone,
+both for train-run and for day clusters, so the Wilson bound decided every outcome. With
+day clusters (G ≤ 14 per half) the Wilson upper bound is at least z²/(G + z²) ≥ 0.215
+even at p̂ = 0, above the 0.20 that "few" allows at β = 0.6, so no "few" summary could
+pass whatever the data (share 0.013). CR1 uses the observed between-cluster variation,
+which is what the evidence check is meant to measure. The registered result is still
+computed in the same run and reported next to the new one (`details.registered_wilson_hull`
+with point, bootstrap CI and verdict; ablation row `evidence_interval` = `wilson_hull`).
+
+**Interval diagnostic (descriptive, no verdict).** Table `srq1_h11_interval_diagnostic`:
+for clusters ∈ {train runs, days} and intervals (a) `wilson_hull`, (b) `cr1_z` (CR1 with
+z, same guard), (c) `cr1_t` (the rule) and (d) `wilson` (G trials alone), the share of
+valid summaries that hold, overall and by quantifier; the distribution of G (min, median,
+max); for (a) the side that binds a failing summary (the end of the hull with the lower
+μ_Q set by Wilson, by CR1, by both, or G < 2); for (c) the number of summaries using the
+zero-variation guard.
 
 **Holds and metric.** A summary holds if it is valid (v ≥ β) and evidence passes;
 `fail_reason` is `evidence` or empty. H1.1 `share_valid_local_that_hold` = (valid summaries
@@ -407,13 +436,14 @@ with at least one complete row (`n_cells`), the cell is a gap if no core quantif
 **Ablations (H11 only).** `beta` 0.5 / 0.7, `coverage_r2` 0.10 / 0.20 (affects only the
 reported coverage), `delay_breakpoints` ±1 min, `evidence_ci_level` 0.90 / 0.99,
 `delay_words_3` (slightly_late and late merged into one word `late` [1, 3, 8, 10]; with
-on_time and very_late the three words still sum to 1 for every delay), and
-`evidence_cluster` = [operating_day].
+on_time and very_late the three words still sum to 1 for every delay),
+`evidence_cluster` = [operating_day] (all with `cr1_t`), and `evidence_interval` =
+`wilson_hull` (the registered Batch E rule).
 
 **Computation.** Per restriction, the sums per (segment, word) and per (segment, cluster)
-are computed with `np.bincount` in O(rows), as in `mine_categorical`; tests check every
-value against `truth_restricted`, `quality.coverage` and `evidence_interval` on the
-segment's own arrays. The runtime is written to `srq1_h11_runtime.csv`, not to
+are computed with `np.bincount` in O(rows), as in `mine_categorical`; one pass gives the
+outcome under every interval. Tests check every value against `truth_restricted`,
+`quality.coverage` and `evidence_interval` (each interval) on the segment's own arrays. The runtime is written to `srq1_h11_runtime.csv`, not to
 results.json, so results.json stays byte-identical across runs.
 
 ## 5. Assistant decision rule (UC-031)
