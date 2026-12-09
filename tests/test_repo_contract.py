@@ -54,7 +54,8 @@ def test_hypotheses_schema():
     for h in hyp["hypotheses"]:
         for key in ("id", "rq", "statement", "metric", "test", "supported_if", "not_supported_if"):
             assert key in h, f"{h.get('id')}: missing {key}"
-        assert re.fullmatch(r"H[1-3][a-z]", h["id"])
+        # H[1-3][a-z] pre-registered; H11 is the post-hoc SRQ1 revision (D-032).
+        assert re.fullmatch(r"H[1-3][a-z]", h["id"]) or (h["id"] == "H11" and h.get("post_hoc"))
         assert h["rq"] in {"SRQ1", "SRQ2", "SRQ3"}
         assert h["id"] not in seen
         seen.add(h["id"])

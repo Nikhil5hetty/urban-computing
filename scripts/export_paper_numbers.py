@@ -72,6 +72,15 @@ HYPOTHESIS_DETAILS = {
     "H3a": ("n_outputs", "n_claims", "n_unverifiable", "unverifiable_rate"),
     "H3b": ("n_paired_questions", "wilcoxon_p"),
     "H3c": ("n_compared", "n_disagreements", "crisp_false_fuzzy_true", "crisp_true_fuzzy_false"),
+    # Post-hoc SRQ1 revision "H1.1" (UC-075, D-032): `\HoneoneNValid`, ...
+    "H11": (
+        "n_valid",
+        "n_hold",
+        "n_structural",
+        "n_fail_relevance_only",
+        "n_fail_evidence_only",
+        "n_fail_both",
+    ),
 }
 INVARIANT_DETAILS = {
     "I4": ("answers", "explanation_sentences", "vocabulary_gap_answers"),
@@ -79,7 +88,7 @@ INVARIANT_DETAILS = {
 }
 P_KEYS = ("wilcoxon_p",)
 PCT_KEYS = ("unverifiable_rate", "value")
-POINT_PCT = ("H1a", "H2a", "H3a", "H3c")  # shares: `\HoneaPointPct`, `\HoneaCIPct`
+POINT_PCT = ("H1a", "H2a", "H3a", "H3c", "H11")  # shares: `\HoneaPointPct`, `\HoneaCIPct`
 
 DIGITS = ("zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine")
 FIELDS = (("point", "Point"), ("ci_low", "CILow"), ("ci_high", "CIHigh"), ("p", "P"),

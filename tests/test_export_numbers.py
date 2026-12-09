@@ -334,6 +334,21 @@ def test_detail_macros_take_values_from_details_and_invariant_details():
     assert "\\newcommand{\\IfiveValuePct}{93\\%}" in tex
 
 
+def test_h11_macros_for_the_post_hoc_srq1_revision():
+    """UC-075 (D-032): H11 ("H1.1" in the paper) exports point, CI, verdict and counts."""
+    details = {"n_valid": 200, "n_hold": 130, "n_structural": 12, "n_fail_relevance_only": 20,
+               "n_fail_evidence_only": 40, "n_fail_both": 10}  # fmt: skip
+    h11 = {"point": 0.65, "ci_low": 0.55, "ci_high": 0.74, "verdict": "supported",
+           "details": details}  # fmt: skip
+    m = _macros(exp.render({**SAMPLE, "hypotheses": {**SAMPLE["hypotheses"], "H11": h11}}))
+    assert exp.macro_base("H11") == "Honeone"
+    assert (m["HoneonePoint"], m["HoneoneCI"], m["HoneoneVerdict"]) == (
+        "0.65", "[0.55, 0.74]", "supported")  # fmt: skip
+    assert (m["HoneonePointPct"], m["HoneoneCIPct"]) == ("65\\%", "[55\\%, 74\\%]")
+    for key, value in details.items():
+        assert m[f"Honeone{exp.camel(key)}"] == str(value)
+
+
 @pytest.mark.parametrize(("key", "suffix"), [("n_low_coverage", "NLowCoverage"), ("r1", "Rone"),
                                              ("wilcoxon_p", "WilcoxonP")])  # fmt: skip
 def test_camel_macro_suffix(key, suffix):
