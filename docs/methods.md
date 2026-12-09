@@ -512,6 +512,75 @@ margin by design: only crispness and the margin differ from the fuzzy decision (
   of … are punctual" (crisp "most" = more than half, D-012), plus "k of n arrivals were 3 or
   more minutes late".
 
+### 5.2 Official transfer times (H2.1, H2.2, D-033)
+
+Post hoc (UC-076). H2a and H2b above keep the fixed 2-minute minimum (D-009); H2.1 and H2.2
+answer the same question with the minimum transfer times of the official timetable.
+
+**Source.** HRDF timetable 2026, release 29 Sep 2026 (data.md §7). Column layouts: HaCon,
+*HAFAS Rohdatenformat* 5.40.41 (24 Jan 2019), the version the files declare in ECKDATEN; the
+SKI realisation guide V 2.0.7 refers to it. `UMSTEIGB` §8.1 p. 209, `UMSTEIGV` §8.2 p. 211,
+`UMSTEIGL` §8.3 p. 212–213, `UMSTEIGZ` §8.5 p. 217–218, precedence §8 p. 208, `METABHF`
+§6.10, `BITFELD` §5.2, `FPLAN` §7.1. The parsers (`data/transfer_times.py`) check every
+separator column the norm defines as blank.
+
+**Required minimum T_pair** of an arriving–departing pair at hub h (`assistant/transfer.py:
+required_transfer`), in the norm's order of precedence:
+
+1. trip-pair rule `UMSTEIGZ`, if both journeys are matched to HRDF trips and the rule's days
+   contain the departure day (days refer to the departure of the second trip, norm §8.5);
+2. line rule at the stop `UMSTEIGL`: line labels split into category and line (`IC5` →
+   `IC`, `5`); `*` matches anything; operators are checked when both journeys are matched;
+   the rule with the fewest `*` wins, equally specific rules → the larger value; rules for
+   one direction or with `#` line ids cannot be matched (no direction or line id in our data);
+3. operator rule at the stop `UMSTEIGV`, if both journeys are matched;
+4. the stop default `UMSTEIGB` (Zürich HB 7, Bern 6, Olten 5 min; IC–IC and other are equal).
+
+`UMSTEIGZ` 999 is read as "not offered" (undefined in the documents; inferred from §8.5, D-033).
+
+**Journey match.** A hub journey is matched to an HRDF trip iff exactly one trip has the
+journey's Swiss Journey ID (FPLAN `*I JY` → INFOTEXT, SKI guide §7.1.3), runs on the operating
+day (bit = day offset + 2 padding bits) and stops at the hub within ±1 min of the planned
+time. Rules that need a match apply wherever it exists; unmatched pairs fall back to the next
+level. The share of matched hub arrivals (≥ 95 % "applied", else "partly applied") and the
+coverage per rule type are reported, not used as a gate.
+
+**Offered and usable pairs.** Offered: T_pair ≠ 999 and T_pair ≤ planned gap ≤ 15 min
+(`offered_mask`). Usable for a question with margin m: offered and T_pair ≤ m; pairs needing
+more than m are excluded and counted; pairs with T_pair < T_cell stay in.
+
+**Cell minimum T_cell** (`cell_minimum`): the `UMSTEIGL` or `UMSTEIGV` rule of the question's
+two lines if the question names both and a rule applies, else `UMSTEIGB`. `UMSTEIGZ` never sets
+T_cell. A line's operator for this lookup is the unique operator of its matched journeys.
+
+**Decision rule** (`connections.transfer_rule: official`; decoder, crisp view and explanations
+as in §5):
+
+- Main path (≥ 20 usable pairs): s = m + (actual gap − planned gap) − T_pair per row; cancelled
+  departure s = −∞; unknown gaps dropped; p_miss = fuzzy proportion of μ_missed(s).
+- Fallback (< 20 usable pairs): slack = (m − T_cell) − arrival delay of the arriving line's
+  arrivals (punctual departure assumed); p_miss = fuzzy proportion of μ_missed(slack).
+- m < T_cell is answered, flagged (`below_official_minimum`) and explained with "The
+  timetable's minimum transfer time for this change at <hub> [for <line> to <line>] is <T> min;
+  this connection is not offered."
+
+**Cells and hypotheses.** Margins m = T_cell + b, b ∈ {0, 1, 2, 3, 5}
+(`connections.official_buffers_minutes`), from `eval/questions_official.jsonl` (same sampler and
+seed as `eval/questions.jsonl`, segments of offered pairs). H2.1: share of cells where the crisp
+view (§5, unchanged) and the fuzzy verdict differ, Wilson 95 % CI, rules of H2a. H2.2: flip rate
+of b ≤ 1 minus b ≥ 3, Fisher exact two-sided, rules of H2b. `srq2_official_sensitivity` reports
+the same cells under the fixed 2-minute rule (optimistic bound; the official minimum is a
+cautious planning standard).
+
+**Limitation.** The sampler draws arriving-line or product segments only, so every generated
+cell has T_cell = `UMSTEIGB`; line and operator rules act per pair through T_pair.
+`srq2_official_pairs` reports, per hub, the share of offered pairs whose T_pair comes from a line
+or operator rule.
+
+**Kept on the fixed rule** (pinned with `assistant.transfer.pin_fixed`): H2a, H2b, SRQ3 and the
+LLM prompts (Batch C was built with 2 min), I4 on `eval/questions.jsonl` and every existing
+ablation.
+
 ## 6. Claim checkers (UC-042)
 
 Implementation: `urban_computing.llm.checkers.check(claim, values, vocab, config)` (pure,

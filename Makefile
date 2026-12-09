@@ -45,7 +45,7 @@ need = @test -f $(1) || { echo "$(1) missing: ticket $(2) not merged yet"; exit 
 realdata-status:
 	@for pair in download_data.py:UC-010 ingest.py:UC-011 data_quality.py:UC-012 \
 	  build_arrivals.py:UC-013 build_connections.py:UC-014 mine_summaries.py:UC-023 \
-	  make_questions.py:UC-033 run_llm.py:UC-040 collect_llm.sh:UC-040 \
+	  make_questions.py:UC-033 build_transfer_times.py:UC-076 run_llm.py:UC-040 collect_llm.sh:UC-040 \
 	  export_paper_numbers.py:UC-070; do \
 	  f=$${pair%%:*}; t=$${pair##*:}; \
 	  if [ -f scripts/$$f ]; then echo "ready    $$f ($$t)"; else echo "waiting  $$f ($$t)"; fi; \
