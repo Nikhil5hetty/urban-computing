@@ -34,6 +34,7 @@ from urban_computing.assistant.engine import (
     hub_arrivals,
     own_arrivals,
     personal_slack,
+    pin_qc,
 )
 from urban_computing.assistant.transfer import pin_fixed
 from urban_computing.evaluation.invariants import _i4_questions, _i4_tables
@@ -184,8 +185,9 @@ def _stored_runs(ctx: Context, output_dir: Path, question_path: Path) -> _StudyR
     connection_config = ctx.config["connections"].copy()
     if hub_ids and not connection_config.get("hub_stop_ids"):
         connection_config["hub_stop_ids"] = hub_ids
-    # SRQ3 recomputes the Batch C statistics: fixed 2-minute rule, pinned (D-033).
-    config = pin_fixed({**ctx.config, "connections": connection_config})
+    # SRQ3 recomputes the Batch C statistics: fixed 2-minute rule, pinned (D-033), and the
+    # Qc-selected explanation sentences of the Batch C prompts (D-032 R2, UC-078).
+    config = pin_qc(pin_fixed({**ctx.config, "connections": connection_config}))
     min_transfer = float(config["connections"]["min_transfer_minutes_default"])
     vocab = load_vocabulary(Path(ctx.paths.get("vocabulary", VOCAB_PATH)))
     lexicon = load_lexicon()

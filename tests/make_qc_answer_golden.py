@@ -34,14 +34,26 @@ def tables() -> tuple[pd.DataFrame, pd.DataFrame]:
             for band, start in (("morning_peak", "06:00"), ("midday", "10:00")):
                 delays = [d + shift for d in pattern * 3]
                 arrivals.append(
-                    factories.arrivals(delays, start=start, every_min=5, line=line,
-                                       time_band=band, operating_day=day)  # fmt: skip
-                    .assign(journey_id=lambda f, d=day, b=band, ln=line: [
-                        f"{ln}-{d}-{b}-{i}" for i in range(len(f))])  # fmt: skip
+                    factories.arrivals(
+                        delays,
+                        start=start,
+                        every_min=5,
+                        line=line,
+                        time_band=band,
+                        operating_day=day,
+                    ).assign(  # fmt: skip
+                        journey_id=lambda f, d=day, b=band, ln=line: [
+                            f"{ln}-{d}-{b}-{i}" for i in range(len(f))
+                        ]
+                    )  # fmt: skip
                 )
                 connections.append(
-                    factories.connections([4.0 - x for x in pattern * 3], arr_line=line,
-                                          time_band=band, operating_day=day)  # fmt: skip
+                    factories.connections(
+                        [4.0 - x for x in pattern * 3],
+                        arr_line=line,
+                        time_band=band,
+                        operating_day=day,
+                    )  # fmt: skip
                 )
     return pd.concat(arrivals, ignore_index=True), pd.concat(connections, ignore_index=True)
 

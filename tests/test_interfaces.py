@@ -140,6 +140,12 @@ def test_contract_models_fields():
     official = {"below_official_minimum", "official_min_transfer_min", "official_min_label"}
     assert official <= set(Answer.model_fields)
     assert {Answer.model_fields[k].default for k in official} == {False, None}
+    # UC-078 (D-032 R2): explanation rule and per-sentence H1.1 evidence; defaults = qc / None.
+    assert Answer.model_fields["explanation_rule"].default == "qc"
+    assert Explanation.model_fields["evidence"].default is None
+    from urban_computing.assistant.contract import Evidence
+
+    assert {"interval", "level", "lo", "hi", "v_low", "n_clusters"} <= set(Evidence.model_fields)
     assert {"question_id", "slot", "quantifier", "summarizer", "status"} <= set(Claim.model_fields)
     assert {"truth", "coverage", "quality", "sentence", "n"} <= set(
         SummaryRecord.__dataclass_fields__

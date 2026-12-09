@@ -72,6 +72,19 @@ def _question_line(ans: Answer) -> str:
     )
 
 
+EVIDENCE_NOTE = "Sentences are shown only if the data backs them (H1.1 evidence check)."
+
+
+def evidence_text(evidence) -> str | None:
+    """'holds over 95 % range 3–9 %' for an Evidence (level and interval in percent)."""
+    if evidence is None:
+        return None
+    return (
+        f"holds over {100 * evidence.level:.0f} % range "
+        f"{100 * evidence.lo:.0f}–{100 * evidence.hi:.0f} %"
+    )
+
+
 def answer_view_model(ans: Answer) -> dict:
     """Everything the UI displays, derived only from the Answer.
 
@@ -82,6 +95,9 @@ def answer_view_model(ans: Answer) -> dict:
     side-by-side Official view), official {decision, label, color, sentences} or None,
     fallback_note or None, official_minimum {minutes, label} or None and official_note (the
     below-minimum sentence) or None under the official transfer rule (D-033), period, footer.
+    Under `assistant.explanation_rule: evidence` (UC-078) every extra sentence also has
+    evidence_text ("holds over 95 % range 3–9 %"; else None) and evidence_note is the
+    one-line label for "Why" (else None).
     """
     explanations = []
     for e in ans.explanations:
@@ -97,6 +113,7 @@ def answer_view_model(ans: Answer) -> dict:
                 "coverage": None if e.coverage is None or is_count else f"{e.coverage:.2f}",
                 "n": e.n,
                 "n_text": f"based on {e.n} observations",
+                "evidence_text": evidence_text(e.evidence),
             }
         )
     official = None
@@ -130,6 +147,7 @@ def answer_view_model(ans: Answer) -> dict:
             else {"minutes": ans.official_min_transfer_min, "label": ans.official_min_label}
         ),
         "official_note": ans.official_note(),
+        "evidence_note": EVIDENCE_NOTE if ans.explanation_rule == "evidence" else None,
         "period": ans.provenance.period,
         "footer": footer_text(ans),
     }

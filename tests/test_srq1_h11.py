@@ -529,8 +529,15 @@ def test_interval_diagnostic_table_is_consistent(mixed_arrivals):
         assert sum(r["k"] for r in binding) == n_fail
         g = {r["subset"]: r["value"] for r in sub if r["measure"] == "clusters_per_summary"}
         assert g["min"] <= g["median"] <= g["max"]
-        (guard,) = [r for r in sub if r["measure"] == "zero_variation_guard"]
-        assert guard["k"] == sum(r["zero_variation"] for r in rows)
+        guards = {r["subset"]: r for r in sub if r["measure"] == "zero_variation_guard"}
+        assert set(guards) == {"all", "p_hat_0_or_1", "p_hat_other"}
+        assert guards["all"]["k"] == sum(r["zero_variation"] for r in rows)
+        # UC-078: the split by p̂ adds up to the total fallback count.
+        assert guards["p_hat_0_or_1"]["k"] + guards["p_hat_other"]["k"] == guards["all"]["k"]
+        assert guards["p_hat_0_or_1"]["k"] == sum(
+            r["zero_variation"] and r["p_hat"] in (0.0, 1.0) for r in rows
+        )
+        assert {g["n"] for g in guards.values()} == {len(rows)}
     days_g = [r["value"] for r in diag if r["clustering"] == "days" and r["subset"] == "max"
               and r["measure"] == "clusters_per_summary"]  # fmt: skip
     assert days_g == [1.0]  # mixed_arrivals: one day per half
