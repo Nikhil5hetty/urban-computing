@@ -87,8 +87,8 @@
     },
     "examples_fail": [
      {
-      "ci_hi": 0.679877892062176,
-      "ci_lo": 0.280122107937824,
+      "ci_hi": 0.6904771807963475,
+      "ci_lo": 0.26952281920365245,
       "coverage": 1.0,
       "coverage_ok": true,
       "fail_reason": "evidence",
@@ -102,8 +102,8 @@
       "v_low": 0.0
      },
      {
-      "ci_hi": 0.719877892062176,
-      "ci_lo": 0.32012210793782403,
+      "ci_hi": 0.7304771807963475,
+      "ci_lo": 0.3095228192036525,
       "coverage": 1.0,
       "coverage_ok": true,
       "fail_reason": "evidence",
@@ -117,8 +117,8 @@
       "v_low": 0.0
      },
      {
-      "ci_hi": 0.679877892062176,
-      "ci_lo": 0.280122107937824,
+      "ci_hi": 0.6904771807963475,
+      "ci_lo": 0.26952281920365245,
       "coverage": 1.0,
       "coverage_ok": true,
       "fail_reason": "evidence",
@@ -132,8 +132,8 @@
       "v_low": 0.0
      },
      {
-      "ci_hi": 0.719877892062176,
-      "ci_lo": 0.32012210793782403,
+      "ci_hi": 0.7304771807963475,
+      "ci_lo": 0.3095228192036525,
       "coverage": 1.0,
       "coverage_ok": true,
       "fail_reason": "evidence",
@@ -147,8 +147,8 @@
       "v_low": 0.0
      },
      {
-      "ci_hi": 0.715159498414649,
-      "ci_lo": 0.22601697217358635,
+      "ci_hi": 0.7351175433916435,
+      "ci_lo": 0.20605892719659186,
       "coverage": 1.0,
       "coverage_ok": true,
       "fail_reason": "evidence",
@@ -162,8 +162,8 @@
       "v_low": 0.0
      },
      {
-      "ci_hi": 0.7739830278264137,
-      "ci_lo": 0.28484050158535107,
+      "ci_hi": 0.7939410728034082,
+      "ci_lo": 0.2648824566083566,
       "coverage": 1.0,
       "coverage_ok": true,
       "fail_reason": "evidence",
@@ -177,7 +177,7 @@
       "v_low": 0.0
      },
      {
-      "ci_hi": 0.3244075648838801,
+      "ci_hi": 0.3694166475528192,
       "ci_lo": 0.0,
       "coverage": 0.0,
       "coverage_ok": false,
@@ -189,11 +189,11 @@
       "segment_key": "TEST/Zug/IC1",
       "sentence": "Few of the TEST IC1 arrivals on Fridays are late.",
       "truth": 1.0,
-      "v_low": 0.10236974046447946
+      "v_low": 0.0
      },
      {
-      "ci_hi": 0.8703983772668732,
-      "ci_lo": 0.1296016227331268,
+      "ci_hi": 0.9468719795590524,
+      "ci_lo": 0.053128020440947554,
       "coverage": 1.0,
       "coverage_ok": true,
       "fail_reason": "evidence",
@@ -207,8 +207,8 @@
       "v_low": 0.0
      },
      {
-      "ci_hi": 0.8703983772668732,
-      "ci_lo": 0.1296016227331268,
+      "ci_hi": 0.9468719795590524,
+      "ci_lo": 0.053128020440947554,
       "coverage": 1.0,
       "coverage_ok": true,
       "fail_reason": "evidence",
@@ -222,7 +222,7 @@
       "v_low": 0.0
      },
      {
-      "ci_hi": 0.3244075648838801,
+      "ci_hi": 0.3694166475528192,
       "ci_lo": 0.0,
       "coverage": 0.0,
       "coverage_ok": false,
@@ -234,12 +234,12 @@
       "segment_key": "TEST/Zug/IC1",
       "sentence": "Few of the TEST IC1 arrivals on Fridays are very late.",
       "truth": 1.0,
-      "v_low": 0.10236974046447946
+      "v_low": 0.0
      }
     ],
     "examples_hold": [
      {
-      "ci_hi": 0.1331922509390484,
+      "ci_hi": 0.1371851715307125,
       "ci_lo": 0.0,
       "coverage": 1.0,
       "coverage_ok": true,
@@ -251,10 +251,10 @@
       "segment_key": "TEST/Zug/IC1",
       "sentence": "Few of the TEST IC1 arrivals are late.",
       "truth": 1.0,
-      "v_low": 0.8672309962438064
+      "v_low": 0.85125931387715
      },
      {
-      "ci_hi": 0.1331922509390484,
+      "ci_hi": 0.1371851715307125,
       "ci_lo": 0.0,
       "coverage": 1.0,
       "coverage_ok": true,
@@ -266,10 +266,10 @@
       "segment_key": "TEST/Zug/IC1",
       "sentence": "Few of the TEST IC1 arrivals are very late.",
       "truth": 1.0,
-      "v_low": 0.8672309962438064
+      "v_low": 0.85125931387715
      },
      {
-      "ci_hi": 0.1331922509390484,
+      "ci_hi": 0.1371851715307125,
       "ci_lo": 0.0,
       "coverage": 0.0,
       "coverage_ok": false,
@@ -281,10 +281,10 @@
       "segment_key": "TEST/Zug/IC1",
       "sentence": "Few of the TEST IC1 arrivals in the morning peak are late.",
       "truth": 1.0,
-      "v_low": 0.8672309962438064
+      "v_low": 0.85125931387715
      },
      {
-      "ci_hi": 0.1331922509390484,
+      "ci_hi": 0.1371851715307125,
       "ci_lo": 0.0,
       "coverage": 0.0,
       "coverage_ok": false,
@@ -296,10 +296,10 @@
       "segment_key": "TEST/Zug/IC1",
       "sentence": "Few of the TEST IC1 arrivals in the morning peak are very late.",
       "truth": 1.0,
-      "v_low": 0.8672309962438064
+      "v_low": 0.85125931387715
      },
      {
-      "ci_hi": 0.18431813500885175,
+      "ci_hi": 0.19506432296909318,
       "ci_lo": 0.0,
       "coverage": 0.0,
       "coverage_ok": false,
@@ -311,10 +311,10 @@
       "segment_key": "TEST/Zug/IC1",
       "sentence": "Few of the TEST IC1 arrivals on weekdays are late.",
       "truth": 1.0,
-      "v_low": 0.662727459964593
+      "v_low": 0.6197427081236273
      },
      {
-      "ci_hi": 0.18431813500885175,
+      "ci_hi": 0.19506432296909318,
       "ci_lo": 0.0,
       "coverage": 0.0,
       "coverage_ok": false,
@@ -326,7 +326,7 @@
       "segment_key": "TEST/Zug/IC1",
       "sentence": "Few of the TEST IC1 arrivals on weekdays are very late.",
       "truth": 1.0,
-      "v_low": 0.662727459964593
+      "v_low": 0.6197427081236273
      }
     ],
     "n_cells": 52,
@@ -348,6 +348,15 @@
     "n_structural_hold": 0,
     "n_valid": 47,
     "n_valid_coverage_ok": 28,
+    "registered_wilson_hull": {
+     "ci_high": 0.3,
+     "ci_low": 0.0,
+     "interval": "wilson_hull",
+     "n_hold": 6,
+     "n_valid": 47,
+     "point": 0.1276595744680851,
+     "verdict": "not_supported"
+    },
     "rule": "holds = valid and evidence (coverage reported, not required)",
     "secondary": {
      "canton": {
@@ -385,6 +394,7 @@
       "operating_day",
       "journey_id"
      ],
+     "evidence_interval": "cr1_t",
      "structural_share": 0.08499999999999999
     },
     "share_hold_coverage_ok": 0.3333333333333333
@@ -1539,7 +1549,7 @@
     "metric": "share_valid_local_that_hold",
     "note": "",
     "setting": "0.99",
-    "value": "0.0",
+    "value": "0.0851063829787234",
     "verdict": "not_supported",
     "verdict_changes": "False"
    },
@@ -1563,7 +1573,19 @@
     "metric": "share_valid_local_that_hold",
     "note": "Conservative: clusters = operating days (same-day correlation, disruptions).",
     "setting": "operating_day",
-    "value": "0.0",
+    "value": "0.2127659574468085",
+    "verdict": "not_supported",
+    "verdict_changes": "False"
+   },
+   {
+    "ablation": "evidence_interval",
+    "baseline_value": "0.1276595744680851",
+    "baseline_verdict": "not_supported",
+    "hypothesis": "H11",
+    "metric": "share_valid_local_that_hold",
+    "note": "Registered Batch E rule: CR1 (z) + Wilson (G trials) hull (D-032 R2).",
+    "setting": "wilson_hull",
+    "value": "0.1276595744680851",
     "verdict": "not_supported",
     "verdict_changes": "False"
    },
@@ -1872,14 +1894,15 @@
   ],
   "srq1_h11_summaries": [
    {
-    "ci_hi": "0.679877892062176",
-    "ci_lo": "0.280122107937824",
+    "ci_hi": "0.6904771807963475",
+    "ci_lo": "0.26952281920365245",
     "coverage": "1.0",
     "coverage_ok": "True",
     "evidence": "False",
     "fail_reason": "evidence",
     "half": "first",
     "holds": "False",
+    "holds_wilson_hull": "False",
     "n": "25",
     "n_clusters": "25",
     "n_segment": "25",
@@ -1895,17 +1918,19 @@
     "structural": "False",
     "summarizer": "arrival_delay_minutes:on_time",
     "truth": "1.0",
-    "v_low": "0.0"
+    "v_low": "0.0",
+    "zero_variation": "False"
    },
    {
-    "ci_hi": "0.719877892062176",
-    "ci_lo": "0.32012210793782403",
+    "ci_hi": "0.7304771807963475",
+    "ci_lo": "0.3095228192036525",
     "coverage": "1.0",
     "coverage_ok": "True",
     "evidence": "False",
     "fail_reason": "evidence",
     "half": "first",
     "holds": "False",
+    "holds_wilson_hull": "False",
     "n": "25",
     "n_clusters": "25",
     "n_segment": "25",
@@ -1921,10 +1946,11 @@
     "structural": "False",
     "summarizer": "arrival_delay_minutes:slightly_late",
     "truth": "1.0",
-    "v_low": "0.0"
+    "v_low": "0.0",
+    "zero_variation": "False"
    },
    {
-    "ci_hi": "0.1331922509390484",
+    "ci_hi": "0.1371851715307125",
     "ci_lo": "0.0",
     "coverage": "1.0",
     "coverage_ok": "True",
@@ -1932,6 +1958,7 @@
     "fail_reason": "",
     "half": "first",
     "holds": "True",
+    "holds_wilson_hull": "True",
     "n": "25",
     "n_clusters": "25",
     "n_segment": "25",
@@ -1947,10 +1974,11 @@
     "structural": "False",
     "summarizer": "arrival_delay_minutes:late",
     "truth": "1.0",
-    "v_low": "0.8672309962438064"
+    "v_low": "0.85125931387715",
+    "zero_variation": "True"
    },
    {
-    "ci_hi": "0.1331922509390484",
+    "ci_hi": "0.1371851715307125",
     "ci_lo": "0.0",
     "coverage": "1.0",
     "coverage_ok": "True",
@@ -1958,6 +1986,7 @@
     "fail_reason": "",
     "half": "first",
     "holds": "True",
+    "holds_wilson_hull": "True",
     "n": "25",
     "n_clusters": "25",
     "n_segment": "25",
@@ -1973,17 +2002,19 @@
     "structural": "False",
     "summarizer": "arrival_delay_minutes:very_late",
     "truth": "1.0",
-    "v_low": "0.8672309962438064"
+    "v_low": "0.85125931387715",
+    "zero_variation": "True"
    },
    {
-    "ci_hi": "0.679877892062176",
-    "ci_lo": "0.280122107937824",
+    "ci_hi": "0.6904771807963475",
+    "ci_lo": "0.26952281920365245",
     "coverage": "1.0",
     "coverage_ok": "True",
     "evidence": "False",
     "fail_reason": "evidence",
     "half": "first",
     "holds": "False",
+    "holds_wilson_hull": "False",
     "n": "25",
     "n_clusters": "25",
     "n_segment": "25",
@@ -1999,17 +2030,19 @@
     "structural": "False",
     "summarizer": "arrival_delay_minutes:on_time",
     "truth": "1.0",
-    "v_low": "0.0"
+    "v_low": "0.0",
+    "zero_variation": "False"
    },
    {
-    "ci_hi": "0.719877892062176",
-    "ci_lo": "0.32012210793782403",
+    "ci_hi": "0.7304771807963475",
+    "ci_lo": "0.3095228192036525",
     "coverage": "1.0",
     "coverage_ok": "True",
     "evidence": "False",
     "fail_reason": "evidence",
     "half": "first",
     "holds": "False",
+    "holds_wilson_hull": "False",
     "n": "25",
     "n_clusters": "25",
     "n_segment": "25",
@@ -2025,10 +2058,11 @@
     "structural": "False",
     "summarizer": "arrival_delay_minutes:slightly_late",
     "truth": "1.0",
-    "v_low": "0.0"
+    "v_low": "0.0",
+    "zero_variation": "False"
    },
    {
-    "ci_hi": "0.1331922509390484",
+    "ci_hi": "0.1371851715307125",
     "ci_lo": "0.0",
     "coverage": "0.0",
     "coverage_ok": "False",
@@ -2036,6 +2070,7 @@
     "fail_reason": "",
     "half": "first",
     "holds": "True",
+    "holds_wilson_hull": "True",
     "n": "25",
     "n_clusters": "25",
     "n_segment": "25",
@@ -2051,10 +2086,11 @@
     "structural": "False",
     "summarizer": "arrival_delay_minutes:late",
     "truth": "1.0",
-    "v_low": "0.8672309962438064"
+    "v_low": "0.85125931387715",
+    "zero_variation": "True"
    },
    {
-    "ci_hi": "0.1331922509390484",
+    "ci_hi": "0.1371851715307125",
     "ci_lo": "0.0",
     "coverage": "0.0",
     "coverage_ok": "False",
@@ -2062,6 +2098,7 @@
     "fail_reason": "",
     "half": "first",
     "holds": "True",
+    "holds_wilson_hull": "True",
     "n": "25",
     "n_clusters": "25",
     "n_segment": "25",
@@ -2077,17 +2114,19 @@
     "structural": "False",
     "summarizer": "arrival_delay_minutes:very_late",
     "truth": "1.0",
-    "v_low": "0.8672309962438064"
+    "v_low": "0.85125931387715",
+    "zero_variation": "True"
    },
    {
-    "ci_hi": "0.715159498414649",
-    "ci_lo": "0.22601697217358635",
+    "ci_hi": "0.7351175433916435",
+    "ci_lo": "0.20605892719659186",
     "coverage": "1.0",
     "coverage_ok": "True",
     "evidence": "False",
     "fail_reason": "evidence",
     "half": "first",
     "holds": "False",
+    "holds_wilson_hull": "False",
     "n": "17",
     "n_clusters": "17",
     "n_segment": "25",
@@ -2103,17 +2142,19 @@
     "structural": "False",
     "summarizer": "arrival_delay_minutes:on_time",
     "truth": "1.0",
-    "v_low": "0.0"
+    "v_low": "0.0",
+    "zero_variation": "False"
    },
    {
-    "ci_hi": "0.7739830278264137",
-    "ci_lo": "0.28484050158535107",
+    "ci_hi": "0.7939410728034082",
+    "ci_lo": "0.2648824566083566",
     "coverage": "1.0",
     "coverage_ok": "True",
     "evidence": "False",
     "fail_reason": "evidence",
     "half": "first",
     "holds": "False",
+    "holds_wilson_hull": "False",
     "n": "17",
     "n_clusters": "17",
     "n_segment": "25",
@@ -2129,10 +2170,11 @@
     "structural": "False",
     "summarizer": "arrival_delay_minutes:slightly_late",
     "truth": "1.0",
-    "v_low": "0.0"
+    "v_low": "0.0",
+    "zero_variation": "False"
    },
    {
-    "ci_hi": "0.18431813500885175",
+    "ci_hi": "0.19506432296909318",
     "ci_lo": "0.0",
     "coverage": "0.0",
     "coverage_ok": "False",
@@ -2140,6 +2182,7 @@
     "fail_reason": "",
     "half": "first",
     "holds": "True",
+    "holds_wilson_hull": "True",
     "n": "17",
     "n_clusters": "17",
     "n_segment": "25",
@@ -2155,10 +2198,11 @@
     "structural": "False",
     "summarizer": "arrival_delay_minutes:late",
     "truth": "1.0",
-    "v_low": "0.662727459964593"
+    "v_low": "0.6197427081236273",
+    "zero_variation": "True"
    },
    {
-    "ci_hi": "0.18431813500885175",
+    "ci_hi": "0.19506432296909318",
     "ci_lo": "0.0",
     "coverage": "0.0",
     "coverage_ok": "False",
@@ -2166,6 +2210,7 @@
     "fail_reason": "",
     "half": "first",
     "holds": "True",
+    "holds_wilson_hull": "True",
     "n": "17",
     "n_clusters": "17",
     "n_segment": "25",
@@ -2181,17 +2226,19 @@
     "structural": "False",
     "summarizer": "arrival_delay_minutes:very_late",
     "truth": "1.0",
-    "v_low": "0.662727459964593"
+    "v_low": "0.6197427081236273",
+    "zero_variation": "True"
    },
    {
-    "ci_hi": "0.8703983772668732",
-    "ci_lo": "0.1296016227331268",
+    "ci_hi": "0.9468719795590524",
+    "ci_lo": "0.053128020440947554",
     "coverage": "1.0",
     "coverage_ok": "True",
     "evidence": "False",
     "fail_reason": "evidence",
     "half": "first",
     "holds": "False",
+    "holds_wilson_hull": "False",
     "n": "8",
     "n_clusters": "8",
     "n_segment": "25",
@@ -2207,17 +2254,19 @@
     "structural": "False",
     "summarizer": "arrival_delay_minutes:on_time",
     "truth": "1.0",
-    "v_low": "0.0"
+    "v_low": "0.0",
+    "zero_variation": "False"
    },
    {
-    "ci_hi": "0.8703983772668732",
-    "ci_lo": "0.1296016227331268",
+    "ci_hi": "0.9468719795590524",
+    "ci_lo": "0.053128020440947554",
     "coverage": "1.0",
     "coverage_ok": "True",
     "evidence": "False",
     "fail_reason": "evidence",
     "half": "first",
     "holds": "False",
+    "holds_wilson_hull": "False",
     "n": "8",
     "n_clusters": "8",
     "n_segment": "25",
@@ -2233,10 +2282,11 @@
     "structural": "False",
     "summarizer": "arrival_delay_minutes:slightly_late",
     "truth": "1.0",
-    "v_low": "0.0"
+    "v_low": "0.0",
+    "zero_variation": "False"
    },
    {
-    "ci_hi": "0.3244075648838801",
+    "ci_hi": "0.3694166475528192",
     "ci_lo": "0.0",
     "coverage": "0.0",
     "coverage_ok": "False",
@@ -2244,6 +2294,7 @@
     "fail_reason": "evidence",
     "half": "first",
     "holds": "False",
+    "holds_wilson_hull": "False",
     "n": "8",
     "n_clusters": "8",
     "n_segment": "25",
@@ -2259,10 +2310,11 @@
     "structural": "False",
     "summarizer": "arrival_delay_minutes:late",
     "truth": "1.0",
-    "v_low": "0.10236974046447946"
+    "v_low": "0.0",
+    "zero_variation": "True"
    },
    {
-    "ci_hi": "0.3244075648838801",
+    "ci_hi": "0.3694166475528192",
     "ci_lo": "0.0",
     "coverage": "0.0",
     "coverage_ok": "False",
@@ -2270,6 +2322,7 @@
     "fail_reason": "evidence",
     "half": "first",
     "holds": "False",
+    "holds_wilson_hull": "False",
     "n": "8",
     "n_clusters": "8",
     "n_segment": "25",
@@ -2285,17 +2338,19 @@
     "structural": "False",
     "summarizer": "arrival_delay_minutes:very_late",
     "truth": "1.0",
-    "v_low": "0.10236974046447946"
+    "v_low": "0.0",
+    "zero_variation": "True"
    },
    {
-    "ci_hi": "0.8703983772668732",
-    "ci_lo": "0.1296016227331268",
+    "ci_hi": "0.9468719795590524",
+    "ci_lo": "0.053128020440947554",
     "coverage": "1.0",
     "coverage_ok": "True",
     "evidence": "False",
     "fail_reason": "evidence",
     "half": "first",
     "holds": "False",
+    "holds_wilson_hull": "False",
     "n": "8",
     "n_clusters": "8",
     "n_segment": "25",
@@ -2311,17 +2366,19 @@
     "structural": "False",
     "summarizer": "arrival_delay_minutes:on_time",
     "truth": "1.0",
-    "v_low": "0.0"
+    "v_low": "0.0",
+    "zero_variation": "False"
    },
    {
-    "ci_hi": "0.8703983772668732",
-    "ci_lo": "0.1296016227331268",
+    "ci_hi": "0.9468719795590524",
+    "ci_lo": "0.053128020440947554",
     "coverage": "1.0",
     "coverage_ok": "True",
     "evidence": "False",
     "fail_reason": "evidence",
     "half": "first",
     "holds": "False",
+    "holds_wilson_hull": "False",
     "n": "8",
     "n_clusters": "8",
     "n_segment": "25",
@@ -2337,10 +2394,11 @@
     "structural": "False",
     "summarizer": "arrival_delay_minutes:slightly_late",
     "truth": "1.0",
-    "v_low": "0.0"
+    "v_low": "0.0",
+    "zero_variation": "False"
    },
    {
-    "ci_hi": "0.3244075648838801",
+    "ci_hi": "0.3694166475528192",
     "ci_lo": "0.0",
     "coverage": "0.0",
     "coverage_ok": "False",
@@ -2348,6 +2406,7 @@
     "fail_reason": "evidence",
     "half": "first",
     "holds": "False",
+    "holds_wilson_hull": "False",
     "n": "8",
     "n_clusters": "8",
     "n_segment": "25",
@@ -2363,10 +2422,11 @@
     "structural": "False",
     "summarizer": "arrival_delay_minutes:late",
     "truth": "1.0",
-    "v_low": "0.10236974046447946"
+    "v_low": "0.0",
+    "zero_variation": "True"
    },
    {
-    "ci_hi": "0.3244075648838801",
+    "ci_hi": "0.3694166475528192",
     "ci_lo": "0.0",
     "coverage": "0.0",
     "coverage_ok": "False",
@@ -2374,6 +2434,7 @@
     "fail_reason": "evidence",
     "half": "first",
     "holds": "False",
+    "holds_wilson_hull": "False",
     "n": "8",
     "n_clusters": "8",
     "n_segment": "25",
@@ -2389,17 +2450,19 @@
     "structural": "False",
     "summarizer": "arrival_delay_minutes:very_late",
     "truth": "1.0",
-    "v_low": "0.10236974046447946"
+    "v_low": "0.0",
+    "zero_variation": "True"
    },
    {
-    "ci_hi": "0.8100181948477609",
-    "ci_lo": "0.023315138485572484",
+    "ci_hi": "0.9325650716056699",
+    "ci_lo": "0.0",
     "coverage": "1.0",
     "coverage_ok": "True",
     "evidence": "False",
     "fail_reason": "evidence",
     "half": "first",
     "holds": "False",
+    "holds_wilson_hull": "False",
     "n": "6",
     "n_clusters": "6",
     "n_segment": "6",
@@ -2415,10 +2478,11 @@
     "structural": "False",
     "summarizer": "arrival_delay_minutes:on_time",
     "truth": "0.7777777777777779",
-    "v_low": "0.0"
+    "v_low": "0.0",
+    "zero_variation": "False"
    },
    {
-    "ci_hi": "0.5635028221864701",
+    "ci_hi": "0.43762978374891137",
     "ci_lo": "0.0",
     "coverage": "1.0",
     "coverage_ok": "True",
@@ -2426,6 +2490,7 @@
     "fail_reason": "evidence",
     "half": "first",
     "holds": "False",
+    "holds_wilson_hull": "False",
     "n": "6",
     "n_clusters": "6",
     "n_segment": "6",
@@ -2441,10 +2506,11 @@
     "structural": "False",
     "summarizer": "arrival_delay_minutes:slightly_late",
     "truth": "0.7333333333333334",
-    "v_low": "0.0"
+    "v_low": "0.0",
+    "zero_variation": "False"
    },
    {
-    "ci_hi": "0.5635028221864701",
+    "ci_hi": "0.5950969726060524",
     "ci_lo": "0.0",
     "coverage": "1.0",
     "coverage_ok": "True",
@@ -2452,6 +2518,7 @@
     "fail_reason": "evidence",
     "half": "first",
     "holds": "False",
+    "holds_wilson_hull": "False",
     "n": "6",
     "n_clusters": "6",
     "n_segment": "6",
@@ -2467,17 +2534,19 @@
     "structural": "False",
     "summarizer": "arrival_delay_minutes:very_late",
     "truth": "0.7333333333333334",
-    "v_low": "0.0"
+    "v_low": "0.0",
+    "zero_variation": "False"
    },
    {
-    "ci_hi": "0.8100181948477609",
-    "ci_lo": "0.023315138485572484",
+    "ci_hi": "0.9325650716056699",
+    "ci_lo": "0.0",
     "coverage": "1.0",
     "coverage_ok": "True",
     "evidence": "False",
     "fail_reason": "evidence",
     "half": "first",
     "holds": "False",
+    "holds_wilson_hull": "False",
     "n": "6",
     "n_clusters": "6",
     "n_segment": "6",
@@ -2493,10 +2562,11 @@
     "structural": "False",
     "summarizer": "arrival_delay_minutes:on_time",
     "truth": "0.7777777777777779",
-    "v_low": "0.0"
+    "v_low": "0.0",
+    "zero_variation": "False"
    },
    {
-    "ci_hi": "0.5635028221864701",
+    "ci_hi": "0.43762978374891137",
     "ci_lo": "0.0",
     "coverage": "1.0",
     "coverage_ok": "True",
@@ -2504,6 +2574,7 @@
     "fail_reason": "evidence",
     "half": "first",
     "holds": "False",
+    "holds_wilson_hull": "False",
     "n": "6",
     "n_clusters": "6",
     "n_segment": "6",
@@ -2519,10 +2590,11 @@
     "structural": "False",
     "summarizer": "arrival_delay_minutes:slightly_late",
     "truth": "0.7333333333333334",
-    "v_low": "0.0"
+    "v_low": "0.0",
+    "zero_variation": "False"
    },
    {
-    "ci_hi": "0.5635028221864701",
+    "ci_hi": "0.5950969726060524",
     "ci_lo": "0.0",
     "coverage": "1.0",
     "coverage_ok": "True",
@@ -2530,6 +2602,7 @@
     "fail_reason": "evidence",
     "half": "first",
     "holds": "False",
+    "holds_wilson_hull": "False",
     "n": "6",
     "n_clusters": "6",
     "n_segment": "6",
@@ -2545,10 +2618,11 @@
     "structural": "False",
     "summarizer": "arrival_delay_minutes:very_late",
     "truth": "0.7333333333333334",
-    "v_low": "0.0"
+    "v_low": "0.0",
+    "zero_variation": "False"
    },
    {
-    "ci_hi": "0.6042269655172212",
+    "ci_hi": "0.5228057881604635",
     "ci_lo": "0.0",
     "coverage": "1.0",
     "coverage_ok": "True",
@@ -2556,6 +2630,7 @@
     "fail_reason": "evidence",
     "half": "first",
     "holds": "False",
+    "holds_wilson_hull": "False",
     "n": "4",
     "n_clusters": "4",
     "n_segment": "6",
@@ -2571,10 +2646,11 @@
     "structural": "False",
     "summarizer": "arrival_delay_minutes:late",
     "truth": "0.9",
-    "v_low": "0.0"
+    "v_low": "0.0",
+    "zero_variation": "False"
    },
    {
-    "ci_hi": "0.48989083645459713",
+    "ci_hi": "0.6023646356164746",
     "ci_lo": "0.0",
     "coverage": "0.0",
     "coverage_ok": "False",
@@ -2582,6 +2658,7 @@
     "fail_reason": "evidence",
     "half": "first",
     "holds": "False",
+    "holds_wilson_hull": "False",
     "n": "4",
     "n_clusters": "4",
     "n_segment": "6",
@@ -2597,17 +2674,19 @@
     "structural": "False",
     "summarizer": "arrival_delay_minutes:very_late",
     "truth": "1.0",
-    "v_low": "0.0"
+    "v_low": "0.0",
+    "zero_variation": "True"
    },
    {
     "ci_hi": "1.0",
-    "ci_lo": "0.19786745576231135",
+    "ci_lo": "0.0",
     "coverage": "1.0",
     "coverage_ok": "True",
     "evidence": "False",
     "fail_reason": "evidence",
     "half": "first",
     "holds": "False",
+    "holds_wilson_hull": "False",
     "n": "2",
     "n_clusters": "2",
     "n_segment": "6",
@@ -2623,10 +2702,11 @@
     "structural": "False",
     "summarizer": "arrival_delay_minutes:on_time",
     "truth": "0.7142857142857143",
-    "v_low": "0.0"
+    "v_low": "0.0",
+    "zero_variation": "False"
    },
    {
-    "ci_hi": "0.6576197724933468",
+    "ci_hi": "0.841886116991581",
     "ci_lo": "0.0",
     "coverage": "0.0",
     "coverage_ok": "False",
@@ -2634,6 +2714,7 @@
     "fail_reason": "evidence",
     "half": "first",
     "holds": "False",
+    "holds_wilson_hull": "False",
     "n": "2",
     "n_clusters": "2",
     "n_segment": "6",
@@ -2649,10 +2730,11 @@
     "structural": "False",
     "summarizer": "arrival_delay_minutes:late",
     "truth": "1.0",
-    "v_low": "0.0"
+    "v_low": "0.0",
+    "zero_variation": "True"
    },
    {
-    "ci_hi": "0.6576197724933468",
+    "ci_hi": "0.841886116991581",
     "ci_lo": "0.0",
     "coverage": "0.0",
     "coverage_ok": "False",
@@ -2660,6 +2742,7 @@
     "fail_reason": "evidence",
     "half": "first",
     "holds": "False",
+    "holds_wilson_hull": "False",
     "n": "2",
     "n_clusters": "2",
     "n_segment": "6",
@@ -2675,10 +2758,11 @@
     "structural": "False",
     "summarizer": "arrival_delay_minutes:very_late",
     "truth": "1.0",
-    "v_low": "0.0"
+    "v_low": "0.0",
+    "zero_variation": "True"
    },
    {
-    "ci_hi": "0.6576197724933468",
+    "ci_hi": "0.841886116991581",
     "ci_lo": "0.0",
     "coverage": "0.0",
     "coverage_ok": "False",
@@ -2686,6 +2770,7 @@
     "fail_reason": "evidence",
     "half": "first",
     "holds": "False",
+    "holds_wilson_hull": "False",
     "n": "2",
     "n_clusters": "2",
     "n_segment": "6",
@@ -2701,10 +2786,11 @@
     "structural": "False",
     "summarizer": "arrival_delay_minutes:on_time",
     "truth": "1.0",
-    "v_low": "0.0"
+    "v_low": "0.0",
+    "zero_variation": "True"
    },
    {
-    "ci_hi": "0.6576197724933468",
+    "ci_hi": "0.841886116991581",
     "ci_lo": "0.0",
     "coverage": "0.0",
     "coverage_ok": "False",
@@ -2712,6 +2798,7 @@
     "fail_reason": "evidence",
     "half": "first",
     "holds": "False",
+    "holds_wilson_hull": "False",
     "n": "2",
     "n_clusters": "2",
     "n_segment": "6",
@@ -2727,7 +2814,8 @@
     "structural": "False",
     "summarizer": "arrival_delay_minutes:slightly_late",
     "truth": "1.0",
-    "v_low": "0.0"
+    "v_low": "0.0",
+    "zero_variation": "True"
    },
    {
     "ci_hi": "1.0",
@@ -2738,6 +2826,7 @@
     "fail_reason": "evidence",
     "half": "first",
     "holds": "False",
+    "holds_wilson_hull": "False",
     "n": "2",
     "n_clusters": "2",
     "n_segment": "6",
@@ -2753,7 +2842,8 @@
     "structural": "False",
     "summarizer": "arrival_delay_minutes:late",
     "truth": "1.0",
-    "v_low": "0.0"
+    "v_low": "0.0",
+    "zero_variation": "False"
    },
    {
     "ci_hi": "1.0",
@@ -2764,6 +2854,7 @@
     "fail_reason": "evidence",
     "half": "first",
     "holds": "False",
+    "holds_wilson_hull": "False",
     "n": "2",
     "n_clusters": "2",
     "n_segment": "6",
@@ -2779,17 +2870,19 @@
     "structural": "False",
     "summarizer": "arrival_delay_minutes:very_late",
     "truth": "1.0",
-    "v_low": "0.0"
+    "v_low": "0.0",
+    "zero_variation": "False"
    },
    {
-    "ci_hi": "1.0",
-    "ci_lo": "0.2065493143772375",
+    "ci_hi": "nan",
+    "ci_lo": "nan",
     "coverage": "1.0",
     "coverage_ok": "True",
     "evidence": "False",
     "fail_reason": "evidence",
     "half": "first",
     "holds": "False",
+    "holds_wilson_hull": "False",
     "n": "1",
     "n_clusters": "1",
     "n_segment": "1",
@@ -2805,17 +2898,19 @@
     "structural": "False",
     "summarizer": "arrival_delay_minutes:on_time",
     "truth": "1.0",
-    "v_low": "0.0"
+    "v_low": "nan",
+    "zero_variation": "False"
    },
    {
-    "ci_hi": "0.7934506856227624",
-    "ci_lo": "0.0",
+    "ci_hi": "nan",
+    "ci_lo": "nan",
     "coverage": "1.0",
     "coverage_ok": "True",
     "evidence": "False",
     "fail_reason": "evidence",
     "half": "first",
     "holds": "False",
+    "holds_wilson_hull": "False",
     "n": "1",
     "n_clusters": "1",
     "n_segment": "1",
@@ -2831,17 +2926,19 @@
     "structural": "False",
     "summarizer": "arrival_delay_minutes:slightly_late",
     "truth": "1.0",
-    "v_low": "0.0"
+    "v_low": "nan",
+    "zero_variation": "False"
    },
    {
-    "ci_hi": "0.7934506856227624",
-    "ci_lo": "0.0",
+    "ci_hi": "nan",
+    "ci_lo": "nan",
     "coverage": "1.0",
     "coverage_ok": "True",
     "evidence": "False",
     "fail_reason": "evidence",
     "half": "first",
     "holds": "False",
+    "holds_wilson_hull": "False",
     "n": "1",
     "n_clusters": "1",
     "n_segment": "1",
@@ -2857,17 +2954,19 @@
     "structural": "False",
     "summarizer": "arrival_delay_minutes:late",
     "truth": "1.0",
-    "v_low": "0.0"
+    "v_low": "nan",
+    "zero_variation": "False"
    },
    {
-    "ci_hi": "0.7934506856227624",
-    "ci_lo": "0.0",
+    "ci_hi": "nan",
+    "ci_lo": "nan",
     "coverage": "1.0",
     "coverage_ok": "True",
     "evidence": "False",
     "fail_reason": "evidence",
     "half": "first",
     "holds": "False",
+    "holds_wilson_hull": "False",
     "n": "1",
     "n_clusters": "1",
     "n_segment": "1",
@@ -2883,17 +2982,19 @@
     "structural": "False",
     "summarizer": "arrival_delay_minutes:very_late",
     "truth": "1.0",
-    "v_low": "0.0"
+    "v_low": "nan",
+    "zero_variation": "False"
    },
    {
-    "ci_hi": "1.0",
-    "ci_lo": "0.2065493143772375",
+    "ci_hi": "nan",
+    "ci_lo": "nan",
     "coverage": "1.0",
     "coverage_ok": "True",
     "evidence": "False",
     "fail_reason": "evidence",
     "half": "first",
     "holds": "False",
+    "holds_wilson_hull": "False",
     "n": "1",
     "n_clusters": "1",
     "n_segment": "1",
@@ -2909,17 +3010,19 @@
     "structural": "False",
     "summarizer": "arrival_delay_minutes:on_time",
     "truth": "1.0",
-    "v_low": "0.0"
+    "v_low": "nan",
+    "zero_variation": "False"
    },
    {
-    "ci_hi": "0.7934506856227624",
-    "ci_lo": "0.0",
+    "ci_hi": "nan",
+    "ci_lo": "nan",
     "coverage": "0.0",
     "coverage_ok": "False",
     "evidence": "False",
     "fail_reason": "evidence",
     "half": "first",
     "holds": "False",
+    "holds_wilson_hull": "False",
     "n": "1",
     "n_clusters": "1",
     "n_segment": "1",
@@ -2935,17 +3038,19 @@
     "structural": "False",
     "summarizer": "arrival_delay_minutes:slightly_late",
     "truth": "1.0",
-    "v_low": "0.0"
+    "v_low": "nan",
+    "zero_variation": "False"
    },
    {
-    "ci_hi": "0.7934506856227624",
-    "ci_lo": "0.0",
+    "ci_hi": "nan",
+    "ci_lo": "nan",
     "coverage": "0.0",
     "coverage_ok": "False",
     "evidence": "False",
     "fail_reason": "evidence",
     "half": "first",
     "holds": "False",
+    "holds_wilson_hull": "False",
     "n": "1",
     "n_clusters": "1",
     "n_segment": "1",
@@ -2961,17 +3066,19 @@
     "structural": "False",
     "summarizer": "arrival_delay_minutes:late",
     "truth": "1.0",
-    "v_low": "0.0"
+    "v_low": "nan",
+    "zero_variation": "False"
    },
    {
-    "ci_hi": "0.7934506856227624",
-    "ci_lo": "0.0",
+    "ci_hi": "nan",
+    "ci_lo": "nan",
     "coverage": "0.0",
     "coverage_ok": "False",
     "evidence": "False",
     "fail_reason": "evidence",
     "half": "first",
     "holds": "False",
+    "holds_wilson_hull": "False",
     "n": "1",
     "n_clusters": "1",
     "n_segment": "1",
@@ -2987,17 +3094,19 @@
     "structural": "False",
     "summarizer": "arrival_delay_minutes:very_late",
     "truth": "1.0",
-    "v_low": "0.0"
+    "v_low": "nan",
+    "zero_variation": "False"
    },
    {
-    "ci_hi": "1.0",
-    "ci_lo": "0.2065493143772375",
+    "ci_hi": "nan",
+    "ci_lo": "nan",
     "coverage": "1.0",
     "coverage_ok": "True",
     "evidence": "False",
     "fail_reason": "evidence",
     "half": "first",
     "holds": "False",
+    "holds_wilson_hull": "False",
     "n": "1",
     "n_clusters": "1",
     "n_segment": "1",
@@ -3013,17 +3122,19 @@
     "structural": "False",
     "summarizer": "arrival_delay_minutes:on_time",
     "truth": "1.0",
-    "v_low": "0.0"
+    "v_low": "nan",
+    "zero_variation": "False"
    },
    {
-    "ci_hi": "0.7934506856227624",
-    "ci_lo": "0.0",
+    "ci_hi": "nan",
+    "ci_lo": "nan",
     "coverage": "0.0",
     "coverage_ok": "False",
     "evidence": "False",
     "fail_reason": "evidence",
     "half": "first",
     "holds": "False",
+    "holds_wilson_hull": "False",
     "n": "1",
     "n_clusters": "1",
     "n_segment": "1",
@@ -3039,17 +3150,19 @@
     "structural": "False",
     "summarizer": "arrival_delay_minutes:slightly_late",
     "truth": "1.0",
-    "v_low": "0.0"
+    "v_low": "nan",
+    "zero_variation": "False"
    },
    {
-    "ci_hi": "0.7934506856227624",
-    "ci_lo": "0.0",
+    "ci_hi": "nan",
+    "ci_lo": "nan",
     "coverage": "0.0",
     "coverage_ok": "False",
     "evidence": "False",
     "fail_reason": "evidence",
     "half": "first",
     "holds": "False",
+    "holds_wilson_hull": "False",
     "n": "1",
     "n_clusters": "1",
     "n_segment": "1",
@@ -3065,17 +3178,19 @@
     "structural": "False",
     "summarizer": "arrival_delay_minutes:late",
     "truth": "1.0",
-    "v_low": "0.0"
+    "v_low": "nan",
+    "zero_variation": "False"
    },
    {
-    "ci_hi": "0.7934506856227624",
-    "ci_lo": "0.0",
+    "ci_hi": "nan",
+    "ci_lo": "nan",
     "coverage": "0.0",
     "coverage_ok": "False",
     "evidence": "False",
     "fail_reason": "evidence",
     "half": "first",
     "holds": "False",
+    "holds_wilson_hull": "False",
     "n": "1",
     "n_clusters": "1",
     "n_segment": "1",
@@ -3091,7 +3206,8 @@
     "structural": "False",
     "summarizer": "arrival_delay_minutes:very_late",
     "truth": "1.0",
-    "v_low": "0.0"
+    "v_low": "nan",
+    "zero_variation": "False"
    }
   ],
   "srq2_examples": [],

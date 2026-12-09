@@ -58,8 +58,9 @@ mining:
   qc_tnorm: product                 # Qc needs a nonidempotent t-norm (hudec2018 Eq. 9); not ablated (D-027)
   coverage_r1: 0.02                 # coverage f(i_C): C = 0 at i_C <= r1 (hudec2018 p. 1002; D-027)
   coverage_r2: 0.15                 # C = 1 at i_C >= r2; sensitivity r2 in {0.10, 0.15, 0.20} in UC-054
-  evidence_ci_level: 0.95           # H11 evidence: v_low over the CR1/Wilson CI of p (D-032); ablation 0.90 / 0.99
+  evidence_ci_level: 0.95           # H11 evidence: v_low over the CI of p (D-032); ablation 0.90 / 0.99
   evidence_cluster: [operating_day, journey_id]  # H11 evidence clusters = train runs (D-032); ablation [operating_day]
+  evidence_interval: cr1_t          # H11 interval: CR1 with t (D-032 R2, post hoc); ablation wilson_hull (registered)
 
 llm:
   model_id: swiss-ai/Apertus-8B-Instruct-2509

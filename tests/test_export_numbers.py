@@ -354,6 +354,24 @@ def test_h11_macros_for_the_post_hoc_srq1_revision():
         "0.46", "46\\%")  # fmt: skip
 
 
+def test_h11_registered_wilson_hull_macros():
+    """UC-077 (D-032 R2): the registered Batch E rule is exported next to the cr1_t headline."""
+    reg = {"interval": "wilson_hull", "point": 0.742, "ci_low": 0.717, "ci_high": 0.767,
+           "verdict": "supported", "n_valid": 22662, "n_hold": 16817}  # fmt: skip
+    h11 = {"point": 0.9, "ci_low": 0.88, "ci_high": 0.92, "verdict": "supported",
+           "details": {"registered_wilson_hull": reg}}  # fmt: skip
+    m = _macros(exp.render({**SAMPLE, "hypotheses": {**SAMPLE["hypotheses"], "H11": h11}}))
+    assert m["HoneonePoint"] == "0.90"
+    assert (m["HoneoneWilsonHullPoint"], m["HoneoneWilsonHullCI"]) == ("0.74", "[0.72, 0.77]")
+    assert (m["HoneoneWilsonHullPointPct"], m["HoneoneWilsonHullCIPct"]) == (
+        "74\\%", "[72\\%, 77\\%]")  # fmt: skip
+    assert m["HoneoneWilsonHullVerdict"] == "supported"
+    assert (m["HoneoneWilsonHullNValid"], m["HoneoneWilsonHullNHold"]) == ("22662", "16817")
+    m = _macros(exp.render(SAMPLE))  # missing: always defined, "--"
+    assert (m["HoneoneWilsonHullPoint"], m["HoneoneWilsonHullCI"]) == ("--", "--")
+    assert m["HoneoneWilsonHullVerdict"] == "not run"
+
+
 def test_h21_h22_macros_for_the_post_hoc_srq2_realignment():
     """UC-076 (D-033): H21 / H22 ("H2.1" / "H2.2") export point, CI, p, verdict and counts."""
     d21 = {"n_cells": 450, "n_compared": 440, "n_flips": 88, "n_fallback": 30,

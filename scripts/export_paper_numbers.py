@@ -123,6 +123,11 @@ PCT_KEYS = (
     "flip_rate_large",
 )
 POINT_PCT = ("H1a", "H2a", "H3a", "H3c", "H11", "H21")  # shares: `\HoneaPointPct`, `\HoneaCIPct`
+# A second result of the same hypothesis reported next to the headline (UC-077, D-032 R2):
+# details[key] with point, ci_low, ci_high, verdict, n_valid, n_hold ->
+# `\HoneoneWilsonHullPoint`, `...CI`, `...PointPct`, `...CIPct`, `...Verdict`, `...NValid`,
+# `...NHold` (the registered Batch E rule of H1.1).
+NESTED_RESULTS = {"H11": (("registered_wilson_hull", "WilsonHull"),)}
 
 DIGITS = ("zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine")
 FIELDS = (("point", "Point"), ("ci_low", "CILow"), ("ci_high", "CIHigh"), ("p", "P"),
@@ -197,6 +202,23 @@ def _detail_lines(base: str, details: Mapping[str, Any], keys: tuple[str, ...]) 
     return lines
 
 
+def _nested_lines(base: str, r: Mapping[str, Any]) -> list[str]:
+    """Point, CI (number and percent), verdict and counts of a nested result (always defined)."""
+    point, lo, hi = (_number(r.get(k)) for k in ("point", "ci_low", "ci_high"))
+    ci = MISSING if MISSING in (fmt(lo), fmt(hi)) else f"[{fmt(lo)}, {fmt(hi)}]"
+    ci_pct = MISSING if MISSING in (pct(lo), pct(hi)) else f"[{pct(lo)}, {pct(hi)}]"
+    verdict = r.get("verdict") or "not_run"
+    return [
+        _def(f"{base}Point", fmt(point)),
+        _def(f"{base}CI", ci),
+        _def(f"{base}PointPct", pct(point)),
+        _def(f"{base}CIPct", ci_pct),
+        _def(f"{base}Verdict", VERDICTS.get(verdict, _tex_escape(str(verdict)))),
+        _def(f"{base}NValid", fmt(_number(r.get("n_valid")))),
+        _def(f"{base}NHold", fmt(_number(r.get("n_hold")))),
+    ]
+
+
 def _detail_macros(results: Mapping[str, Any]) -> list[str]:
     """Macros for the details quoted in the paper text (always defined; "--" if missing)."""
     hyps = results.get("hypotheses") or {}
@@ -209,6 +231,10 @@ def _detail_macros(results: Mapping[str, Any]) -> list[str]:
             lo, hi = pct(_number(h.get("ci_low"))), pct(_number(h.get("ci_high")))
             lines.append(_def(f"{base}PointPct", pct(_number(h.get("point")))))
             lines.append(_def(f"{base}CIPct", MISSING if MISSING in (lo, hi) else f"[{lo}, {hi}]"))
+    for hid, nested in NESTED_RESULTS.items():
+        details = (hyps.get(hid) or {}).get("details") or {}
+        for key, suffix in nested:
+            lines += _nested_lines(f"{macro_base(hid)}{suffix}", details.get(key) or {})
     inv = results.get("invariant_details") or {}
     for iid, keys in INVARIANT_DETAILS.items():
         lines += _detail_lines(macro_base(iid), inv.get(iid) or {}, keys)
