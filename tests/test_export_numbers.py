@@ -354,6 +354,30 @@ def test_h11_macros_for_the_post_hoc_srq1_revision():
         "0.46", "46\\%")  # fmt: skip
 
 
+def test_h21_h22_macros_for_the_post_hoc_srq2_realignment():
+    """UC-076 (D-033): H21 / H22 ("H2.1" / "H2.2") export point, CI, p, verdict and counts."""
+    d21 = {"n_cells": 450, "n_compared": 440, "n_flips": 88, "n_fallback": 30,
+           "n_cells_lt20_usable": 35, "n_excluded_t_pair_above_margin": 1200,
+           "n_below_official_minimum": 0, "h2a_point": 0.31, "flip_rate_fixed_2min": 0.27,
+           "arrival_match_rate": 0.97}  # fmt: skip
+    d22 = {"n_small": 176, "n_flips_small": 50, "flip_rate_small": 50 / 176, "n_large": 176,
+           "n_flips_large": 20, "flip_rate_large": 20 / 176, "n_between": 88}  # fmt: skip
+    hyps = {**SAMPLE["hypotheses"],
+            "H21": {"point": 0.2, "ci_low": 0.16, "ci_high": 0.24, "verdict": "supported",
+                    "details": d21},
+            "H22": {"point": 0.17, "p": 0.0004, "verdict": "supported",
+                    "details": d22}}  # fmt: skip
+    m = _macros(exp.render({**SAMPLE, "hypotheses": hyps}))
+    assert (exp.macro_base("H21"), exp.macro_base("H22")) == ("Htwoone", "Htwotwo")
+    assert (m["HtwoonePoint"], m["HtwooneCI"], m["HtwooneVerdict"]) == (
+        "0.20", "[0.16, 0.24]", "supported")  # fmt: skip
+    assert (m["HtwoonePointPct"], m["HtwooneCIPct"]) == ("20\\%", "[16\\%, 24\\%]")
+    assert (m["HtwotwoP"], m["HtwotwoVerdict"]) == ("$<$ 0.001", "supported")
+    assert m["HtwooneNCells"] == "450" and m["HtwooneHtwoaPointPct"] == "31\\%"
+    assert m["HtwooneArrivalMatchRatePct"] == "97\\%" and m["HtwotwoNSmall"] == "176"
+    assert m["HtwotwoFlipRateLargePct"] == "11\\%"
+
+
 @pytest.mark.parametrize(("key", "suffix"), [("n_low_coverage", "NLowCoverage"), ("r1", "Rone"),
                                              ("wilcoxon_p", "WilcoxonP")])  # fmt: skip
 def test_camel_macro_suffix(key, suffix):

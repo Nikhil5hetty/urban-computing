@@ -17,12 +17,6 @@ from urban_computing.data import schemas
 
 INTERFACE = {
     "urban_computing.data.synthetic": {"generate": ["out_dir", "seed", "separator"]},
-    "urban_computing.data.download": {
-        "download_ist_daten": ["start", "end", "raw_dir", "dry_run"],
-        "download_service_points": ["raw_dir", "dry_run"],
-        "write_manifest": ["files", "manifest_path"],
-        "verify_manifest": ["manifest_path"],
-    },
     "urban_computing.data.ingest": {
         "ingest_day": ["csv_path", "out_dir"],
         "ingest_all": ["raw_dir", "out_dir"],
@@ -71,6 +65,26 @@ INTERFACE = {
         "verify_answer": ["ans", "connections", "arrivals", "vocab", "config", "tol"],
     },
     "urban_computing.assistant.crisp": {"crisp_answer": ["question", "arrivals", "config"]},
+    # D-033 (UC-076): official transfer times.
+    "urban_computing.assistant.transfer": {
+        "required_transfer": ["connections", "transfer_times", "journeys"],
+        "offered_mask": ["connections", "required"],
+        "cell_minimum": ["question", "official"],
+        "with_official": ["connections", "config", "transfer_times", "journeys"],
+        "pin_fixed": ["config"],
+    },
+    "urban_computing.data.transfer_times": {
+        "write_outputs": ["zip_path", "interim_dir", "hub_stop_ids", "config", "out_dir", "source"],
+        "match_journeys": ["events", "trips"],
+        "load_transfer_times": ["path"],
+    },
+    "urban_computing.data.download": {
+        "download_ist_daten": ["start", "end", "raw_dir", "dry_run"],
+        "download_service_points": ["raw_dir", "dry_run"],
+        "download_hrdf": ["raw_dir", "dry_run", "source"],
+        "write_manifest": ["files", "manifest_path"],
+        "verify_manifest": ["manifest_path"],
+    },
     "urban_computing.assistant.render": {
         "truth_badge": ["truth"],
         "answer_view_model": ["ans"],
@@ -122,6 +136,10 @@ def test_contract_models_fields():
     assert {"question", "decision", "explanations", "crisp_decision", "provenance"} <= set(
         Answer.model_fields
     )
+    # D-033 (UC-076): official-rule flag; defaults keep every fixed-rule Answer unchanged.
+    official = {"below_official_minimum", "official_min_transfer_min", "official_min_label"}
+    assert official <= set(Answer.model_fields)
+    assert {Answer.model_fields[k].default for k in official} == {False, None}
     assert {"question_id", "slot", "quantifier", "summarizer", "status"} <= set(Claim.model_fields)
     assert {"truth", "coverage", "quality", "sentence", "n"} <= set(
         SummaryRecord.__dataclass_fields__
