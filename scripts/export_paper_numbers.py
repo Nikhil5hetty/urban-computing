@@ -76,10 +76,13 @@ HYPOTHESIS_DETAILS = {
     "H11": (
         "n_valid",
         "n_hold",
+        "n_fail_evidence",
+        "n_valid_coverage_ok",
+        "n_hold_coverage_ok",
+        "share_hold_coverage_ok",
         "n_structural",
-        "n_fail_relevance_only",
-        "n_fail_evidence_only",
-        "n_fail_both",
+        "n_gap_total",
+        "n_cells",
     ),
 }
 INVARIANT_DETAILS = {
@@ -87,7 +90,7 @@ INVARIANT_DETAILS = {
     "I5": ("arrivals", "punctual", "value"),
 }
 P_KEYS = ("wilcoxon_p",)
-PCT_KEYS = ("unverifiable_rate", "value")
+PCT_KEYS = ("unverifiable_rate", "value", "share_hold_coverage_ok")
 POINT_PCT = ("H1a", "H2a", "H3a", "H3c", "H11")  # shares: `\HoneaPointPct`, `\HoneaCIPct`
 
 DIGITS = ("zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine")
