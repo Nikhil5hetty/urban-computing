@@ -1,0 +1,352 @@
+"""UC-075 / D-032: SRQ1 revision H1.1 (id H11), citizen-relative quality."""
+
+from __future__ import annotations
+
+import csv
+import hashlib
+import json
+import os
+import shutil
+from datetime import date
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import pytest
+import yaml
+
+from tests import factories
+from urban_computing.evaluation import srq1_h11
+from urban_computing.evaluation.registry import Context, Result
+from urban_computing.evaluation.run import run, verdict
+from urban_computing.fuzzy import quality
+from urban_computing.fuzzy.evidence import evidence_interval
+from urban_computing.fuzzy.truth import truth_restricted, truth_simple
+from urban_computing.fuzzy.vocabulary import load_vocabulary
+
+ROOT = Path(__file__).resolve().parents[1]
+SPECS = {
+    h["id"]: h for h in yaml.safe_load((ROOT / "eval/hypotheses.yaml").read_text())["hypotheses"]
+}
+VOCAB = load_vocabulary(ROOT / "config/vocabulary.yaml")
+FIRST, SECOND = date(2026, 10, 5), date(2026, 10, 20)  # a Monday in each half
+
+
+def _config() -> dict:
+    return yaml.safe_load((ROOT / "config/study.yaml").read_text(encoding="utf-8"))
+
+
+def _ctx(arrivals: pd.DataFrame, config: dict | None = None, seed: int = 7) -> Context:
+    ctx = Context(config or _config(), False, {"vocabulary": str(ROOT / "config/vocabulary.yaml")},
+                  seed)  # fmt: skip
+    ctx.cache["i4_tables"] = (arrivals, None, None)
+    return ctx
+
+
+def _line(delays, *, line="S7", operator="BLS", product="S", day=FIRST, bands=None,
+          journeys=None, **kw) -> pd.DataFrame:  # fmt: skip
+    df = factories.arrivals(list(delays), operating_day=day, line=line, operator_abbr=operator,
+                            product=product, every_min=1, **kw)  # fmt: skip
+    if bands is not None:
+        df["time_band"] = list(bands)
+    df["journey_id"] = [f"{operator}-{line}-{j}" for j in (journeys or range(len(df)))]
+    return df
+
+
+def _rows(ctx: Context) -> list[dict]:
+    return srq1_h11.summaries_table(ctx).rows
+
+
+def _find(rows, key, restriction="", word="on_time", q="most", half="first"):
+    hits = [r for r in rows if r["segment_key"] == key and r["restriction"] == restriction
+            and r["summarizer"].endswith(":" + word) and r["quantifier"] == q
+            and r["half"] == half]  # fmt: skip
+    assert len(hits) == 1, (key, restriction, word, q, half, hits)
+    return hits[0]
+
+
+# ----------------------------------------------------------------- 1. segment-relative C
+
+
+def test_coverage_is_relative_to_the_line_not_the_network():
+    # S7 is 1 % of the network (20 of 2000 rows); evening holds 50 % of S7.
+    s7 = _line([0.0] * 20, bands=["evening"] * 10 + ["morning_peak"] * 10)
+    ic1 = _line([0.0] * 1980, line="IC1", operator="SBB", product="IC")
+    arrivals = pd.concat([s7, ic1], ignore_index=True)
+    row = _find(_rows(_ctx(arrivals)), "BLS/S/S7", "time_band=evening")
+    assert row["coverage"] == 1.0 and row["r_share"] == 0.5
+
+    mining = _config()["mining"]
+    on_time = VOCAB.summarizers["arrival_delay_minutes"]["on_time"]
+    net_mask = ((arrivals["line"] == "S7") & (arrivals["time_band"] == "evening")).to_numpy()
+    network_c = quality.coverage(net_mask.astype(float), on_time(arrivals["delay_min"]), mining)
+    assert network_c == 0.0  # i_C = 10 / 2000 = 0.005 < r1
+
+
+# ----------------------------------------------------------------- engine cross-check
+
+
+@pytest.fixture
+def mixed_arrivals():
+    rng = np.random.default_rng(3)
+    frames = []
+    for day in (FIRST, SECOND):
+        for line, op, prod, n_runs, scale in (("S7", "BLS", "S", 40, 2.0),
+                                              ("IC1", "SBB", "IC", 60, 4.0)):  # fmt: skip
+            stops = 4  # one train run arrives at 4 stops: 4 rows per cluster
+            delays = np.round(rng.exponential(scale, n_runs * stops), 1)
+            bands = rng.choice(["morning_peak", "midday", "evening", "night"], n_runs * stops)
+            journeys = np.repeat(np.arange(n_runs), stops)
+            frames.append(_line(delays, line=line, operator=op, product=prod, day=day,
+                                bands=bands, journeys=list(journeys)))  # fmt: skip
+    arrivals = pd.concat(frames, ignore_index=True)
+    arrivals.loc[[3, 50], "delay_min"] = np.nan  # missing delays are dropped row-wise
+    return arrivals
+
+
+def test_vectorised_values_equal_the_truth_coverage_and_evidence_engines(mixed_arrivals):
+    ctx = _ctx(mixed_arrivals)
+    config = ctx.config
+    rows = _rows(ctx)
+    assert rows
+    for r in rows:
+        seg = mixed_arrivals.loc[
+            (mixed_arrivals["half"] == r["half"])
+            & (
+                mixed_arrivals[["operator_abbr", "product", "line"]].agg("/".join, axis=1)
+                == r["segment_key"]
+            )  # fmt: skip
+        ]
+        word = r["summarizer"].split(":", 1)[1]
+        mu_s = VOCAB.summarizers["arrival_delay_minutes"][word](seg["delay_min"].to_numpy())
+        q = VOCAB.quantifiers["core"][r["quantifier"]]
+        if r["restriction"]:
+            fam, val = r["restriction"].split("=", 1)
+            if fam == "time_band":
+                mask = (seg["time_band"] == val).to_numpy()
+            else:
+                days = srq1_h11.weekday_group_masks(seg)[r["restriction"]] > 0
+                mask = np.asarray(days)
+            mu_r = mask.astype(float)
+            truth = truth_restricted(mu_r, mu_s, q, config["mining"]["tnorm"])
+            cov = quality.coverage(mu_r, mu_s, config["mining"])
+        else:
+            mask = np.ones(len(seg), bool)
+            truth, cov = truth_simple(mu_s, q), 1.0
+        ev = evidence_interval(mu_s[mask], (seg["operating_day"].astype(str) + "|"
+                               + seg["journey_id"]).to_numpy()[mask], q,
+                               config["mining"]["evidence_ci_level"])  # fmt: skip
+        assert r["truth"] == pytest.approx(truth, abs=1e-12)
+        assert r["coverage"] == pytest.approx(cov, abs=1e-12)
+        assert r["n_clusters"] == ev["n_clusters"]
+        for mine, ref in (("p_hat", "p_hat"), ("ci_lo", "lo"), ("ci_hi", "hi"),
+                          ("v_low", "v_low")):  # fmt: skip
+            assert r[mine] == pytest.approx(ev[ref], abs=1e-9), (mine, r)
+
+
+def test_holds_combines_validity_relevance_and_evidence(mixed_arrivals):
+    ctx = _ctx(mixed_arrivals)
+    beta = ctx.config["mining"]["beta"]
+    for r in _rows(ctx):
+        assert r["truth"] >= beta
+        assert r["relevance"] == (r["coverage"] >= 0.5)
+        assert r["evidence"] == (r["n_clusters"] >= 2 and r["v_low"] >= beta)
+        assert r["holds"] == (r["relevance"] and r["evidence"])
+        expected = {(True, True): "", (False, True): "relevance", (True, False): "evidence",
+                    (False, False): "both"}[(r["relevance"], r["evidence"])]  # fmt: skip
+        assert r["fail_reason"] == expected
+    result = srq1_h11.h11(ctx)
+    d = result.details
+    assert d["n_valid"] == d["n_hold"] + d["n_fail_relevance_only"] + d[
+        "n_fail_evidence_only"] + d["n_fail_both"]  # fmt: skip
+    assert d["n_line_segments"] == 4 and d["n_lines"] == 2  # 2 lines x 2 halves
+    assert sum(v["n_valid"] for v in d["by_half"].values()) == d["n_valid"]
+    assert sum(v["n_valid"] for v in d["by_protoform"].values()) == d["n_valid"]
+    assert set(d["secondary"]) == {"operator", "canton"}
+    assert len(d["examples_hold"]) <= 10 and len(d["examples_fail"]) <= 10
+    assert [e["n"] for e in d["examples_hold"]] == sorted(
+        (e["n"] for e in d["examples_hold"]), reverse=True)  # fmt: skip
+    assert all(e["fail_reason"] for e in d["examples_fail"])
+    assert result.point == pytest.approx(d["n_hold"] / d["n_valid"])
+
+
+def test_evidence_fails_for_a_valid_summary_with_few_train_runs():
+    # S7: 10 runs, 8 on time: p̂ = 0.8 is "most" at the point (v = 0.86) but the CI is wide.
+    s7 = _line([0.0] * 8 + [6.0] * 2, bands=["midday"] * 10)
+    row = _find(_rows(_ctx(s7)), "BLS/S/S7")
+    assert row["truth"] >= 0.6 and row["coverage"] == 1.0
+    assert row["v_low"] < 0.6 and row["fail_reason"] == "evidence" and not row["holds"]
+
+
+# ----------------------------------------------------------------- 4. structural bound
+
+
+def test_restrictions_below_the_structural_share_are_counted_and_never_hold():
+    # 5 of 100 S7 arrivals are at night: |R| / n_segment = 5 % < (r1 + r2)/2 = 8.5 %.
+    s7 = _line([0.0] * 100, bands=["night"] * 5 + ["midday"] * 95)
+    ctx = _ctx(s7)
+    rows = _rows(ctx)
+    night = _find(rows, "BLS/S/S7", "time_band=night")
+    assert night["structural"] and night["r_share"] == 0.05
+    assert night["coverage"] < 0.5 and not night["holds"]
+    structural = [r for r in rows if r["structural"]]
+    assert structural and not any(r["holds"] for r in structural)
+    d = srq1_h11.h11(ctx).details
+    assert d["n_structural"] == len(structural) and d["n_structural_hold"] == 0
+    assert d["settings"]["structural_share"] == pytest.approx(0.085)
+    assert _find(rows, "BLS/S/S7", "time_band=midday")["holds"]  # 95 % of the line
+
+
+# ----------------------------------------------------------------- 5. line key
+
+
+def test_same_line_label_under_two_operators_gives_two_segments():
+    sbb = _line([0.0] * 40, line="S1", operator="SBB")
+    bls = _line([12.0] * 40, line="S1", operator="BLS")
+    arrivals = pd.concat([sbb, bls], ignore_index=True)
+    ctx = _ctx(arrivals)
+    rows = _rows(ctx)
+    assert {r["segment_key"] for r in rows} == {"SBB/S/S1", "BLS/S/S1"}
+    assert _find(rows, "SBB/S/S1")["n"] == 40
+    assert _find(rows, "BLS/S/S1", word="very_late")["n"] == 40
+    assert _find(rows, "SBB/S/S1")["sentence"] == "Most of the SBB S1 arrivals are on time."
+    assert srq1_h11.multi_operator_labels(arrivals) == ["S1"]
+    assert srq1_h11.h11(ctx).details["n_line_labels_multi_operator"] == 1
+
+
+def test_rows_without_a_complete_line_key_are_left_out_and_counted():
+    ok = _line([0.0] * 10)
+    blank = _line([0.0] * 3, line="  ")
+    d = srq1_h11.h11(_ctx(pd.concat([ok, blank], ignore_index=True))).details
+    assert d["n_rows_without_line_key"] == 3 and d["n_line_segments"] == 1
+
+
+# ----------------------------------------------------------------- 6. verdict rules
+
+
+@pytest.mark.parametrize(
+    ("point", "ci_low", "expected"),
+    [
+        (0.6, 0.45, "supported"),
+        (0.5, 0.4, "supported"),  # both bounds inclusive
+        (0.6, 0.39, "inconclusive"),
+        (0.4, 0.3, "inconclusive"),
+        (0.25, 0.1, "inconclusive"),
+        (0.2, 0.1, "not_supported"),
+        (None, None, "inconclusive"),
+    ],
+)
+def test_h11_verdict_rules(point, ci_low, expected):
+    spec = SPECS["H11"]
+    assert spec["post_hoc"] is True and spec["decision"] == "D-032" and spec["rq"] == "SRQ1"
+    assert verdict(spec, Result(point=point, ci_low=ci_low, ci_high=None)) == expected
+
+
+# ----------------------------------------------------------------- 8. bootstrap
+
+
+def test_bootstrap_ci_is_deterministic_and_resamples_lines(mixed_arrivals):
+    first = srq1_h11.h11(_ctx(mixed_arrivals, seed=11))
+    again = srq1_h11.h11(_ctx(mixed_arrivals, seed=11))
+    assert (first.ci_low, first.ci_high) == (again.ci_low, again.ci_high)
+    assert first.ci_low <= first.point <= first.ci_high
+
+    valid, hold = np.array([10, 20, 5, 8]), np.array([10, 2, 5, 0])
+    a = srq1_h11.cluster_bootstrap(valid, hold, 500, seed=1)
+    assert a == srq1_h11.cluster_bootstrap(valid, hold, 500, seed=1)
+    assert a != srq1_h11.cluster_bootstrap(valid, hold, 500, seed=2)
+    assert srq1_h11.cluster_bootstrap(np.array([4]), np.array([3]), 50, 1) == (0.75, 0.75)
+    assert srq1_h11.cluster_bootstrap(np.array([]), np.array([]), 50, 1) == (None, None)
+
+
+def test_no_valid_summaries_give_no_estimate():
+    s7 = _line([0.0, 6.0, 12.0, 1.5, 4.0])  # mixed: few words valid
+    result = srq1_h11.h11(_ctx(s7.iloc[:0]))
+    assert result.point is None and result.ci_low is None
+    assert verdict(SPECS["H11"], result) == "inconclusive"
+
+
+# ----------------------------------------------------------------- 7. regression (fixture)
+
+# Snapshot of the sample run (`make eval-sample`) on main at 0674c32, before UC-075:
+# H1a–H1c entries of results.json and the SRQ1 / baseline tables, and the ablation rows
+# other than H11 (canonical JSON, floats to 10 significant digits, SHA-256).
+BEFORE = {
+    "H1a": "c9e6e34915ba8d0b95164b9830d5a0d6756ac34c3b56c99ece4e635bbfb12305",
+    "H1b": "d473adbfa3cbee1541390a08c06bc3b996f3b99dd6a544869da7f5f7ef9a013e",
+    "H1c": "0564a7248509191efa2e82b446fa9f37ba12cc8a76b0502f0c2b9a848c22606c",
+    "baseline_pincay": "0889310d2100d7c4c359e7df83cc23c2c96d99f0e678eb86a7f24fdcb2e013c8",
+    "baseline_pincay_first": "0889310d2100d7c4c359e7df83cc23c2c96d99f0e678eb86a7f24fdcb2e013c8",
+    "baseline_pincay_second": "627ac17c78d447430bdde538db82905f193da5b8b2c3629a745e768831932e9a",
+    "srq1_coverage_breakdown": "20b735babac3f86f5640985b308bd0b0acad44f9778699f8d483cf6e44b47b8a",
+    "srq1_masking_cases": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+    "ablations": "1cf79295b2c52b6ac60ff8269ed57dc5a81aac213f0a5592e4cb43ecad947079",
+}
+
+
+def _round(x):
+    if isinstance(x, float):
+        return float(f"{x:.10g}")
+    if isinstance(x, dict):
+        return {k: _round(v) for k, v in x.items()}
+    if isinstance(x, list):
+        return [_round(v) for v in x]
+    if isinstance(x, str):
+        try:
+            return f"{float(x):.10g}"
+        except ValueError:
+            return x
+    return x
+
+
+def _digest(obj) -> str:
+    return hashlib.sha256(json.dumps(_round(obj), sort_keys=True).encode()).hexdigest()
+
+
+def _csv(path: Path) -> list[dict]:
+    with path.open(newline="", encoding="utf-8") as stream:
+        return list(csv.DictReader(stream))
+
+
+@pytest.fixture(scope="module")
+def sample_run(tmp_path_factory):
+    workspace = tmp_path_factory.mktemp("h11_sample")
+    for directory in ("config", "eval", "tests/fixtures"):
+        shutil.copytree(ROOT / directory, workspace / directory)
+    cwd = os.getcwd()
+    os.chdir(workspace)
+    try:
+        results = run(Path("config/study.yaml"), sample=True)
+    finally:
+        os.chdir(cwd)
+    return workspace, results
+
+
+def test_existing_srq1_baseline_and_ablation_outputs_are_unchanged(sample_run):
+    workspace, results = sample_run
+    tables = workspace / "results" / "tables"
+    after = {h: _digest(results["hypotheses"][h]) for h in ("H1a", "H1b", "H1c")}
+    for name in ("baseline_pincay", "baseline_pincay_first", "baseline_pincay_second",
+                 "srq1_coverage_breakdown", "srq1_masking_cases"):  # fmt: skip
+        after[name] = _digest(_csv(tables / f"{name}.csv"))
+    ablation_rows = _csv(tables / "ablations.csv")
+    after["ablations"] = _digest([r for r in ablation_rows if r["hypothesis"] != "H11"])
+    assert after == BEFORE
+
+
+def test_sample_run_reports_h11_and_its_ablations(sample_run):
+    workspace, results = sample_run
+    h11 = results["hypotheses"]["H11"]
+    assert h11["verdict"] == "blocked_by_invariant"  # the fixture fails I5 by design
+    assert h11["details"]["n_valid"] > 0
+    tables = workspace / "results" / "tables"
+    assert results["tables"]["srq1_h11_summaries"] == "tables/srq1_h11_summaries.csv"
+    assert {r["segment_family"] for r in _csv(tables / "srq1_h11_runtime.csv")} == {
+        "line", "operator", "canton"}  # fmt: skip
+    assert "runtime_s" not in json.dumps(h11)  # results.json stays deterministic
+    rows = [r for r in _csv(tables / "ablations.csv") if r["hypothesis"] == "H11"]
+    assert {(r["ablation"], r["setting"]) for r in rows} == {
+        ("beta", "0.5"), ("beta", "0.7"), ("coverage_r2", "0.1"), ("coverage_r2", "0.2"),
+        ("delay_breakpoints", "-1"), ("delay_breakpoints", "+1"),
+        ("evidence_ci_level", "0.9"), ("evidence_ci_level", "0.99"),
+    }  # fmt: skip
