@@ -317,7 +317,10 @@ Implementation: `urban_computing.fuzzy.miner` (pure NumPy), `evaluation/segments
 
 Post-hoc revision of SRQ1 (UC-075). H1a–H1c above and their definitions are unchanged.
 Implementation: `urban_computing.evaluation.srq1_h11` (experiment `H11`, tables
-`srq1_h11_summaries`, `srq1_h11_runtime`) and `urban_computing.fuzzy.evidence`.
+`srq1_h11_summaries`, `srq1_h11_runtime`) and `urban_computing.fuzzy.evidence`. Rule as
+revised on 9 Dec 2026, before any real-data run (D-032 revision): a valid summary **holds
+if it stays valid over the confidence interval of its fuzzy proportion**; Hudec coverage
+within the line is reported, not required.
 
 **Why H1a cannot fail (the structural bound).** H1a mines over the whole network, so for a
 restricted summary i_C ≤ |R| / n_network (§3.1: only records in R can be counted). The
@@ -331,34 +334,25 @@ whether it is about the passenger's own trip.
 β = `mining.beta`. Measured arrivals of each study half separately (the whole-period
 segment is not used). Rows with NaN delay are dropped row-wise (§2).
 
-**Segments (Option A, relevance).** One segment per line and half. The line key is
-(`operator_abbr`, `product`, `line`), because a bare label such as "S1" is reused by
-different networks; the number of such labels is reported
-(`n_line_labels_multi_operator`). Rows with a blank key component are left out and counted
-(`n_rows_without_line_key`). Secondary analyses use `operator` and `canton` as the segment
-family (`details.secondary`).
+**Segments.** One segment per line and half. The line key is (`operator_abbr`, `product`,
+`line`), because a bare label such as "S1" is reused by different networks; the number of
+such labels is reported (`n_line_labels_multi_operator`). Rows with a blank key component
+are left out and counted (`n_rows_without_line_key`). Secondary analyses use `operator` and
+`canton` as the segment family (`details.secondary`).
 
 **Summaries per segment.**
-- Simple: "Q of the <line> arrivals are S", with C = 1 (hudec2018 p. 987).
+- Simple: "Q of the <line> arrivals are S".
 - Restricted: R ∈ the 6 time bands and the 4 weekday groups (crisp masks,
   `evaluation/segments.py`), no combinations.
 - Truth: §2, v = μ_Q(p) with p the fuzzy proportion over the segment's complete rows (in R).
-- Coverage: §3.1 **within the segment**,
-  i_C = |{i in segment : μ_R(x_i) > 0 and μ_S(x_i) > 0}| / n_segment, with n_segment the
-  complete rows of the segment, C = f(i_C) with the unchanged r1 = 0.02 and r2 = 0.15
-  (hudec2018 p. 1002, D-027). Inside the segment these values mean what Hudec meant: a
-  sufficient share of the data being summarised. They are deliberately not re-tuned (D-032).
-- Relevance passes if C ≥ `mining.coverage_threshold` (0.5, hudec2018 Eq. (9)).
-- Structural cases: a restricted summary with |R| / n_segment < (r1 + r2)/2 cannot pass
-  relevance whatever the data (same argument as above, now within the line); counted as
-  `n_structural`.
+  A summary is valid if v ≥ β.
 
-**Evidence (Option B).** `fuzzy.evidence.evidence_interval(mu_S, clusters, Q, level)`.
+**Evidence (the gate).** `fuzzy.evidence.evidence_interval(mu_S, clusters, Q, level)`.
 The rows of a summary are the complete rows of segment ∩ R (all segment rows for a simple
 summary), with μ_i = μ_S(x_i), p̂ = (1/n) Σ μ_i (equal to the fuzzy proportion for crisp R).
-Rows are clustered by train run (`operating_day`, `journey_id`): one run arrives at many
-stops of its line, and these rows are not independent. G = number of clusters,
-S_g = Σ_{i∈g} μ_i over the n_g rows of cluster g.
+Rows are clustered by train run (`mining.evidence_cluster`, default `operating_day`,
+`journey_id`): one run arrives at many stops of its line, and these rows are not
+independent. G = number of clusters, S_g = Σ_{i∈g} μ_i over the n_g rows of cluster g.
 
 - CR1 cluster-robust standard error (the standard sandwich estimator with the G/(G − 1)
   small-sample correction):
@@ -373,28 +367,50 @@ S_g = Σ_{i∈g} μ_i over the n_g rows of cluster g.
 - v_low = min(μ_Q(lo), μ_Q(hi)). Every trapezoid is quasi-concave (its upper level sets are
   intervals), so its minimum over an interval lies at an endpoint and v_low is exact
   (tested against a dense grid, `tests/test_evidence.py`).
-- Evidence passes if G ≥ 2 and v_low ≥ β. Level: `mining.evidence_ci_level` = 0.95
-  (ablation 0.90 and 0.99).
+- Evidence passes if G ≥ 2 and v_low ≥ β. Level: `mining.evidence_ci_level` = 0.95.
 
 CR1 and Wilson are standard methods; the hull and the use of train runs as clusters are our
-choices.
+choices. Clustering by operating day instead is the conservative check for same-day
+correlation (disruption days) and is run as an ablation.
 
-**Holds and metric.** A summary holds if it is valid (v ≥ β), relevance passes and
-evidence passes. H1.1 `share_valid_local_that_hold` = (valid summaries that hold) / (valid
-summaries) over the line segments, both halves pooled, simple and restricted together.
-95 % percentile cluster bootstrap over line keys (a resampled line brings both of its
-halves; B = `evaluation.bootstrap_resamples`, seed `study.seed`). Decision rule
-(eval/hypotheses.yaml, frozen once committed): supported if point ≥ 0.5 and ci_low ≥ 0.4,
-not supported if point < 0.25, otherwise inconclusive. Reported without verdict: fail
-reasons (relevance only, evidence only, both), `n_structural`, breakdowns by protoform,
-restriction family and half, the secondary segment families, and example sentences. A
-breakdown by quantifier (`by_quantifier`, `by_quantifier_restricted`) is added for
-interpretation: a valid restricted "few" summary has, by definition, few rows of R in the
-support of S, so i_C = |R ∩ supp S| / n_segment is small and relevance usually fails,
-while the simple "few" summary of the same line has C = 1 (§3.1, hudec2018 p. 987). This
-is a property of Hudec's coverage, not of the data.
+**Holds and metric.** A summary holds if it is valid (v ≥ β) and evidence passes;
+`fail_reason` is `evidence` or empty. H1.1 `share_valid_local_that_hold` = (valid summaries
+that hold) / (valid summaries) over the line segments, both halves pooled, simple and
+restricted together. 95 % percentile cluster bootstrap over line keys (a resampled line
+brings both of its halves; B = `evaluation.bootstrap_resamples`, seed `study.seed`).
+Decision rule (eval/hypotheses.yaml): supported if point ≥ 0.5 and ci_low ≥ 0.4, not
+supported if point < 0.25, otherwise inconclusive. The thresholds are judgement calls:
+"a majority", "a lower bound clearly above chance-level reporting", and "at most one in
+four".
 
-**Computation.** Per restriction, the sums per (segment, word) and per (segment, train run)
+**Hudec coverage within the line: reported, not a gate.** For every valid summary the
+table and `details` report coverage within the segment,
+i_C = |{i in segment : μ_R(x_i) > 0 and μ_S(x_i) > 0}| / n_segment (n_segment = complete
+rows of the segment), C = f(i_C) with the unchanged r1 = 0.02 and r2 = 0.15 (hudec2018
+p. 1002, D-027; C = 1 for simple summaries, p. 987), and `coverage_ok` = C ≥
+`mining.coverage_threshold`. Reported: `n_valid_coverage_ok`, `n_hold_coverage_ok`, the
+share of holding summaries that are also `coverage_ok`, the same by quantifier, `r_share`
+= |R| / n_segment, and `structural` (|R| / n_segment < (r1 + r2)/2: C < 0.5 whatever the
+data). Coverage is not a gate for two reasons. First, Hudec's coverage filters summaries
+about fringe groups that nobody asked about; here the passenger chooses R by asking the
+question. Second, i_C counts only rows in R ∩ supp(S), so a valid restricted "few"
+summary (S rare in R) fails it by construction, while the simple "few" summary of the same
+line has C = 1. With about 94 % of arrivals on time, "few … late" summaries are most of
+the valid ones; on the fixture 19 of 22 valid restricted "few" summaries failed the gate,
+and on synthetic data of real size 94 % (69,934 of 74,385) did (D-032 revision). Whether the data support the sentence
+is what the evidence check measures directly.
+
+**Vocabulary gap (reported, no verdict).** For each (line segment, half, R, delay word)
+with at least one complete row (`n_cells`), the cell is a gap if no core quantifier reaches
+β (`n_gap_total`, `n_gap_by_word`): the proportion lies between the quantifiers' plateaus.
+
+**Ablations (H11 only).** `beta` 0.5 / 0.7, `coverage_r2` 0.10 / 0.20 (affects only the
+reported coverage), `delay_breakpoints` ±1 min, `evidence_ci_level` 0.90 / 0.99,
+`delay_words_3` (slightly_late and late merged into one word `late` [1, 3, 8, 10]; with
+on_time and very_late the three words still sum to 1 for every delay), and
+`evidence_cluster` = [operating_day].
+
+**Computation.** Per restriction, the sums per (segment, word) and per (segment, cluster)
 are computed with `np.bincount` in O(rows), as in `mine_categorical`; tests check every
 value against `truth_restricted`, `quality.coverage` and `evidence_interval` on the
 segment's own arrays. The runtime is written to `srq1_h11_runtime.csv`, not to
