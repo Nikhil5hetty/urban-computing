@@ -506,7 +506,9 @@ explanation is faithful by construction (invariant I4).
    - Then up to three valid summaries (truth ≥ β, Qc > 0, not small_n) with the highest Qc,
      mined (§4) with **the hub's arrivals as the segment**, so a line's coverage is its share
      at that hub. The restrictions are the question's line, its time band, its weekday group
-     and their combination (PM review of #55).
+     and their combination (PM review of #55). This is the `qc` rule
+     (`assistant.explanation_rule: qc`, the default); the `evidence` rule below replaces
+     this step in the app.
    - The crisp official view (UC-032) is attached as `crisp_decision` and `crisp_sentences`.
 
 **Invariant I4** (`evaluation/invariants.py`). `verify_answer` recomputes p_miss, the decision
@@ -515,6 +517,37 @@ and rebuilds a measured-share sentence exactly (only allowed in a vocabulary gap
 question set (eval/questions.jsonl, or one question per observed hub × line × time band ×
 margin, up to 300) on the processed tables, or on the fixture in sample mode, and passes iff
 every answer verifies.
+
+### 5.1 Explanation sentences that follow H1.1 (`evidence` rule, UC-078, D-032 R2)
+
+`assistant.explanation_rule` chooses how the extra sentences (after the own-connections
+sentence, which is the decision's own sentence and does not change) are selected:
+
+- `qc` (default; D-029): the Qc ranking above.
+- `evidence` (the app's answer view sets it, like `transfer_rule: official`): the same
+  candidates (the summaries mined with the hub's arrivals as the segment, restrictions =
+  the question's line, time band, weekday group and their combination). A candidate is kept
+  only if it is valid (truth ≥ β) **and passes the H1.1 evidence check** (§4.1) with the same
+  function and settings as H11: `fuzzy.evidence.evidence_interval` over the arrivals in its
+  restriction with a measured delay, interval `mining.evidence_interval` (`cr1_t`, with the
+  Clopper–Pearson zero-variation guard), level `mining.evidence_ci_level`, clusters
+  `mining.evidence_cluster` (train runs); passes iff G ≥ 2 and v_low ≥ β. Kept candidates are
+  ranked by v_low (highest first), then larger n, then the sentence; at most three are shown.
+  Coverage is not a filter; the app shows it as information only, next to each sentence's
+  truth, n and evidence range ("holds over 95 % range 3–9 %"), under the note "Sentences are
+  shown only if the data backs them (H1.1 evidence check)". Every such Explanation carries its
+  `evidence` (interval, level, lo, hi, v_low, G, zero_variation), and the Answer its
+  `explanation_rule`.
+- At a hub a train run arrives once per day, so the train-run clustering of this check is
+  close to row-level (G ≈ n), unlike H1.1's line segments, where one train run contributes
+  many arrivals (one per stop) and G is much smaller than n.
+
+`verify_answer` (I4) verifies an `evidence` answer completely: the extra sentences equal the
+recomputed selection in order, and each one's truth, interval bounds and v_low recompute to
+< 1e-9, with the same G, guard use and pass status. **Pinned to `qc`** (`engine.pin_qc`): the
+language-model prompt builder (`llm/runner.py`; the Batch C fuzzy_grounded prompts contained
+the Qc-selected sentences), SRQ3 (`srq3.py`), the I4 provider and every experiment (H2a, H2b,
+H21, H22, and hence the ablations). The chatbot view shows the stored answers unchanged.
 
 ### Crisp official-view baseline (UC-032)
 

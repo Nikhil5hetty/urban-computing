@@ -85,8 +85,9 @@ copy it to UBELIX and run
 | [ ] | F2 questions | `make questions-official` | UC-076 | `eval/questions_official.jsonl` + `eval/questions_official_manifest.json` (commit both); margins = T_cell + b | |
 | [ ] | F3 eval | `make eval` (full run) | UC-076 | `results.json` with `H21`, `H22`; tables `srq2_official_cells`, `srq2_official_sensitivity`, `srq2_official_pairs` | |
 | [ ] | F4 paper numbers | `make paper-numbers` | UC-076 | `paper/numbers.tex` with the `\Htwoone…`, `\Htwotwo…` macros; I6 pass | |
-| [ ] | F5 unchanged check | script below | UC-076 | no changed hypothesis among H1a–H3c and H11; invariants and every ablation row equal batch E | |
-| [ ] | F6 screenshots | as D4 (real data, no `-- --sample`) | UC-072 / UC-076 | retake `paper/figures/app_form.png`, `app_answer.png`, `app_official.png` and `app_chatbot.png`: the app now shows the official minimum next to the slider and the transfer rule in each view | |
+| [ ] | F5 unchanged check | script below | UC-076 / UC-078 | **H11 and its ablation rows change** (D-032 R2: CR1 with t, UC-077); no changed hypothesis among H1a–H3c (incl. H2a, H2b); invariants and every non-H11 ablation row equal batch E | |
+| [ ] | F5b Bern operators | script below | UC-078 | SJYID match rate per operator at Bern (RBS, BLS, SBB) next to the per-hub rates, and the share of Bern pairs whose minimum comes from the RBS→RBS operator rule (`srq2_official_pairs`, measures `match_rate` and `operator_rule_share`); paste both into the summary | |
+| [ ] | F6 screenshots | as D4 (real data, no `-- --sample`) | UC-072 / UC-076 / UC-078 | retake `paper/figures/app_form.png`, `app_answer.png`, `app_official.png` and `app_chatbot.png`: they must show the official transfer rule (minimum next to the slider, rule label in each view) and the evidence rule (answer view: the H1.1 note under "Why" and each extra sentence's evidence range) | |
 
 F5:
 
@@ -95,17 +96,37 @@ python3 - <<'PY'
 import csv, json
 old = json.load(open("results_batchE/results.json"))
 new = json.load(open("results/results.json"))
-keys = ["H1a", "H1b", "H1c", "H2a", "H2b", "H3a", "H3b", "H3c", "H11"]
+keys = ["H1a", "H1b", "H1c", "H2a", "H2b", "H3a", "H3b", "H3c"]  # must not change
 print("changed hypotheses:", [k for k in keys if old["hypotheses"][k] != new["hypotheses"][k]])
+print("H11 (expected to change, D-032 R2):", old["hypotheses"]["H11"]["point"], "->",
+      new["hypotheses"]["H11"]["point"])
 print("invariants equal:", old["invariants"] == new["invariants"])
-rows = lambda p: list(csv.DictReader(open(p)))
+rows = lambda p: [r for r in csv.DictReader(open(p)) if r["hypothesis"] != "H11"]
 same = rows("results_batchE/tables/ablations.csv") == rows("results/tables/ablations.csv")
-print("ablation rows equal:", same)
+print("non-H11 ablation rows equal:", same)
+PY
+```
+
+F5b:
+
+```sh
+python3 - <<'PY'
+import csv
+rows = list(csv.DictReader(open("results/tables/srq2_official_pairs.csv")))
+for r in rows:
+    if r["measure"] == "hub_summary":
+        print(r["hub"], "arrivals", r["arrival_match_rate"], "departures", r["departure_match_rate"])
+for r in rows:
+    if r["measure"] == "match_rate" and r["hub"] == "Bern":
+        print("Bern", r["operator"], r["side"], r["n_matched"], "/", r["n"], "=", r["match_rate"])
+    if r["measure"] == "operator_rule_share":
+        print(r["hub"], r["operator"], r["n_rule"], "/", r["n_pairs"], "=", r["share"])
 PY
 ```
 
 Do not run `make ablations` after F3: it empties `ablations.csv` and overwrites
-`results.json` (#78). F3 must leave every entry H1a–H3c and H11 of `results.json` unchanged.
+`results.json` (#78). F3 must leave every entry H1a–H3c of `results.json` unchanged; H11 and
+its ablation rows change by design (D-032 R2, UC-077).
 
 ## Rules
 
