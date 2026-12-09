@@ -20,8 +20,9 @@ CONFIG = yaml.safe_load((ROOT / "config" / "study.yaml").read_text(encoding="utf
 # sha256 of eval/questions.jsonl as committed at 8a072a2 (Batch B, before D-033).
 QUESTIONS_SHA256 = "c457d0c728be69daa33b055b2130d8329dc6c6a7f6c6a4cf306356cbb2bed87b"
 # _question_set(_pairs()) of src/urban_computing/evaluation/questions.py at 8a072a2:
-# questions + manifest, see _digest(); 162 questions.
-FIXED_DIGEST = "5de3ff27e7970090e0779dc60d6c4fe5a0ac8de61ffe29568273d725e858edc7"
+# questions + manifest without library versions, see _digest(); 162 questions. The data has no
+# p_miss on a borderline edge, so the result does not depend on platform float rounding.
+FIXED_DIGEST = "9f74c095dbd5387f708491ec2a8b0a10f23408ede06399d8f26605080f1ab436"
 
 
 def _pairs(planned: float = 4.0, missed_gap: float = -10.0, made_gap: float = 20.0):
@@ -30,7 +31,7 @@ def _pairs(planned: float = 4.0, missed_gap: float = -10.0, made_gap: float = 20
         for band in ("early", "morning_peak", "evening"):
             for route in ("IC1", "IR16", "RE3"):
                 seg = factories.connections(
-                    [None, missed_gap, *([made_gap] * 18), None, 3.0, 5.0],
+                    [None, missed_gap, *([made_gap] * 18), None],
                     planned_gap_min=planned, hub=hub, time_band=band, arr_line=route,
                 )  # fmt: skip
                 seg.loc[20, "b_cancelled"] = False  # unknown gap
@@ -39,6 +40,7 @@ def _pairs(planned: float = 4.0, missed_gap: float = -10.0, made_gap: float = 20
 
 
 def _digest(questions, manifest) -> str:
+    manifest = {k: v for k, v in manifest.items() if k != "versions"}
     blob = "".join(q.model_dump_json() + "\n" for q in questions)
     blob += json.dumps(manifest, sort_keys=True, default=str)
     return hashlib.sha256(blob.encode()).hexdigest()
