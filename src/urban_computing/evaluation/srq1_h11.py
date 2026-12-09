@@ -351,6 +351,20 @@ def h11(ctx: Context) -> Result:
         "by_protoform": by("protoform", ("simple", "restricted")),
         "by_restriction_family": by("restriction_family", ("none", "time_band", "weekday_group")),
         "by_half": by("half", HALVES),
+        # Not in the D-032 list; added for interpretation (no verdict). Restricted "few"
+        # summaries have small R ∩ supp(S) by definition, so their coverage is low.
+        "by_quantifier": by("quantifier", QUANTIFIER_ORDER),
+        "by_quantifier_restricted": {
+            q: {
+                **_share(
+                    sub := [
+                        r for r in rows if r["quantifier"] == q and r["protoform"] == "restricted"
+                    ]
+                ),  # fmt: skip
+                "n_fail_relevance": sum(not r["relevance"] for r in sub),
+            }
+            for q in QUANTIFIER_ORDER
+        },
         "secondary": {
             family: {k: v for k, v in _metric(ctx, family).items()}
             for family in SEGMENT_FAMILIES

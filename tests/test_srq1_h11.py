@@ -163,6 +163,11 @@ def test_holds_combines_validity_relevance_and_evidence(mixed_arrivals):
     assert sum(v["n_valid"] for v in d["by_half"].values()) == d["n_valid"]
     assert sum(v["n_valid"] for v in d["by_protoform"].values()) == d["n_valid"]
     assert set(d["secondary"]) == {"operator", "canton"}
+    assert sum(v["n_valid"] for v in d["by_quantifier"].values()) == d["n_valid"]
+    restricted = d["by_quantifier_restricted"]
+    assert (
+        sum(v["n_valid"] for v in restricted.values()) == d["by_protoform"]["restricted"]["n_valid"]
+    )
     assert len(d["examples_hold"]) <= 10 and len(d["examples_fail"]) <= 10
     assert [e["n"] for e in d["examples_hold"]] == sorted(
         (e["n"] for e in d["examples_hold"]), reverse=True)  # fmt: skip
