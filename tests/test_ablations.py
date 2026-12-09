@@ -62,6 +62,30 @@ def test_vocabulary_edits_stay_valid():
     }  # fmt: skip
 
 
+def test_merged_late_vocabulary_is_a_partition_and_h11_ablations_exist():
+    """UC-075 / D-032: delay_words_3 and evidence_cluster re-run H11 only."""
+    merged = vocabulary_from_dict(ablations.merge_late_words(_vocab_dict()))
+    words = merged.summarizers["arrival_delay_minutes"]
+    assert list(words) == ["on_time", "late", "very_late"]
+    late = words["late"]
+    assert [late.a, late.b, late.c, late.d] == [1, 3, 8, 10]
+    base = load_vocabulary(VOCAB).summarizers["arrival_delay_minutes"]
+    for word in ("on_time", "very_late"):
+        assert (words[word].a, words[word].b, words[word].c, words[word].d) == (
+            base[word].a, base[word].b, base[word].c, base[word].d)  # fmt: skip
+    grid = np.linspace(-5, 30, 3501)
+    total = sum(fn(grid) for fn in words.values())
+    assert np.max(np.abs(total - 1.0)) < 1e-12
+
+    found = {(a.name, a.setting): a for a in ablations.ablations(_config())}
+    assert found[("delay_words_3", "merged_late")].hypotheses == ("H11",)
+    cluster = found[("evidence_cluster", "operating_day")]
+    assert cluster.hypotheses == ("H11",)
+    assert cluster.overrides == {"mining": {"evidence_cluster": ["operating_day"]}}
+    assert _config()["mining"]["evidence_cluster"] == ["operating_day", "journey_id"]
+    assert found[("evidence_ci_level", "0.9")].hypotheses == ("H11",)
+
+
 def test_official_late_switch_changes_only_the_crisp_late_interval():
     vocab = load_vocabulary(VOCAB)
     config = _config()

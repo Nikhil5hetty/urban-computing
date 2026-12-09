@@ -14,6 +14,8 @@ eval/hypotheses.yaml would change ("verdict_changes"). Runtimes go to a separate
 | coverage_r2 | 0.10, 0.20 | `mining.coverage_r2` (r1 unchanged, D-027) | H1a, H1c, H11 |
 | delay_breakpoints | −1, +1 min | arrival-delay breakpoints shifted (vocabulary) | H1*, H3*, H11 |
 | evidence_ci_level | 0.90, 0.99 | `mining.evidence_ci_level` (D-032) | H11 |
+| delay_words_3 | merged_late | slightly_late + late → `late` [1, 3, 8, 10] (vocabulary) | H11 |
+| evidence_cluster | operating_day | `mining.evidence_cluster` = [operating_day] (D-032) | H11 |
 | quantifiers | core+extended | `extended` words added to `core` (vocabulary) | H1*, H3* |
 | min_transfer | 1, 3, 4 min | `connections.min_transfer_minutes_default` | H2a, H2b |
 | crisp_late | official_ge_3 | `crisp_baseline.official_late`: "late" = delay ≥ 3 (D-007) | H3c |
@@ -98,6 +100,23 @@ def with_extended_quantifiers(vocab: dict) -> dict:
     return out
 
 
+MERGED_LATE = [1, 3, 8, 10]
+
+
+def merge_late_words(vocab: dict) -> dict:
+    """Vocabulary edit (D-032): replace `slightly_late` and `late` of the arrival delay with
+    one word `late` [1, 3, 8, 10]; `on_time` [-inf, -inf, 1, 3] and `very_late`
+    [8, 10, +inf, +inf] stay, so the three words still sum to 1 for every delay."""
+    out = copy.deepcopy(vocab)
+    words = out["summarizers"][DELAY_ATTRIBUTE]
+    out["summarizers"][DELAY_ATTRIBUTE] = {
+        "on_time": words["on_time"],
+        "late": list(MERGED_LATE),
+        "very_late": words["very_late"],
+    }
+    return out
+
+
 def ablations(config: dict) -> list[Ablation]:
     """All ablation settings for this study config (settings equal to the default are skipped)."""
     mining, connections = config["mining"], config["connections"]
@@ -124,6 +143,18 @@ def ablations(config: dict) -> list[Ablation]:
         for x in (0.90, 0.95, 0.99)
         if x != level
     ]
+    out.append(Ablation("delay_words_3", "merged_late", H11, vocab_edit=merge_late_words))
+    # Conservative check for same-day correlation (disruption days): one cluster per
+    # operating day instead of per train run.
+    out.append(
+        Ablation(
+            "evidence_cluster",
+            "operating_day",
+            H11,
+            {"mining": {"evidence_cluster": ["operating_day"]}},
+            note="Conservative: clusters = operating days (same-day correlation, disruptions).",
+        )
+    )
     out.append(
         Ablation("quantifiers", "core+extended", SRQ1 + SRQ3, vocab_edit=with_extended_quantifiers)
     )
