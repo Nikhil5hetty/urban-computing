@@ -3,7 +3,7 @@ id: UC-075
 title: "SRQ1 revision: citizen-relative quality, new post-hoc hypothesis H1.1 (D-032)"
 epic: evaluation
 milestone: M4
-status: in-progress
+status: done
 owner: nikhil
 estimate_h: 4
 depends_on: [UC-050, UC-054]   # hard: SRQ1 experiment and ablations are merged
@@ -43,16 +43,16 @@ Decision D-032. H1a–H1c stay unchanged.
 - paper macros `\Honeone…` (no paper text changed)
 
 ## Acceptance criteria
-- [ ] H11 entry appended to eval/hypotheses.yaml; every existing entry byte-identical
-- [ ] `mining.evidence_ci_level: 0.95` added; nothing else in config changed
-- [ ] Coverage is segment-relative (line key = operator, product, line)
-- [ ] Evidence = hull of CR1 cluster-robust and Wilson intervals, clusters = train runs
-- [ ] v_low equals the grid minimum of μ_Q over [lo, hi] (< 1e-9)
-- [ ] Structural cases (|R| / n_segment < (r1 + r2)/2) counted and never hold
-- [ ] Verdict rules give supported / not_supported / inconclusive at constructed points
-- [ ] H1a, H1b, H1c, baseline_pincay and existing ablation rows unchanged on the fixture
-- [ ] Cluster bootstrap CI over line keys, deterministic for a fixed seed
-- [ ] `make check` and `make eval-sample` green
+- [x] H11 entry appended to eval/hypotheses.yaml; every existing entry byte-identical
+- [x] `mining.evidence_ci_level: 0.95` added; nothing else in config changed
+- [x] Coverage is segment-relative (line key = operator, product, line)
+- [x] Evidence = hull of CR1 cluster-robust and Wilson intervals, clusters = train runs
+- [x] v_low equals the grid minimum of μ_Q over [lo, hi] (< 1e-9)
+- [x] Structural cases (|R| / n_segment < (r1 + r2)/2) counted and never hold
+- [x] Verdict rules give supported / not_supported / inconclusive at constructed points
+- [x] H1a, H1b, H1c, baseline_pincay and existing ablation rows unchanged on the fixture
+- [x] Cluster bootstrap CI over line keys, deterministic for a fixed seed
+- [x] `make check` and `make eval-sample` green
 
 ## Tests
 tests/test_evidence.py, tests/test_srq1_h11.py (fixture only).
