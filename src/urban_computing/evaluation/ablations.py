@@ -10,9 +10,10 @@ eval/hypotheses.yaml would change ("verdict_changes"). Runtimes go to a separate
 | Ablation | Settings | Override | Hypotheses re-run |
 |---|---|---|---|
 | tnorm | min | `mining.tnorm` (Q_c stays on `mining.qc_tnorm`, D-027) | H1a–H1c |
-| beta | 0.5, 0.7 | `mining.beta` | H1a–H1c |
-| coverage_r2 | 0.10, 0.20 | `mining.coverage_r2` (r1 unchanged, D-027) | H1a, H1c |
-| delay_breakpoints | −1, +1 min | arrival-delay breakpoints shifted (vocabulary) | H1*, H3* |
+| beta | 0.5, 0.7 | `mining.beta` | H1a–H1c, H11 |
+| coverage_r2 | 0.10, 0.20 | `mining.coverage_r2` (r1 unchanged, D-027) | H1a, H1c, H11 |
+| delay_breakpoints | −1, +1 min | arrival-delay breakpoints shifted (vocabulary) | H1*, H3*, H11 |
+| evidence_ci_level | 0.90, 0.99 | `mining.evidence_ci_level` (D-032) | H11 |
 | quantifiers | core+extended | `extended` words added to `core` (vocabulary) | H1*, H3* |
 | min_transfer | 1, 3, 4 min | `connections.min_transfer_minutes_default` | H2a, H2b |
 | crisp_late | official_ge_3 | `crisp_baseline.official_late`: "late" = delay ≥ 3 (D-007) | H3c |
@@ -47,6 +48,8 @@ from urban_computing.evaluation.registry import Context, Result, Table, table
 SRQ1 = ("H1a", "H1b", "H1c")
 SRQ2 = ("H2a", "H2b")
 SRQ3 = ("H3a", "H3b", "H3c")
+H11 = ("H11",)  # post-hoc SRQ1 revision (UC-075, D-032); appended last so existing rows keep
+# their content and order
 DELAY_ATTRIBUTE = "arrival_delay_minutes"
 CRISP_TNORM_NOTE = "Consistency check only. SRQ1 uses crisp restrictions, so product and min agree."
 
@@ -100,18 +103,26 @@ def ablations(config: dict) -> list[Ablation]:
     mining, connections = config["mining"], config["connections"]
     out = [Ablation("tnorm", "min", SRQ1, {"mining": {"tnorm": "min"}}, note=CRISP_TNORM_NOTE)]
     out += [
-        Ablation("beta", f"{b:g}", SRQ1, {"mining": {"beta": b}})
+        Ablation("beta", f"{b:g}", SRQ1 + H11, {"mining": {"beta": b}})
         for b in (0.5, 0.6, 0.7)
         if b != float(mining["beta"])
     ]
     out += [
-        Ablation("coverage_r2", f"{r:g}", ("H1a", "H1c"), {"mining": {"coverage_r2": r}})
+        Ablation("coverage_r2", f"{r:g}", ("H1a", "H1c", *H11), {"mining": {"coverage_r2": r}})
         for r in (0.10, 0.15, 0.20)
         if r != float(mining.get("coverage_r2", 0.15))
     ]
     out += [
-        Ablation("delay_breakpoints", f"{d:+g}", SRQ1 + SRQ3, vocab_edit=shift_delay_breakpoints(d))
+        Ablation(
+            "delay_breakpoints", f"{d:+g}", SRQ1 + SRQ3 + H11, vocab_edit=shift_delay_breakpoints(d)
+        )
         for d in (-1, 1)
+    ]
+    level = float(mining.get("evidence_ci_level", 0.95))
+    out += [
+        Ablation("evidence_ci_level", f"{x:g}", H11, {"mining": {"evidence_ci_level": x}})
+        for x in (0.90, 0.95, 0.99)
+        if x != level
     ]
     out.append(
         Ablation("quantifiers", "core+extended", SRQ1 + SRQ3, vocab_edit=with_extended_quantifiers)
