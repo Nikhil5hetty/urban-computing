@@ -39,6 +39,10 @@ connections:
   min_transfer_minutes_default: 2        # assumption, sensitivity grid below (D-009)
   min_transfer_sensitivity: [1, 2, 3, 4]
   user_margins_minutes: [3, 4, 5, 6, 8, 10]   # passenger's planned transfer time (SRQ2)
+  # D-033 (UC-076): official HRDF transfer times. `fixed` = the 2-minute rule above, used by
+  # H2a, H2b, SRQ3 and I4 (each pins it explicitly); H2.1 / H2.2 and the app set `official`.
+  transfer_rule: fixed
+  official_buffers_minutes: [0, 1, 2, 3, 5]   # H2.1: margin = official minimum T_cell + b
 
 crisp_baseline:
   punctual_threshold_minutes: 3     # SBB definition: < 3 min late is punctual (D-007)
