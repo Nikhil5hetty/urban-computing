@@ -16,6 +16,7 @@ from urban_computing.assistant.engine import (
     VOCAB_PATH,
     personal_slack,
 )
+from urban_computing.assistant.transfer import stop_default, usable_mask
 from urban_computing.data.arrivals import _stop_key
 from urban_computing.fuzzy.truth import fuzzy_proportion
 from urban_computing.fuzzy.vocabulary import load_vocabulary
@@ -64,11 +65,40 @@ def _official_cohorts(
     return cohorts, counts
 
 
-def _question_set(
-    connections: pd.DataFrame, config: dict, seed: int, *, arrivals: pd.DataFrame | None = None
-) -> tuple[list[Question], dict]:
-    """Sample eligible questions and report input filters and pre-margin segments."""
+def _margin_options(config: dict, rule: str) -> dict[str, list[tuple[float, float]]]:
+    """Hub -> [(stratum key, margin)]. Fixed rule: the configured passenger margins (key =
+    margin, D-010). Official rule (D-033): margin = T_cell + b for each buffer b (key = b);
+    sampled questions name only the arriving line, so T_cell is the stop default."""
     settings = config["connections"]
+    if rule == "fixed":
+        margins = sorted(set(settings["user_margins_minutes"]))
+        return {hub: [(m, m) for m in margins] for hub in settings["hubs"]}
+    official = settings["official"]["hubs"]
+    buffers = sorted(set(settings["official_buffers_minutes"]))
+    return {
+        hub: [(b, stop_default(official[hub]) + b) for b in buffers] for hub in settings["hubs"]
+    }
+
+
+def _question_set(
+    connections: pd.DataFrame,
+    config: dict,
+    seed: int,
+    *,
+    arrivals: pd.DataFrame | None = None,
+    rule: str = "fixed",
+) -> tuple[list[Question], dict]:
+    """Sample eligible questions and report input filters and pre-margin segments.
+
+    `rule` "fixed" (D-029, eval/questions.jsonl) or "official" (D-033: segments of offered
+    pairs from `assistant.transfer.with_official`, margins T_cell + buffer, slack with
+    T_pair over the pairs with T_pair <= margin; eval/questions_official.jsonl).
+    """
+    if rule not in ("fixed", "official"):
+        raise ValueError(f"rule must be fixed or official, got {rule!r}")
+    settings = config["connections"]
+    options = _margin_options(config, rule)
+    margin_of = {(hub, key): margin for hub, pairs in options.items() for key, margin in pairs}
     bands = config["time_bands"]
     vocab = load_vocabulary(Path(config.get("paths", {}).get("vocabulary", VOCAB_PATH)))
     missed = vocab.summarizers["connection_slack_minutes"]["missed"]
@@ -78,6 +108,8 @@ def _question_set(
         connections["b_cancelled"].fillna(False)
         | (connections["actual_gap_min"].notna() & connections["planned_gap_min"].notna())
     ]
+    if rule == "official":
+        measured = measured.loc[measured["offered"].astype(bool)]
     retained = measured.loc[
         measured["hub"].isin(settings["hubs"]) & measured["time_band"].isin(bands)
     ]
@@ -107,21 +139,32 @@ def _question_set(
                         excluded["no_official_cohort"] += 1
                         continue
                     eligible += 1
-                    for margin in sorted(set(settings["user_margins_minutes"])):
-                        slack = personal_slack(
-                            segment, margin, settings["min_transfer_minutes_default"]
-                        )
-                        p_miss = fuzzy_proportion(np.sort(missed(slack)))
-                        borderline = any(
-                            abs(p_miss - boundary) <= _BORDERLINE_DISTANCE + 1e-12
-                            for boundary in boundaries
-                        )
-                        strata[hub, band, group, margin].append(
+                    for margin_key, margin in options[hub]:
+                        if rule == "fixed":
+                            slack = personal_slack(
+                                segment, margin, settings["min_transfer_minutes_default"]
+                            )
+                        else:
+                            usable = segment.loc[usable_mask(segment, margin)]
+                            slack = personal_slack(
+                                usable, margin, usable["t_pair"].to_numpy(dtype=np.float64)
+                            )
+                        if len(slack):
+                            p_miss = fuzzy_proportion(np.sort(missed(slack)))
+                            borderline = any(
+                                abs(p_miss - boundary) <= _BORDERLINE_DISTANCE + 1e-12
+                                for boundary in boundaries
+                            )
+                        else:
+                            borderline = False
+                        strata[hub, band, group, margin_key].append(
                             (field, route, len(segment), bool(borderline))
                         )
 
     missing_hubs = set(settings["hubs"]) - {key[0] for key in strata}
-    missing_margins = set(settings["user_margins_minutes"]) - {key[3] for key in strata}
+    missing_margins = {k for pairs in options.values() for k, _ in pairs} - {
+        key[3] for key in strata
+    }
     eligible_bands = retained.groupby("time_band", observed=True).size()
     missing_bands = {
         band for band in bands if eligible_bands.get(band, 0) >= FALLBACK_MIN_CONNECTIONS
@@ -173,7 +216,8 @@ def _question_set(
     segments = {}
     counts = Counter()
     for index, (key, (field, route, n, borderline)) in enumerate(selected, start=1):
-        hub, band, group, margin = key
+        hub, band, group, margin_key = key
+        margin = margin_of[hub, margin_key]
         question_id = f"q{index:04d}"
         questions.append(
             Question.model_validate(
@@ -207,6 +251,15 @@ def _question_set(
         },
         "strata_counts": [
             {"hub": hub, "time_band": band, "weekday_group": group, "margin_min": margin, "n": n}
+            if rule == "fixed"
+            else {
+                "hub": hub,
+                "time_band": band,
+                "weekday_group": group,
+                "buffer_min": margin,
+                "margin_min": margin_of[hub, margin],
+                "n": n,
+            }  # fmt: skip
             for (hub, band, group, margin), n in sorted(counts.items())
         ],
         "segments": segments,
@@ -214,6 +267,9 @@ def _question_set(
     }
     if arrival_counts is not None:
         manifest["arrival_counts"] = arrival_counts
+    if rule == "official":
+        manifest["transfer_rule"] = "official"
+        manifest["margins_by_hub"] = {hub: dict(pairs) for hub, pairs in options.items()}
     return questions, manifest
 
 

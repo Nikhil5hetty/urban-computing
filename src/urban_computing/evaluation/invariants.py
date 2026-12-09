@@ -103,7 +103,10 @@ def faithful_explanations(ctx: registry.Context) -> registry.InvariantResult:
         arrivals, connections, hub_ids = _i4_tables(ctx)
     except FileNotFoundError as error:
         return registry.InvariantResult(False, {"reason": str(error)})
-    config = {**ctx.config, "connections": {**ctx.config["connections"]}}
+    from urban_computing.assistant.transfer import pin_fixed
+
+    # I4 checks the answers of eval/questions.jsonl on the fixed 2-minute rule (D-033).
+    config = pin_fixed({**ctx.config, "connections": {**ctx.config["connections"]}})
     if hub_ids:
         config["connections"]["hub_stop_ids"] = hub_ids
     vocab = load_vocabulary(Path(ctx.paths.get("vocabulary", "config/vocabulary.yaml")))

@@ -7,6 +7,7 @@ from pathlib import Path
 
 from urban_computing.assistant.contract import Answer, Question
 from urban_computing.assistant.engine import CAUTION, VOCAB_PATH, NoDataError, answer, hub_arrivals
+from urban_computing.assistant.transfer import pin_fixed
 from urban_computing.evaluation.invariants import _i4_tables
 from urban_computing.evaluation.registry import Context, Result, Table, experiment, table
 from urban_computing.evaluation.stats import fisher_exact, wilson_ci
@@ -67,11 +68,15 @@ def _compare(ctx: Context) -> _Comparisons:
         settings["hub_stop_ids"] = hub_ids
     vocab_path = ctx.paths.get("vocabulary", VOCAB_PATH)
     vocab = load_vocabulary(Path(vocab_path))
-    config = {
-        **ctx.config,
-        "connections": settings,
-        "paths": {**ctx.config.get("paths", {}), "vocabulary": str(vocab_path)},
-    }
+    # H2a / H2b stay on the fixed 2-minute rule (D-009), pinned explicitly (D-033).
+    config = pin_fixed(
+        {
+            **ctx.config,
+            "connections": settings,
+            "paths": {**ctx.config.get("paths", {}), "vocabulary": str(vocab_path)},
+        }
+    )
+    settings = config["connections"]
     default = settings["min_transfer_minutes_default"]
     variants = {
         minutes: {**config, "connections": {**settings, "min_transfer_minutes_default": minutes}}

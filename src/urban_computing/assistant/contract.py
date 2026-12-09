@@ -101,14 +101,31 @@ class Answer(BaseModel):
     crisp_decision: Decision | None = None
     crisp_sentences: list[str] = Field(default_factory=list)
     provenance: Provenance
+    # Official transfer rule only (D-033, UC-076): the cell's official minimum transfer time
+    # (minutes), the line pair it belongs to if a line / operator rule sets it ("S2 to S14"),
+    # and whether the passenger's margin lies below it (the timetable does not offer this).
+    below_official_minimum: bool = False
+    official_min_transfer_min: float | None = None
+    official_min_label: str | None = None
+
+    def official_note(self) -> str | None:
+        """Sentence for a margin below the official minimum, else None (D-033)."""
+        if not self.below_official_minimum or self.official_min_transfer_min is None:
+            return None
+        rule = f" for {self.official_min_label}" if self.official_min_label else ""
+        return (
+            f"The timetable's minimum transfer time for this change at {self.question.hub}"
+            f"{rule} is {self.official_min_transfer_min:g} min; this connection is not offered."
+        )
 
     def to_text(self) -> str:
         """Citizen-facing paragraph (English) rendered only from this Answer's fields.
 
         Lines: the question and decision; "Why:" with each explanation sentence, its truth
         (2 decimals) and n; the crisp (official punctuality) view if present; a note when
-        the engine fell back to arrivals; the data period. Adds no fact that is not a field;
-        internal fields (p_miss, coverage, quality, hashes, ids) are not rendered.
+        the engine fell back to arrivals; the official-minimum note (D-033); the data
+        period. Adds no fact that is not a field; internal fields (p_miss, coverage,
+        quality, hashes, ids) are not rendered.
         """
         q = self.question
         route = q.arr_line or q.arr_product
@@ -139,6 +156,8 @@ class Answer(BaseModel):
                 "Note: this is based on arrival delays only, because too few matching "
                 "connections were found."
             )
+        if (note := self.official_note()) is not None:
+            lines.append(f"Note: {note}")
         lines.append(f"Data period: {self.provenance.period}.")
         return "\n".join(lines)
 
