@@ -6,7 +6,9 @@ Runs the sample evaluation (`make eval-sample`) in a temporary copy of the repos
 config, eval and fixture files and keeps what the D-033 change must not alter: hypotheses
 H1a-H3c and H11 (every Result field and details), the baseline tables and the ablation rows.
 The snapshot was written on main at 8a072a2, before any D-033 edit;
-tests/test_regression_snapshot.py compares a fresh sample run with it.
+tests/test_regression_snapshot.py compares a fresh sample run with it. UC-077 (D-032 R2,
+H11 evidence interval CR1 with t) updated only its H11 entries: hypotheses.H11, the
+srq1_h11_summaries table and the H11 rows of the ablations table.
 """
 
 from __future__ import annotations

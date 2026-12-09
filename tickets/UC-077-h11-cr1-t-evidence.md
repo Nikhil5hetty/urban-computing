@@ -14,6 +14,7 @@ touches: [config/study.yaml, eval/hypotheses.yaml, docs/decisions.md, docs/metho
           src/urban_computing/evaluation/srq1_h11.py,
           src/urban_computing/evaluation/ablations.py, scripts/export_paper_numbers.py,
           tests/test_evidence.py, tests/test_srq1_h11.py, tests/test_export_numbers.py,
+          tests/fixtures/regression/sample_before_d033.json, tests/make_regression_snapshot.py,
           tickets/UC-077-h11-cr1-t-evidence.md]
 realdata: true
 ---
@@ -58,7 +59,7 @@ run and reported next to the new one.
 tests/test_evidence.py, tests/test_srq1_h11.py, tests/test_export_numbers.py (fixture only).
 
 ## Notes / pitfalls
-- UC-076 (PR #88) adds a regression snapshot that includes H11. Whichever PR merges second
-  updates only the H11 entries of that snapshot.
+- UC-076 (PR #88) merged first, so this ticket updated only the H11 entries of its
+  regression snapshot (hypotheses.H11, srq1_h11_summaries, H11 ablation rows).
 - Real numbers come from Batch F (after UC-076 and this ticket are merged). Do not run
   `make ablations` after `make eval` (#78).
