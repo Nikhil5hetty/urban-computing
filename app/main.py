@@ -32,6 +32,7 @@ from urban_computing.assistant.engine import (  # noqa: E402
     personal_slack,
 )
 from urban_computing.assistant.render import answer_view_model, chatbot_view_model  # noqa: E402
+from urban_computing.assistant.transfer import cell_minimum, pin_fixed  # noqa: E402
 
 VIEWS = {"answer": "Answer", "official": "Official view", "chatbot": "Chatbot view"}
 DAYS = {
@@ -89,6 +90,13 @@ def _form(data: AppData) -> tuple[Question | None, str]:
         margin = st.slider(
             "Your time to change (minutes)", 2.0, 15.0, float(_param("margin", "4")), 0.5
         )
+        if data.official_config is not None and arr != "(no data)":
+            probe = Question.model_construct(
+                hub=hub, arr_line=arr, dep_line=None if dep == "any" else dep
+            )
+            minimum, _, label = cell_minimum(probe, data.official_config["connections"]["official"])
+            rule = f" ({label})" if label else ""
+            st.caption(f"Official minimum transfer time at {hub}{rule}: {minimum:g} min.")
         st.caption("Stations and times come from the study configuration.")
     if arr == "(no data)":
         return None, "No connections are available for this station."
@@ -103,9 +111,22 @@ def _form(data: AppData) -> tuple[Question | None, str]:
     return q, ""
 
 
+def _rule_caption(vm: dict) -> str:
+    minimum = vm["official_minimum"]
+    if minimum is None:
+        return "Transfer rule: fixed 2-minute minimum transfer time."
+    return (
+        f"Transfer rule: official minimum transfer time ({minimum['minutes']:g} min, "
+        "Swiss timetable 2026)."
+    )
+
+
 def _answer_view(vm: dict) -> None:
     st.markdown(_badge(vm["decision"]["label"], vm["decision"]["color"]), unsafe_allow_html=True)
     st.caption(vm["question"])
+    st.caption(_rule_caption(vm))
+    if vm["official_note"]:
+        st.warning(vm["official_note"])
     st.subheader("Why")
     for e in vm["explanations"]:
         st.markdown(e["sentence"])
@@ -128,6 +149,9 @@ def _official_view(vm: dict) -> None:
             _badge(vm["decision"]["label"], vm["decision"]["color"]), unsafe_allow_html=True
         )
         st.caption("Based on your time to change.")
+        st.caption(_rule_caption(vm))
+        if vm["official_note"]:
+            st.warning(vm["official_note"])
         for s in vm["own_sentences"]:
             st.markdown(s)
     with right:
@@ -143,6 +167,7 @@ def _official_view(vm: dict) -> None:
 
 
 def _chatbot_view(data: AppData, q: Question) -> None:
+    st.caption("Transfer rule: 2-min rule, as used for the language-model study.")
     cached = cached_llm_answer(q)
     if cached is None:
         st.write(
@@ -154,9 +179,10 @@ def _chatbot_view(data: AppData, q: Question) -> None:
     from urban_computing.llm.parser import load_lexicon, parse_output
 
     qid, raw = cached
+    config = pin_fixed(data.config)  # the cached answers were checked on this rule (D-033)
     seg = connection_segment(q, data.connections)
-    own = own_arrivals(hub_arrivals(q, data.arrivals, data.config), q)
-    min_transfer = float(data.config["connections"]["min_transfer_minutes_default"])
+    own = own_arrivals(hub_arrivals(q, data.arrivals, config), q)
+    min_transfer = float(config["connections"]["min_transfer_minutes_default"])
     values = {
         "arrival_delay_minutes": own["delay_min"].astype("float64").to_numpy(),
         "time_band": own["time_band"].to_numpy(),
@@ -166,7 +192,7 @@ def _chatbot_view(data: AppData, q: Question) -> None:
         "connection_slack_minutes.weekday": seg["weekday"].to_numpy(),
     }
     claims = parse_output(qid, raw, load_lexicon())
-    vm = chatbot_view_model(raw, [check(c, values, data.vocab, data.config) for c in claims])
+    vm = chatbot_view_model(raw, [check(c, values, data.vocab, config) for c in claims])
     st.markdown(vm["text"])
     for c in vm["claims"]:
         color = BADGE_COLORS[c["badge"]]
@@ -198,8 +224,13 @@ def main() -> None:
     if q is None:
         st.write(problem)
         return
+    if data.official_problem:
+        st.warning(data.official_problem)
+    connections, config = data.connections, data.config
+    if data.official_config is not None:  # the app's default: official rule (D-033)
+        connections, config = data.official_connections, data.official_config
     try:
-        ans = answer(q, data.connections, data.arrivals, data.vocab, data.config)
+        ans = answer(q, connections, data.arrivals, data.vocab, config)
     except NoDataError as err:
         st.write(f"Not enough data to answer: {err}")
         return

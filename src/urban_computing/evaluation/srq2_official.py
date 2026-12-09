@@ -305,6 +305,8 @@ def h21(ctx: Context) -> Result:
     n, flips = len(compared), sum(map(_flipped, compared))
     point, low, high = wilson_ci(flips, n) if n else (None, None, None)
     h2a_result = h2a(ctx)
+    fixed = [c for c in compared if c.fixed is not None]
+    fixed_flips = sum(c.official.crisp_decision != c.fixed.decision for c in fixed)
     details = {
         "n_questions": study.n_questions,
         "n_cells": len(study.cells),
@@ -319,6 +321,7 @@ def h21(ctx: Context) -> Result:
         "cells_by_t_cell_source": dict(sorted(Counter(c.t_source for c in study.cells).items())),
         "excluded": dict(Counter(c.excluded for c in study.cells if c.excluded)),
         "h2a_point": h2a_result.point,
+        "flip_rate_fixed_2min": fixed_flips / len(fixed) if fixed else None,
         "umsteigz_status": study.match.get("status"),
         "arrival_match_rate": (study.match.get("arrivals") or {}).get("rate"),
     }
@@ -331,7 +334,12 @@ def h22(ctx: Context) -> Result:
     compared = _compared(_study(ctx))
     small = _rate([c for c in compared if c.buffer <= SMALL_BUFFER_MAX])
     large = _rate([c for c in compared if c.buffer >= LARGE_BUFFER_MIN])
-    details = {"small": small, "large": large, "n_between": len(compared) - small["n"] - large["n"]}
+    details = {
+        "small": small,
+        "large": large,
+        "n_between": len(compared) - small["n"] - large["n"],
+        **{f"{k}_{name}": g[k] for name, g in (("small", small), ("large", large)) for k in g},
+    }
     if not small["n"] or not large["n"]:
         return Result(details=details)
     counts = [[g["n_flips"], g["n"] - g["n_flips"]] for g in (small, large)]
