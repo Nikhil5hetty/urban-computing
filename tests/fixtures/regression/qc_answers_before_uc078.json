@@ -1,0 +1,782 @@
+[
+ {
+  "question": {
+   "hub": "Olten",
+   "arr_line": "IC1",
+   "arr_product": null,
+   "dep_line": null,
+   "dep_product": null,
+   "time_band": "morning_peak",
+   "weekday_group": "all",
+   "margin_min": 3.0,
+   "question_id": "q-test-1"
+  },
+  "decision": "risky",
+  "crisp_decision": "risky",
+  "p_miss": 0.5,
+  "fallback": false,
+  "text": "Your connection at Olten from IC1 in the morning peak on all days, with 3 minutes to change: risky.\nWhy: With 3 minutes to change, about half of your connections at Olten are missed. (truth 1.00, based on 60 observations) Few of the arrivals at Olten are very late. (truth 1.00, based on 240 observations) Few of the IC1 arrivals at Olten are late. (truth 0.70, based on 120 observations) About half of the arrivals at Olten are on time. (truth 0.67, based on 240 observations)\nOfficial punctuality view: risky. Most IC1 arrivals at Olten in the morning peak on all days are punctual (less than 3 minutes late). 18 of 60 arrivals were 3 or more minutes late. (Stops were matched by name because no stop identifiers are configured for this hub.)\nData period: 2026-10-01..2026-10-28.",
+  "explanations": [
+   {
+    "sentence": "With 3 minutes to change, about half of your connections at Olten are missed.",
+    "quantifier": "about_half",
+    "summarizer": "connection_slack_minutes:missed",
+    "restriction": "own_connections",
+    "truth": 1.0,
+    "coverage": 1.0,
+    "quality": 1.0,
+    "n": 60
+   },
+   {
+    "sentence": "Few of the arrivals at Olten are very late.",
+    "quantifier": "few",
+    "summarizer": "arrival_delay_minutes:very_late",
+    "restriction": null,
+    "truth": 1.0,
+    "coverage": 1.0,
+    "quality": 1.0,
+    "n": 240
+   },
+   {
+    "sentence": "Few of the IC1 arrivals at Olten are late.",
+    "quantifier": "few",
+    "summarizer": "arrival_delay_minutes:late",
+    "restriction": "line=IC1",
+    "truth": 0.7000000000000001,
+    "coverage": 1.0,
+    "quality": 0.7000000000000001,
+    "n": 120
+   },
+   {
+    "sentence": "About half of the arrivals at Olten are on time.",
+    "quantifier": "about_half",
+    "summarizer": "arrival_delay_minutes:on_time",
+    "restriction": null,
+    "truth": 0.6666666666666667,
+    "coverage": 1.0,
+    "quality": 0.6666666666666667,
+    "n": 240
+   }
+  ]
+ },
+ {
+  "question": {
+   "hub": "Olten",
+   "arr_line": "IC1",
+   "arr_product": null,
+   "dep_line": null,
+   "dep_product": null,
+   "time_band": "morning_peak",
+   "weekday_group": "all",
+   "margin_min": 5.0,
+   "question_id": "q-test-1"
+  },
+  "decision": "risky",
+  "crisp_decision": "risky",
+  "p_miss": 0.3,
+  "fallback": false,
+  "text": "Your connection at Olten from IC1 in the morning peak on all days, with 5 minutes to change: risky.\nWhy: With 5 minutes to change, about 30% of your 60 connections at Olten were missed or nearly missed (18 clearly missed). (truth 1.00, based on 60 observations) Few of the arrivals at Olten are very late. (truth 1.00, based on 240 observations) Few of the IC1 arrivals at Olten are late. (truth 0.70, based on 120 observations) About half of the arrivals at Olten are on time. (truth 0.67, based on 240 observations)\nOfficial punctuality view: risky. Most IC1 arrivals at Olten in the morning peak on all days are punctual (less than 3 minutes late). 18 of 60 arrivals were 3 or more minutes late. (Stops were matched by name because no stop identifiers are configured for this hub.)\nData period: 2026-10-01..2026-10-28.",
+  "explanations": [
+   {
+    "sentence": "With 5 minutes to change, about 30% of your 60 connections at Olten were missed or nearly missed (18 clearly missed).",
+    "quantifier": "count",
+    "summarizer": "connection_slack_minutes:missed",
+    "restriction": "own_connections",
+    "truth": 1.0,
+    "coverage": 1.0,
+    "quality": null,
+    "n": 60
+   },
+   {
+    "sentence": "Few of the arrivals at Olten are very late.",
+    "quantifier": "few",
+    "summarizer": "arrival_delay_minutes:very_late",
+    "restriction": null,
+    "truth": 1.0,
+    "coverage": 1.0,
+    "quality": 1.0,
+    "n": 240
+   },
+   {
+    "sentence": "Few of the IC1 arrivals at Olten are late.",
+    "quantifier": "few",
+    "summarizer": "arrival_delay_minutes:late",
+    "restriction": "line=IC1",
+    "truth": 0.7000000000000001,
+    "coverage": 1.0,
+    "quality": 0.7000000000000001,
+    "n": 120
+   },
+   {
+    "sentence": "About half of the arrivals at Olten are on time.",
+    "quantifier": "about_half",
+    "summarizer": "arrival_delay_minutes:on_time",
+    "restriction": null,
+    "truth": 0.6666666666666667,
+    "coverage": 1.0,
+    "quality": 0.6666666666666667,
+    "n": 240
+   }
+  ]
+ },
+ {
+  "question": {
+   "hub": "Olten",
+   "arr_line": "IC1",
+   "arr_product": null,
+   "dep_line": null,
+   "dep_product": null,
+   "time_band": "morning_peak",
+   "weekday_group": "all",
+   "margin_min": 8.0,
+   "question_id": "q-test-1"
+  },
+  "decision": "at_risk",
+  "crisp_decision": "risky",
+  "p_miss": 0.1,
+  "fallback": false,
+  "text": "Your connection at Olten from IC1 in the morning peak on all days, with 8 minutes to change: at risk.\nWhy: With 8 minutes to change, few of your connections at Olten are missed. (truth 1.00, based on 60 observations) Few of the arrivals at Olten are very late. (truth 1.00, based on 240 observations) Few of the IC1 arrivals at Olten are late. (truth 0.70, based on 120 observations) About half of the arrivals at Olten are on time. (truth 0.67, based on 240 observations)\nOfficial punctuality view: risky. Most IC1 arrivals at Olten in the morning peak on all days are punctual (less than 3 minutes late). 18 of 60 arrivals were 3 or more minutes late. (Stops were matched by name because no stop identifiers are configured for this hub.)\nData period: 2026-10-01..2026-10-28.",
+  "explanations": [
+   {
+    "sentence": "With 8 minutes to change, few of your connections at Olten are missed.",
+    "quantifier": "few",
+    "summarizer": "connection_slack_minutes:missed",
+    "restriction": "own_connections",
+    "truth": 1.0,
+    "coverage": 1.0,
+    "quality": 1.0,
+    "n": 60
+   },
+   {
+    "sentence": "Few of the arrivals at Olten are very late.",
+    "quantifier": "few",
+    "summarizer": "arrival_delay_minutes:very_late",
+    "restriction": null,
+    "truth": 1.0,
+    "coverage": 1.0,
+    "quality": 1.0,
+    "n": 240
+   },
+   {
+    "sentence": "Few of the IC1 arrivals at Olten are late.",
+    "quantifier": "few",
+    "summarizer": "arrival_delay_minutes:late",
+    "restriction": "line=IC1",
+    "truth": 0.7000000000000001,
+    "coverage": 1.0,
+    "quality": 0.7000000000000001,
+    "n": 120
+   },
+   {
+    "sentence": "About half of the arrivals at Olten are on time.",
+    "quantifier": "about_half",
+    "summarizer": "arrival_delay_minutes:on_time",
+    "restriction": null,
+    "truth": 0.6666666666666667,
+    "coverage": 1.0,
+    "quality": 0.6666666666666667,
+    "n": 240
+   }
+  ]
+ },
+ {
+  "question": {
+   "hub": "Olten",
+   "arr_line": "IC1",
+   "arr_product": null,
+   "dep_line": null,
+   "dep_product": null,
+   "time_band": "midday",
+   "weekday_group": "all",
+   "margin_min": 3.0,
+   "question_id": "q-test-1"
+  },
+  "decision": "risky",
+  "crisp_decision": "risky",
+  "p_miss": 0.5,
+  "fallback": false,
+  "text": "Your connection at Olten from IC1 in the midday on all days, with 3 minutes to change: risky.\nWhy: With 3 minutes to change, about half of your connections at Olten are missed. (truth 1.00, based on 60 observations) Few of the arrivals at Olten are very late. (truth 1.00, based on 240 observations) Few of the IC1 arrivals at Olten are late. (truth 0.70, based on 120 observations) About half of the arrivals at Olten are on time. (truth 0.67, based on 240 observations)\nOfficial punctuality view: risky. Most IC1 arrivals at Olten in the midday on all days are punctual (less than 3 minutes late). 18 of 60 arrivals were 3 or more minutes late. (Stops were matched by name because no stop identifiers are configured for this hub.)\nData period: 2026-10-01..2026-10-28.",
+  "explanations": [
+   {
+    "sentence": "With 3 minutes to change, about half of your connections at Olten are missed.",
+    "quantifier": "about_half",
+    "summarizer": "connection_slack_minutes:missed",
+    "restriction": "own_connections",
+    "truth": 1.0,
+    "coverage": 1.0,
+    "quality": 1.0,
+    "n": 60
+   },
+   {
+    "sentence": "Few of the arrivals at Olten are very late.",
+    "quantifier": "few",
+    "summarizer": "arrival_delay_minutes:very_late",
+    "restriction": null,
+    "truth": 1.0,
+    "coverage": 1.0,
+    "quality": 1.0,
+    "n": 240
+   },
+   {
+    "sentence": "Few of the IC1 arrivals at Olten are late.",
+    "quantifier": "few",
+    "summarizer": "arrival_delay_minutes:late",
+    "restriction": "line=IC1",
+    "truth": 0.7000000000000001,
+    "coverage": 1.0,
+    "quality": 0.7000000000000001,
+    "n": 120
+   },
+   {
+    "sentence": "About half of the arrivals at Olten are on time.",
+    "quantifier": "about_half",
+    "summarizer": "arrival_delay_minutes:on_time",
+    "restriction": null,
+    "truth": 0.6666666666666667,
+    "coverage": 1.0,
+    "quality": 0.6666666666666667,
+    "n": 240
+   }
+  ]
+ },
+ {
+  "question": {
+   "hub": "Olten",
+   "arr_line": "IC1",
+   "arr_product": null,
+   "dep_line": null,
+   "dep_product": null,
+   "time_band": "midday",
+   "weekday_group": "all",
+   "margin_min": 5.0,
+   "question_id": "q-test-1"
+  },
+  "decision": "risky",
+  "crisp_decision": "risky",
+  "p_miss": 0.3,
+  "fallback": false,
+  "text": "Your connection at Olten from IC1 in the midday on all days, with 5 minutes to change: risky.\nWhy: With 5 minutes to change, about 30% of your 60 connections at Olten were missed or nearly missed (18 clearly missed). (truth 1.00, based on 60 observations) Few of the arrivals at Olten are very late. (truth 1.00, based on 240 observations) Few of the IC1 arrivals at Olten are late. (truth 0.70, based on 120 observations) About half of the arrivals at Olten are on time. (truth 0.67, based on 240 observations)\nOfficial punctuality view: risky. Most IC1 arrivals at Olten in the midday on all days are punctual (less than 3 minutes late). 18 of 60 arrivals were 3 or more minutes late. (Stops were matched by name because no stop identifiers are configured for this hub.)\nData period: 2026-10-01..2026-10-28.",
+  "explanations": [
+   {
+    "sentence": "With 5 minutes to change, about 30% of your 60 connections at Olten were missed or nearly missed (18 clearly missed).",
+    "quantifier": "count",
+    "summarizer": "connection_slack_minutes:missed",
+    "restriction": "own_connections",
+    "truth": 1.0,
+    "coverage": 1.0,
+    "quality": null,
+    "n": 60
+   },
+   {
+    "sentence": "Few of the arrivals at Olten are very late.",
+    "quantifier": "few",
+    "summarizer": "arrival_delay_minutes:very_late",
+    "restriction": null,
+    "truth": 1.0,
+    "coverage": 1.0,
+    "quality": 1.0,
+    "n": 240
+   },
+   {
+    "sentence": "Few of the IC1 arrivals at Olten are late.",
+    "quantifier": "few",
+    "summarizer": "arrival_delay_minutes:late",
+    "restriction": "line=IC1",
+    "truth": 0.7000000000000001,
+    "coverage": 1.0,
+    "quality": 0.7000000000000001,
+    "n": 120
+   },
+   {
+    "sentence": "About half of the arrivals at Olten are on time.",
+    "quantifier": "about_half",
+    "summarizer": "arrival_delay_minutes:on_time",
+    "restriction": null,
+    "truth": 0.6666666666666667,
+    "coverage": 1.0,
+    "quality": 0.6666666666666667,
+    "n": 240
+   }
+  ]
+ },
+ {
+  "question": {
+   "hub": "Olten",
+   "arr_line": "IC1",
+   "arr_product": null,
+   "dep_line": null,
+   "dep_product": null,
+   "time_band": "midday",
+   "weekday_group": "all",
+   "margin_min": 8.0,
+   "question_id": "q-test-1"
+  },
+  "decision": "at_risk",
+  "crisp_decision": "risky",
+  "p_miss": 0.1,
+  "fallback": false,
+  "text": "Your connection at Olten from IC1 in the midday on all days, with 8 minutes to change: at risk.\nWhy: With 8 minutes to change, few of your connections at Olten are missed. (truth 1.00, based on 60 observations) Few of the arrivals at Olten are very late. (truth 1.00, based on 240 observations) Few of the IC1 arrivals at Olten are late. (truth 0.70, based on 120 observations) About half of the arrivals at Olten are on time. (truth 0.67, based on 240 observations)\nOfficial punctuality view: risky. Most IC1 arrivals at Olten in the midday on all days are punctual (less than 3 minutes late). 18 of 60 arrivals were 3 or more minutes late. (Stops were matched by name because no stop identifiers are configured for this hub.)\nData period: 2026-10-01..2026-10-28.",
+  "explanations": [
+   {
+    "sentence": "With 8 minutes to change, few of your connections at Olten are missed.",
+    "quantifier": "few",
+    "summarizer": "connection_slack_minutes:missed",
+    "restriction": "own_connections",
+    "truth": 1.0,
+    "coverage": 1.0,
+    "quality": 1.0,
+    "n": 60
+   },
+   {
+    "sentence": "Few of the arrivals at Olten are very late.",
+    "quantifier": "few",
+    "summarizer": "arrival_delay_minutes:very_late",
+    "restriction": null,
+    "truth": 1.0,
+    "coverage": 1.0,
+    "quality": 1.0,
+    "n": 240
+   },
+   {
+    "sentence": "Few of the IC1 arrivals at Olten are late.",
+    "quantifier": "few",
+    "summarizer": "arrival_delay_minutes:late",
+    "restriction": "line=IC1",
+    "truth": 0.7000000000000001,
+    "coverage": 1.0,
+    "quality": 0.7000000000000001,
+    "n": 120
+   },
+   {
+    "sentence": "About half of the arrivals at Olten are on time.",
+    "quantifier": "about_half",
+    "summarizer": "arrival_delay_minutes:on_time",
+    "restriction": null,
+    "truth": 0.6666666666666667,
+    "coverage": 1.0,
+    "quality": 0.6666666666666667,
+    "n": 240
+   }
+  ]
+ },
+ {
+  "question": {
+   "hub": "Olten",
+   "arr_line": "S3",
+   "arr_product": null,
+   "dep_line": null,
+   "dep_product": null,
+   "time_band": "morning_peak",
+   "weekday_group": "all",
+   "margin_min": 3.0,
+   "question_id": "q-test-1"
+  },
+  "decision": "risky",
+  "crisp_decision": "risky",
+  "p_miss": 0.5,
+  "fallback": false,
+  "text": "Your connection at Olten from S3 in the morning peak on all days, with 3 minutes to change: risky.\nWhy: With 3 minutes to change, about half of your connections at Olten are missed. (truth 1.00, based on 60 observations) About half of the S3 arrivals at Olten are slightly late. (truth 1.00, based on 120 observations) About half of the S3 arrivals at Olten in the morning peak are slightly late. (truth 1.00, based on 60 observations) Few of the arrivals at Olten are very late. (truth 1.00, based on 240 observations)\nOfficial punctuality view: risky. At most half of S3 arrivals at Olten in the morning peak on all days are punctual (less than 3 minutes late). 36 of 60 arrivals were 3 or more minutes late. (Stops were matched by name because no stop identifiers are configured for this hub.)\nData period: 2026-10-01..2026-10-28.",
+  "explanations": [
+   {
+    "sentence": "With 3 minutes to change, about half of your connections at Olten are missed.",
+    "quantifier": "about_half",
+    "summarizer": "connection_slack_minutes:missed",
+    "restriction": "own_connections",
+    "truth": 1.0,
+    "coverage": 1.0,
+    "quality": 1.0,
+    "n": 60
+   },
+   {
+    "sentence": "About half of the S3 arrivals at Olten are slightly late.",
+    "quantifier": "about_half",
+    "summarizer": "arrival_delay_minutes:slightly_late",
+    "restriction": "line=S3",
+    "truth": 1.0,
+    "coverage": 1.0,
+    "quality": 1.0,
+    "n": 120
+   },
+   {
+    "sentence": "About half of the S3 arrivals at Olten in the morning peak are slightly late.",
+    "quantifier": "about_half",
+    "summarizer": "arrival_delay_minutes:slightly_late",
+    "restriction": "line=S3&time_band=morning_peak",
+    "truth": 1.0,
+    "coverage": 1.0,
+    "quality": 1.0,
+    "n": 60
+   },
+   {
+    "sentence": "Few of the arrivals at Olten are very late.",
+    "quantifier": "few",
+    "summarizer": "arrival_delay_minutes:very_late",
+    "restriction": null,
+    "truth": 1.0,
+    "coverage": 1.0,
+    "quality": 1.0,
+    "n": 240
+   }
+  ]
+ },
+ {
+  "question": {
+   "hub": "Olten",
+   "arr_line": "S3",
+   "arr_product": null,
+   "dep_line": null,
+   "dep_product": null,
+   "time_band": "morning_peak",
+   "weekday_group": "all",
+   "margin_min": 5.0,
+   "question_id": "q-test-1"
+  },
+  "decision": "risky",
+  "crisp_decision": "risky",
+  "p_miss": 0.3,
+  "fallback": false,
+  "text": "Your connection at Olten from S3 in the morning peak on all days, with 5 minutes to change: risky.\nWhy: With 5 minutes to change, about 30% of your 60 connections at Olten were missed or nearly missed (18 clearly missed). (truth 1.00, based on 60 observations) About half of the S3 arrivals at Olten are slightly late. (truth 1.00, based on 120 observations) About half of the S3 arrivals at Olten in the morning peak are slightly late. (truth 1.00, based on 60 observations) Few of the arrivals at Olten are very late. (truth 1.00, based on 240 observations)\nOfficial punctuality view: risky. At most half of S3 arrivals at Olten in the morning peak on all days are punctual (less than 3 minutes late). 36 of 60 arrivals were 3 or more minutes late. (Stops were matched by name because no stop identifiers are configured for this hub.)\nData period: 2026-10-01..2026-10-28.",
+  "explanations": [
+   {
+    "sentence": "With 5 minutes to change, about 30% of your 60 connections at Olten were missed or nearly missed (18 clearly missed).",
+    "quantifier": "count",
+    "summarizer": "connection_slack_minutes:missed",
+    "restriction": "own_connections",
+    "truth": 1.0,
+    "coverage": 1.0,
+    "quality": null,
+    "n": 60
+   },
+   {
+    "sentence": "About half of the S3 arrivals at Olten are slightly late.",
+    "quantifier": "about_half",
+    "summarizer": "arrival_delay_minutes:slightly_late",
+    "restriction": "line=S3",
+    "truth": 1.0,
+    "coverage": 1.0,
+    "quality": 1.0,
+    "n": 120
+   },
+   {
+    "sentence": "About half of the S3 arrivals at Olten in the morning peak are slightly late.",
+    "quantifier": "about_half",
+    "summarizer": "arrival_delay_minutes:slightly_late",
+    "restriction": "line=S3&time_band=morning_peak",
+    "truth": 1.0,
+    "coverage": 1.0,
+    "quality": 1.0,
+    "n": 60
+   },
+   {
+    "sentence": "Few of the arrivals at Olten are very late.",
+    "quantifier": "few",
+    "summarizer": "arrival_delay_minutes:very_late",
+    "restriction": null,
+    "truth": 1.0,
+    "coverage": 1.0,
+    "quality": 1.0,
+    "n": 240
+   }
+  ]
+ },
+ {
+  "question": {
+   "hub": "Olten",
+   "arr_line": "S3",
+   "arr_product": null,
+   "dep_line": null,
+   "dep_product": null,
+   "time_band": "morning_peak",
+   "weekday_group": "all",
+   "margin_min": 8.0,
+   "question_id": "q-test-1"
+  },
+  "decision": "at_risk",
+  "crisp_decision": "risky",
+  "p_miss": 0.1,
+  "fallback": false,
+  "text": "Your connection at Olten from S3 in the morning peak on all days, with 8 minutes to change: at risk.\nWhy: With 8 minutes to change, few of your connections at Olten are missed. (truth 1.00, based on 60 observations) About half of the S3 arrivals at Olten are slightly late. (truth 1.00, based on 120 observations) About half of the S3 arrivals at Olten in the morning peak are slightly late. (truth 1.00, based on 60 observations) Few of the arrivals at Olten are very late. (truth 1.00, based on 240 observations)\nOfficial punctuality view: risky. At most half of S3 arrivals at Olten in the morning peak on all days are punctual (less than 3 minutes late). 36 of 60 arrivals were 3 or more minutes late. (Stops were matched by name because no stop identifiers are configured for this hub.)\nData period: 2026-10-01..2026-10-28.",
+  "explanations": [
+   {
+    "sentence": "With 8 minutes to change, few of your connections at Olten are missed.",
+    "quantifier": "few",
+    "summarizer": "connection_slack_minutes:missed",
+    "restriction": "own_connections",
+    "truth": 1.0,
+    "coverage": 1.0,
+    "quality": 1.0,
+    "n": 60
+   },
+   {
+    "sentence": "About half of the S3 arrivals at Olten are slightly late.",
+    "quantifier": "about_half",
+    "summarizer": "arrival_delay_minutes:slightly_late",
+    "restriction": "line=S3",
+    "truth": 1.0,
+    "coverage": 1.0,
+    "quality": 1.0,
+    "n": 120
+   },
+   {
+    "sentence": "About half of the S3 arrivals at Olten in the morning peak are slightly late.",
+    "quantifier": "about_half",
+    "summarizer": "arrival_delay_minutes:slightly_late",
+    "restriction": "line=S3&time_band=morning_peak",
+    "truth": 1.0,
+    "coverage": 1.0,
+    "quality": 1.0,
+    "n": 60
+   },
+   {
+    "sentence": "Few of the arrivals at Olten are very late.",
+    "quantifier": "few",
+    "summarizer": "arrival_delay_minutes:very_late",
+    "restriction": null,
+    "truth": 1.0,
+    "coverage": 1.0,
+    "quality": 1.0,
+    "n": 240
+   }
+  ]
+ },
+ {
+  "question": {
+   "hub": "Olten",
+   "arr_line": "S3",
+   "arr_product": null,
+   "dep_line": null,
+   "dep_product": null,
+   "time_band": "midday",
+   "weekday_group": "all",
+   "margin_min": 3.0,
+   "question_id": "q-test-1"
+  },
+  "decision": "risky",
+  "crisp_decision": "risky",
+  "p_miss": 0.5,
+  "fallback": false,
+  "text": "Your connection at Olten from S3 in the midday on all days, with 3 minutes to change: risky.\nWhy: With 3 minutes to change, about half of your connections at Olten are missed. (truth 1.00, based on 60 observations) About half of the S3 arrivals at Olten are slightly late. (truth 1.00, based on 120 observations) About half of the S3 arrivals at Olten at midday are slightly late. (truth 1.00, based on 60 observations) Few of the arrivals at Olten are very late. (truth 1.00, based on 240 observations)\nOfficial punctuality view: risky. At most half of S3 arrivals at Olten in the midday on all days are punctual (less than 3 minutes late). 36 of 60 arrivals were 3 or more minutes late. (Stops were matched by name because no stop identifiers are configured for this hub.)\nData period: 2026-10-01..2026-10-28.",
+  "explanations": [
+   {
+    "sentence": "With 3 minutes to change, about half of your connections at Olten are missed.",
+    "quantifier": "about_half",
+    "summarizer": "connection_slack_minutes:missed",
+    "restriction": "own_connections",
+    "truth": 1.0,
+    "coverage": 1.0,
+    "quality": 1.0,
+    "n": 60
+   },
+   {
+    "sentence": "About half of the S3 arrivals at Olten are slightly late.",
+    "quantifier": "about_half",
+    "summarizer": "arrival_delay_minutes:slightly_late",
+    "restriction": "line=S3",
+    "truth": 1.0,
+    "coverage": 1.0,
+    "quality": 1.0,
+    "n": 120
+   },
+   {
+    "sentence": "About half of the S3 arrivals at Olten at midday are slightly late.",
+    "quantifier": "about_half",
+    "summarizer": "arrival_delay_minutes:slightly_late",
+    "restriction": "line=S3&time_band=midday",
+    "truth": 1.0,
+    "coverage": 1.0,
+    "quality": 1.0,
+    "n": 60
+   },
+   {
+    "sentence": "Few of the arrivals at Olten are very late.",
+    "quantifier": "few",
+    "summarizer": "arrival_delay_minutes:very_late",
+    "restriction": null,
+    "truth": 1.0,
+    "coverage": 1.0,
+    "quality": 1.0,
+    "n": 240
+   }
+  ]
+ },
+ {
+  "question": {
+   "hub": "Olten",
+   "arr_line": "S3",
+   "arr_product": null,
+   "dep_line": null,
+   "dep_product": null,
+   "time_band": "midday",
+   "weekday_group": "all",
+   "margin_min": 5.0,
+   "question_id": "q-test-1"
+  },
+  "decision": "risky",
+  "crisp_decision": "risky",
+  "p_miss": 0.3,
+  "fallback": false,
+  "text": "Your connection at Olten from S3 in the midday on all days, with 5 minutes to change: risky.\nWhy: With 5 minutes to change, about 30% of your 60 connections at Olten were missed or nearly missed (18 clearly missed). (truth 1.00, based on 60 observations) About half of the S3 arrivals at Olten are slightly late. (truth 1.00, based on 120 observations) About half of the S3 arrivals at Olten at midday are slightly late. (truth 1.00, based on 60 observations) Few of the arrivals at Olten are very late. (truth 1.00, based on 240 observations)\nOfficial punctuality view: risky. At most half of S3 arrivals at Olten in the midday on all days are punctual (less than 3 minutes late). 36 of 60 arrivals were 3 or more minutes late. (Stops were matched by name because no stop identifiers are configured for this hub.)\nData period: 2026-10-01..2026-10-28.",
+  "explanations": [
+   {
+    "sentence": "With 5 minutes to change, about 30% of your 60 connections at Olten were missed or nearly missed (18 clearly missed).",
+    "quantifier": "count",
+    "summarizer": "connection_slack_minutes:missed",
+    "restriction": "own_connections",
+    "truth": 1.0,
+    "coverage": 1.0,
+    "quality": null,
+    "n": 60
+   },
+   {
+    "sentence": "About half of the S3 arrivals at Olten are slightly late.",
+    "quantifier": "about_half",
+    "summarizer": "arrival_delay_minutes:slightly_late",
+    "restriction": "line=S3",
+    "truth": 1.0,
+    "coverage": 1.0,
+    "quality": 1.0,
+    "n": 120
+   },
+   {
+    "sentence": "About half of the S3 arrivals at Olten at midday are slightly late.",
+    "quantifier": "about_half",
+    "summarizer": "arrival_delay_minutes:slightly_late",
+    "restriction": "line=S3&time_band=midday",
+    "truth": 1.0,
+    "coverage": 1.0,
+    "quality": 1.0,
+    "n": 60
+   },
+   {
+    "sentence": "Few of the arrivals at Olten are very late.",
+    "quantifier": "few",
+    "summarizer": "arrival_delay_minutes:very_late",
+    "restriction": null,
+    "truth": 1.0,
+    "coverage": 1.0,
+    "quality": 1.0,
+    "n": 240
+   }
+  ]
+ },
+ {
+  "question": {
+   "hub": "Olten",
+   "arr_line": "S3",
+   "arr_product": null,
+   "dep_line": null,
+   "dep_product": null,
+   "time_band": "midday",
+   "weekday_group": "all",
+   "margin_min": 8.0,
+   "question_id": "q-test-1"
+  },
+  "decision": "at_risk",
+  "crisp_decision": "risky",
+  "p_miss": 0.1,
+  "fallback": false,
+  "text": "Your connection at Olten from S3 in the midday on all days, with 8 minutes to change: at risk.\nWhy: With 8 minutes to change, few of your connections at Olten are missed. (truth 1.00, based on 60 observations) About half of the S3 arrivals at Olten are slightly late. (truth 1.00, based on 120 observations) About half of the S3 arrivals at Olten at midday are slightly late. (truth 1.00, based on 60 observations) Few of the arrivals at Olten are very late. (truth 1.00, based on 240 observations)\nOfficial punctuality view: risky. At most half of S3 arrivals at Olten in the midday on all days are punctual (less than 3 minutes late). 36 of 60 arrivals were 3 or more minutes late. (Stops were matched by name because no stop identifiers are configured for this hub.)\nData period: 2026-10-01..2026-10-28.",
+  "explanations": [
+   {
+    "sentence": "With 8 minutes to change, few of your connections at Olten are missed.",
+    "quantifier": "few",
+    "summarizer": "connection_slack_minutes:missed",
+    "restriction": "own_connections",
+    "truth": 1.0,
+    "coverage": 1.0,
+    "quality": 1.0,
+    "n": 60
+   },
+   {
+    "sentence": "About half of the S3 arrivals at Olten are slightly late.",
+    "quantifier": "about_half",
+    "summarizer": "arrival_delay_minutes:slightly_late",
+    "restriction": "line=S3",
+    "truth": 1.0,
+    "coverage": 1.0,
+    "quality": 1.0,
+    "n": 120
+   },
+   {
+    "sentence": "About half of the S3 arrivals at Olten at midday are slightly late.",
+    "quantifier": "about_half",
+    "summarizer": "arrival_delay_minutes:slightly_late",
+    "restriction": "line=S3&time_band=midday",
+    "truth": 1.0,
+    "coverage": 1.0,
+    "quality": 1.0,
+    "n": 60
+   },
+   {
+    "sentence": "Few of the arrivals at Olten are very late.",
+    "quantifier": "few",
+    "summarizer": "arrival_delay_minutes:very_late",
+    "restriction": null,
+    "truth": 1.0,
+    "coverage": 1.0,
+    "quality": 1.0,
+    "n": 240
+   }
+  ]
+ },
+ {
+  "question": {
+   "hub": "Olten",
+   "arr_line": "IC1",
+   "arr_product": null,
+   "dep_line": null,
+   "dep_product": null,
+   "time_band": "morning_peak",
+   "weekday_group": "monday",
+   "margin_min": 4.0,
+   "question_id": "q-test-1"
+  },
+  "decision": "risky",
+  "crisp_decision": "risky",
+  "p_miss": 0.3,
+  "fallback": false,
+  "text": "Your connection at Olten from IC1 in the morning peak on Mondays, with 4 minutes to change: risky.\nWhy: With 4 minutes to change, about 30% of your 30 connections at Olten were missed or nearly missed (9 clearly missed). (truth 1.00, based on 30 observations) Few of the arrivals at Olten are very late. (truth 1.00, based on 240 observations) Few of the IC1 arrivals at Olten are late. (truth 0.70, based on 120 observations) About half of the arrivals at Olten are on time. (truth 0.67, based on 240 observations)\nOfficial punctuality view: risky. Most IC1 arrivals at Olten in the morning peak on Mondays are punctual (less than 3 minutes late). 9 of 30 arrivals were 3 or more minutes late. (Stops were matched by name because no stop identifiers are configured for this hub.)\nData period: 2026-10-01..2026-10-28.",
+  "explanations": [
+   {
+    "sentence": "With 4 minutes to change, about 30% of your 30 connections at Olten were missed or nearly missed (9 clearly missed).",
+    "quantifier": "count",
+    "summarizer": "connection_slack_minutes:missed",
+    "restriction": "own_connections",
+    "truth": 1.0,
+    "coverage": 1.0,
+    "quality": null,
+    "n": 30
+   },
+   {
+    "sentence": "Few of the arrivals at Olten are very late.",
+    "quantifier": "few",
+    "summarizer": "arrival_delay_minutes:very_late",
+    "restriction": null,
+    "truth": 1.0,
+    "coverage": 1.0,
+    "quality": 1.0,
+    "n": 240
+   },
+   {
+    "sentence": "Few of the IC1 arrivals at Olten are late.",
+    "quantifier": "few",
+    "summarizer": "arrival_delay_minutes:late",
+    "restriction": "line=IC1",
+    "truth": 0.7000000000000001,
+    "coverage": 1.0,
+    "quality": 0.7000000000000001,
+    "n": 120
+   },
+   {
+    "sentence": "About half of the arrivals at Olten are on time.",
+    "quantifier": "about_half",
+    "summarizer": "arrival_delay_minutes:on_time",
+    "restriction": null,
+    "truth": 0.6666666666666667,
+    "coverage": 1.0,
+    "quality": 0.6666666666666667,
+    "n": 240
+   }
+  ]
+ }
+]
