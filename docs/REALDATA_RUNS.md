@@ -50,12 +50,13 @@ runnable.
 Adds the post-hoc hypothesis H1.1 (`H11`). Run on the same machine and data as batch D
 (`data/processed/` from batch A must exist; no download, no GPU). Keep a copy of the
 batch D results first, so you can check that H1a–H3c did not change:
-`cp -r results results_batchD`.
+`cp -r results results_batchD` and `cp paper/numbers.tex results_batchD/numbers.tex`
+(never put a copy inside `paper/`: I6 rejects numbers there outside `numbers.tex`).
 
 | ✓ | Step | Command | Ticket | Expected output | Summary |
 |---|---|---|---|---|---|
-| [ ] | E1 eval | `make eval` (full run, so `results.json` keeps every hypothesis) | UC-075 | `results/results.json` with `H11`, `results/tables/srq1_h11_summaries.csv`, `srq1_h11_runtime.csv`, H11 rows in `ablations.csv` | |
-| [ ] | E2 paper numbers | `make paper-numbers` | UC-075 | `paper/numbers.tex` with the `\Honeone…` macros | |
+| [x] | E1 eval | `make eval` (full run, so `results.json` keeps every hypothesis) | UC-075 | `results/results.json` with `H11`, `results/tables/srq1_h11_summaries.csv`, `srq1_h11_runtime.csv`, H11 rows in `ablations.csv` | UBELIX 9 Dec, job 24755616, 59:39 at `8a072a2`; H1a–H3c and I1–I5 unchanged vs batch D, 44 old ablation rows unchanged (+10 H11); H11 0.742 (16,817 / 22,662), CI [0.717, 0.767], supported |
+| [x] | E2 paper numbers | `make paper-numbers` | UC-075 | `paper/numbers.tex` with the `\Honeone…` macros | UBELIX 9 Dec, job 24755616, 0:02; 131 macros, I6 pass; H1a–H3c unchanged; H11 0.742, CI [0.717, 0.767], supported. First attempt (job 24749457) failed I6 because the batch D backup of `numbers.tex` had been put in `paper/`; keep that backup in `results_batchD/` |
 
 Do not run `make ablations` after E1: it empties `ablations.csv` and overwrites
 `results.json` (#78). E1 must leave every entry H1a–H3c of `results.json` unchanged
