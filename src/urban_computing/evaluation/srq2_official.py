@@ -35,6 +35,7 @@ from urban_computing.assistant.engine import (
     answer,
     connection_segment,
     hub_arrivals,
+    pin_qc,
 )
 from urban_computing.assistant.transfer import (
     cell_minimum,
@@ -82,7 +83,8 @@ class _Study:
 
 
 def _official_inputs(ctx: Context):
-    """(arrivals, annotated connections, official config, match log), cached."""
+    """(arrivals, annotated connections, official config, match log, hub journeys,
+    transfer times), cached."""
     if "srq2_official_inputs" in ctx.cache:
         return ctx.cache["srq2_official_inputs"]
     arrivals, connections, hub_ids = _i4_tables(ctx)
@@ -123,7 +125,10 @@ def _official_inputs(ctx: Context):
         "paths": {**ctx.config.get("paths", {}), "vocabulary": str(vocab_path)},
     }
     annotated, config = with_official(connections, base, transfer_times, journeys)
-    ctx.cache["srq2_official_inputs"] = (arrivals, annotated, config, log)
+    config = pin_qc(config)  # an experiment: Qc-selected explanations (D-032 R2, UC-078)
+    ctx.cache["srq2_official_inputs"] = (
+        arrivals, annotated, config, log, journeys, transfer_times
+    )  # fmt: skip
     return ctx.cache["srq2_official_inputs"]
 
 
@@ -185,6 +190,7 @@ def _pair_rows(annotated: pd.DataFrame, log: dict) -> list[dict]:
         match = hubs.get(hub, {})
         rows.append(
             {
+                "measure": "hub_summary",
                 "hub": hub,
                 "n_pairs": len(a),
                 "n_offered": n_off,
@@ -217,12 +223,52 @@ def _pair_rows(annotated: pd.DataFrame, log: dict) -> list[dict]:
     return rows
 
 
+def _match_rows(journeys: pd.DataFrame) -> list[dict]:
+    """Long format (UC-078): SJYID match per hub x operator (`operator_abbr` of the hub stop
+    events) x side (arrival: events with a planned arrival; departure: with a planned
+    departure)."""
+    rows = []
+    sides = (("arrival", "planned_arr_min"), ("departure", "planned_dep_min"))
+    for (hub, operator), j in journeys.groupby(["hub", "operator_abbr"], sort=True, dropna=False):
+        for side, column in sides:
+            sub = j.loc[j[column].notna()]
+            if sub.empty:
+                continue
+            n, k = len(sub), int(sub["matched"].astype(bool).sum())
+            rows.append({"measure": "match_rate", "hub": hub, "operator": operator,
+                         "side": side, "n": n, "n_matched": k, "match_rate": k / n})  # fmt: skip
+    return rows
+
+
+def _operator_rule_rows(annotated: pd.DataFrame, transfer_times: dict) -> list[dict]:
+    """Long format (UC-078): per hub x UMSTEIGV rule at the stop ("RBS->RBS"), the pairs
+    whose minimum comes from that rule and their share of the hub's pairs."""
+    rows = []
+    for hub, a in annotated.groupby("hub", sort=True):
+        rules = transfer_times["hubs"].get(hub) or {}
+        names = rules.get("operators") or {}
+        operator = a["t_source"] == "operator"
+        for rule in rules.get("umsteigv", []):
+            hit = operator & (a["arr_admin"] == rule["admin1"]) & (a["dep_admin"] == rule["admin2"])
+            label = (f"{names.get(rule['admin1']) or rule['admin1']}->"
+                     f"{names.get(rule['admin2']) or rule['admin2']}")  # fmt: skip
+            n_rule = int(hit.sum())
+            rows.append({"measure": "operator_rule_share", "hub": hub, "operator": label,
+                         "n_pairs": len(a), "n_rule": n_rule,
+                         "share": n_rule / len(a) if len(a) else None})  # fmt: skip
+    return rows
+
+
 def _study(ctx: Context) -> _Study:
     if "srq2_official" in ctx.cache:
         return ctx.cache["srq2_official"]
-    arrivals, annotated, config, log = _official_inputs(ctx)
+    arrivals, annotated, config, log, journeys, transfer_times = _official_inputs(ctx)
     study = _Study(match=log.get("match", {}))
-    study.pairs = _pair_rows(annotated, log)
+    study.pairs = [
+        *_pair_rows(annotated, log),
+        *_match_rows(journeys),
+        *_operator_rule_rows(annotated, transfer_times),
+    ]
     questions = _read_questions(ctx, annotated, config)
     study.n_questions = len(questions)
     cells: dict[tuple, Question] = {}
@@ -410,6 +456,8 @@ def sensitivity_table(ctx: Context) -> Table:
 
 @table("srq2_official_pairs")
 def pairs_table(ctx: Context) -> Table:
-    """Per hub: pairs, offered pairs, share below T, blocked (999), rule sources and the SJYID
-    match coverage per rule type (D-033)."""
+    """Rows by `measure`: hub_summary (per hub: pairs, offered pairs, share below T, blocked
+    (999), rule sources, SJYID match coverage per rule type; D-033), match_rate (hub x
+    operator x side: n, n_matched, match_rate) and operator_rule_share (hub x UMSTEIGV rule:
+    n_pairs, n_rule, share); UC-078."""
     return Table("srq2_official_pairs", _study(ctx).pairs)

@@ -34,7 +34,14 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from urban_computing.assistant.contract import Answer, Decision, Explanation, Provenance, Question
+from urban_computing.assistant.contract import (
+    Answer,
+    Decision,
+    Evidence,
+    Explanation,
+    Provenance,
+    Question,
+)
 from urban_computing.assistant.crisp import (
     _WEEKDAY_GROUPS,
     NoArrivalsError,
@@ -43,6 +50,7 @@ from urban_computing.assistant.crisp import (
 )
 from urban_computing.assistant.transfer import cell_minimum, usable_mask
 from urban_computing.data.arrivals import _stop_key
+from urban_computing.fuzzy.evidence import DEFAULT_INTERVAL, evidence_interval, passes_evidence
 from urban_computing.fuzzy.miner import QUANTIFIER_TEXT, mine
 from urban_computing.fuzzy.truth import fuzzy_proportion, truth_restricted, truth_simple
 from urban_computing.fuzzy.vocabulary import Trapezoid, Vocabulary
@@ -329,6 +337,120 @@ def _config_hash(config: dict) -> str:
     return hashlib.sha256(blob).hexdigest()
 
 
+# ---------------------------------------------------------------------------- explanations
+
+QC, EVIDENCE = "qc", "evidence"  # assistant.explanation_rule (D-029 / D-032 R2, UC-078)
+DEFAULT_EVIDENCE_CLUSTER = ("operating_day", "journey_id")  # train runs, as H11 (D-032)
+
+
+def explanation_rule(config: dict) -> str:
+    """`assistant.explanation_rule`: "qc" (default; Hudec Qc ranking, D-029) or "evidence"
+    (the H1.1 evidence check, D-032 R2; the app's answer view)."""
+    rule = (config.get("assistant") or {}).get("explanation_rule", QC)
+    if rule not in (QC, EVIDENCE):
+        raise ValueError(f"assistant.explanation_rule must be qc or evidence, got {rule!r}")
+    return rule
+
+
+def pin_qc(config: dict) -> dict:
+    """Copy of `config` with `assistant.explanation_rule: qc`. SRQ3, the language-model
+    prompts, I4 and every experiment use it: the Batch C fuzzy_grounded prompts contained the
+    Qc-selected sentences (D-032 R2, UC-078)."""
+    return {**config, "assistant": {**(config.get("assistant") or {}), "explanation_rule": QC}}
+
+
+def _mined(question: Question, hub_rows: pd.DataFrame, vocab: Vocabulary, config: dict) -> list:
+    """Summary candidates: hub arrivals as the segment, restrictions = the question's line
+    (else product), time band, weekday group and their combination (methods §5)."""
+    masks = {label: _mask(hub_rows, label) for label in _labels(question)}
+    return mine(
+        {"arrival_delay_minutes": hub_rows["delay_min"].astype("float64").to_numpy()},
+        masks,
+        vocab,
+        float(config["mining"]["beta"]),
+        segment=f"hub={question.hub}",
+        mining=config["mining"],
+        tnorm=str(config["mining"].get("tnorm", "product")),
+    )
+
+
+def summary_evidence(rec, hub_rows: pd.DataFrame, vocab: Vocabulary, config: dict) -> Evidence:
+    """H1.1 evidence of one mined summary over the hub arrivals (same function and settings
+    as H11: `mining.evidence_interval` (cr1_t with the zero-variation guard),
+    `mining.evidence_ci_level`, clusters `mining.evidence_cluster`). Rows: the arrivals in
+    the record's crisp restriction with a measured delay."""
+    mining = config["mining"]
+    level = float(mining.get("evidence_ci_level", 0.95))
+    method = str(mining.get("evidence_interval", DEFAULT_INTERVAL))
+    cluster = list(mining.get("evidence_cluster") or DEFAULT_EVIDENCE_CLUSTER)
+    attr, _, word = rec.summarizer.partition(":")
+    delays = hub_rows["delay_min"].astype("float64").to_numpy()
+    sel = (_mask(hub_rows, rec.restriction) > 0) & ~np.isnan(delays)
+    clusters = hub_rows.groupby(cluster, sort=True, dropna=False).ngroup().to_numpy()
+    mu = vocab.summarizers[attr][word](delays)
+    qfn = vocab.quantifiers["core"][rec.quantifier]
+    ev = evidence_interval(mu[sel], clusters[sel], qfn, level, method)
+    return Evidence(
+        interval=method,
+        level=level,
+        lo=ev["lo"],
+        hi=ev["hi"],
+        v_low=ev["v_low"],
+        n_clusters=int(ev["n_clusters"]),
+        zero_variation=bool(ev["zero_variation"]),
+    )
+
+
+def evidence_selection(
+    hub_rows: pd.DataFrame, recs: list, vocab: Vocabulary, config: dict
+) -> list[tuple]:
+    """`evidence` rule (UC-078): valid candidates (truth >= beta) that pass the H1.1 evidence
+    check (G >= 2 and v_low >= beta), ranked by v_low (highest first), then larger n, then the
+    sentence; at most MAX_SUMMARIES. Coverage is not a filter. Returns (record, Evidence)."""
+    beta = float(config["mining"]["beta"])
+    kept = []
+    for rec in recs:
+        if math.isnan(rec.truth) or rec.truth < beta:
+            continue
+        ev = summary_evidence(rec, hub_rows, vocab, config)
+        if passes_evidence(ev.n_clusters, ev.v_low, beta):
+            kept.append((rec, ev))
+    kept.sort(key=lambda pair: (-pair[1].v_low, -pair[0].n, pair[0].sentence))
+    return kept[:MAX_SUMMARIES]
+
+
+def _verify_evidence(
+    question: Question,
+    extras: list[Explanation],
+    hub_rows: pd.DataFrame,
+    vocab: Vocabulary,
+    config: dict,
+    tol: float,
+) -> bool:
+    """Evidence answers: the extra sentences are exactly the recomputed selection, in order,
+    and each one's interval, v_low, cluster count and pass status recompute (< tol)."""
+    if not len(hub_rows):
+        return not extras
+    expected = evidence_selection(hub_rows, _mined(question, hub_rows, vocab, config), vocab,
+                                  config)  # fmt: skip
+    if len(expected) != len(extras):
+        return False
+    beta = float(config["mining"]["beta"])
+    for e, (rec, ev) in zip(extras, expected, strict=True):
+        got = e.evidence
+        if got is None or e.sentence != rec.sentence or abs(e.truth - rec.truth) > tol:
+            return False
+        if (got.interval, got.level, got.n_clusters, got.zero_variation) != (
+            ev.interval, ev.level, ev.n_clusters, ev.zero_variation
+        ):  # fmt: skip
+            return False
+        if any(abs(getattr(got, k) - getattr(ev, k)) > tol for k in ("lo", "hi", "v_low")):
+            return False
+        if not passes_evidence(got.n_clusters, got.v_low, beta):
+            return False
+    return True
+
+
 # ---------------------------------------------------------------------------- public
 
 
@@ -384,29 +506,25 @@ def answer(
             )
         )
 
+    rule = explanation_rule(config)
     hub_rows = hub_arrivals(question, arrivals, config)
     if len(hub_rows):
-        masks = {label: _mask(hub_rows, label) for label in _labels(question)}
-        recs = mine(
-            {"arrival_delay_minutes": hub_rows["delay_min"].astype("float64").to_numpy()},
-            masks,
-            vocab,
-            beta,
-            segment=f"hub={question.hub}",
-            mining=config["mining"],
-            tnorm=str(config["mining"].get("tnorm", "product")),
-        )
-        valid = [
-            r
-            for r in recs
-            if not math.isnan(r.truth)
-            and r.truth >= beta
-            and r.quality is not None
-            and r.quality > 0
-            and not r.small_n
-        ]
-        valid.sort(key=lambda r: (-(r.quality or 0.0), -r.truth, r.sentence))
-        for r in valid[:MAX_SUMMARIES]:
+        recs = _mined(question, hub_rows, vocab, config)
+        if rule == QC:
+            valid = [
+                r
+                for r in recs
+                if not math.isnan(r.truth)
+                and r.truth >= beta
+                and r.quality is not None
+                and r.quality > 0
+                and not r.small_n
+            ]
+            valid.sort(key=lambda r: (-(r.quality or 0.0), -r.truth, r.sentence))
+            chosen = [(r, None) for r in valid[:MAX_SUMMARIES]]
+        else:
+            chosen = evidence_selection(hub_rows, recs, vocab, config)
+        for r, ev in chosen:
             explanations.append(
                 Explanation(
                     sentence=r.sentence,
@@ -417,6 +535,7 @@ def answer(
                     coverage=r.coverage,
                     quality=r.quality,
                     n=r.n,
+                    evidence=ev,
                 )
             )
 
@@ -447,6 +566,7 @@ def answer(
             config_hash=_config_hash(config),
             fallback=fallback,
         ),
+        explanation_rule=rule,
         **official,
     )
 
@@ -498,4 +618,7 @@ def verify_answer(
             )
         if math.isnan(truth) or abs(truth - e.truth) > tol:
             return False
-    return True
+    extras = [e for e in ans.explanations if e.restriction not in (OWN_CONNECTIONS, OWN_ARRIVALS)]
+    if ans.explanation_rule == QC:
+        return all(e.evidence is None for e in extras)
+    return _verify_evidence(question, extras, hub_rows, vocab, config, tol)

@@ -128,10 +128,16 @@ def _answer_view(vm: dict) -> None:
     if vm["official_note"]:
         st.warning(vm["official_note"])
     st.subheader("Why")
+    if vm["evidence_note"]:
+        st.caption(vm["evidence_note"])
     for e in vm["explanations"]:
         st.markdown(e["sentence"])
         if e["truth"] is None:
             st.caption(f"Measured share, {e['n_text']}.")
+        elif e["evidence_caption"]:  # evidence rule (UC-078): range in place of the coverage line
+            st.markdown(e["bar_html"], unsafe_allow_html=True)
+            st.caption(f"truth {e['truth']}")
+            st.caption(e["evidence_caption"])
         else:
             st.markdown(e["bar_html"], unsafe_allow_html=True)
             st.caption(f"truth {e['truth']}")
@@ -229,6 +235,9 @@ def main() -> None:
     connections, config = data.connections, data.config
     if data.official_config is not None:  # the app's default: official rule (D-033)
         connections, config = data.official_connections, data.official_config
+    # The app's explanation sentences follow H1.1 (D-032 R2, UC-078).
+    config = {**config, "assistant": {**(config.get("assistant") or {}),
+                                      "explanation_rule": "evidence"}}  # fmt: skip
     try:
         ans = answer(q, connections, data.arrivals, data.vocab, config)
     except NoDataError as err:

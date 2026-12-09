@@ -51,6 +51,12 @@ crisp_baseline:
     at_risk: 0.075                  # of the fuzzy decision words safe / at_risk / risky (UC-031)
     risky: 0.25
 
+assistant:
+  # UC-078: how the extra explanation sentences are chosen. qc = Hudec quality Qc (D-029),
+  # used by SRQ3, I4 and every experiment (each pins it); evidence = the H1.1 evidence check
+  # (D-032 R2), set by the app's answer view.
+  explanation_rule: qc
+
 mining:
   beta: 0.6                         # validity threshold from Pincay et al. 2021
   tnorm: product                    # ablation: min

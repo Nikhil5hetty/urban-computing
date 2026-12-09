@@ -509,7 +509,8 @@ def interval_diagnostic_table(ctx: Context) -> Table:
     share_hold (subset all / quantifier; n valid, k holding, value k/n),
     clusters_per_summary (interval ""; subset min / median / max; value G),
     binding_side (wilson_hull; subset in BINDING; n failing, k with that side, value k/n),
-    zero_variation_guard (cr1_t; n valid, k using the guard, value k/n)."""
+    zero_variation_guard (cr1_t; n valid, k using the guard, value k/n; subsets all,
+    p_hat_0_or_1 and p_hat_other, UC-078)."""
     out: list[dict[str, Any]] = []
 
     def add(clustering, cols, interval, measure, subset, n, k, value):
@@ -537,6 +538,12 @@ def interval_diagnostic_table(ctx: Context) -> Table:
         k = sum(r["zero_variation"] for r in rows)
         add(name, cols, "cr1_t", "zero_variation_guard", "all", len(rows), k,
             k / len(rows) if rows else None)  # fmt: skip
+        # UC-078: the zero-SE fallback split by p̂ ∈ {0, 1} vs any other p̂ (sums to "all").
+        edge = [r["p_hat"] in (0.0, 1.0) for r in rows]
+        for subset, want in (("p_hat_0_or_1", True), ("p_hat_other", False)):
+            k = sum(r["zero_variation"] and e == want for r, e in zip(rows, edge, strict=True))
+            add(name, cols, "cr1_t", "zero_variation_guard", subset, len(rows), k,
+                k / len(rows) if rows else None)  # fmt: skip
     return Table("srq1_h11_interval_diagnostic", out)
 
 

@@ -127,8 +127,15 @@ def test_h21_h22_and_tables_on_the_fixture(tmp_path):
     assert all(c["margin_min"] == c["t_cell_min"] + c["buffer_min"] for c in cells)
     sens = srq2_official.sensitivity_table(ctx).rows
     assert [r["transfer_rule"] for r in sens] == ["official", "fixed_2min"]
-    pairs = {r["hub"]: r for r in srq2_official.pairs_table(ctx).rows}
+    rows = srq2_official.pairs_table(ctx).rows
+    pairs = {r["hub"]: r for r in rows if r["measure"] == "hub_summary"}
     zurich = pairs["Zürich HB"]
+    # UC-078: SJYID match per hub x operator x side (fixture operator "TEST").
+    match = {(r["hub"], r["side"]): r for r in rows if r["measure"] == "match_rate"}
+    assert match["Zürich HB", "arrival"]["n"] == 25
+    assert match["Zürich HB", "arrival"]["n_matched"] == 24  # one trip left out on purpose
+    assert match["Zürich HB", "departure"]["match_rate"] == 1.0
+    assert {r["operator"] for r in rows if r["measure"] == "match_rate"} == {"TEST"}
     assert zurich["n_blocked_999"] == 1 and zurich["n_trip_pair_applied"] == 2
     assert zurich["n_offered_line_rule"] == 23 and zurich["share_offered_line_or_operator"] > 0.9
     assert (
@@ -156,3 +163,55 @@ def test_real_mode_requires_transfer_time_files(tmp_path):
     ctx.cache["i4_tables"] = (factories.arrivals([0.0]), factories.connections([4.0]), None)
     with pytest.raises(FileNotFoundError, match="make data-transfer-times"):
         srq2_official.h21(ctx)
+
+
+# ---------------------------------------------------------------------------- UC-078 rows
+
+
+def test_match_rate_rows_per_operator_and_side_in_long_format():
+    import pandas as pd
+
+    def ev(op, matched, arr=600.0, dep=None):
+        return {"hub": "Bern", "operator_abbr": op, "matched": matched,
+                "planned_arr_min": arr, "planned_dep_min": dep}  # fmt: skip
+
+    journeys = pd.DataFrame(
+        [
+            ev("RBS", True),
+            ev("RBS", True),
+            ev("RBS", False),
+            ev("BLS", True, dep=605.0),
+            ev("SBB", False, arr=None, dep=610.0),
+        ]  # fmt: skip
+    )
+    rows = srq2_official._match_rows(journeys)
+    got = {(r["operator"], r["side"]): (r["n"], r["n_matched"], r["match_rate"]) for r in rows}
+    assert got == {
+        ("BLS", "arrival"): (1, 1, 1.0),
+        ("BLS", "departure"): (1, 1, 1.0),
+        ("RBS", "arrival"): (3, 2, 2 / 3),
+        ("SBB", "departure"): (1, 0, 0.0),
+    }
+    assert {r["measure"] for r in rows} == {"match_rate"} and {r["hub"] for r in rows} == {"Bern"}
+
+
+def test_operator_rule_share_rows():
+    import pandas as pd
+
+    annotated = pd.DataFrame(
+        {
+            "hub": ["Bern"] * 4,
+            "t_source": ["operator", "operator", "stop", "line"],
+            "arr_admin": ["000088", "000088", "000088", None],
+            "dep_admin": ["000088", "000033", "000088", None],
+        }
+    )
+    tt = {"hubs": {"Bern": {"umsteigv": [{"admin1": "000088", "admin2": "000088", "minutes": 3},
+                                         {"admin1": "000088", "admin2": "000033", "minutes": 4}],
+                            "operators": {"000088": "RBS", "000033": "BLS"}}}}  # fmt: skip
+    rows = srq2_official._operator_rule_rows(annotated, tt)
+    assert [(r["operator"], r["n_pairs"], r["n_rule"], r["share"]) for r in rows] == [
+        ("RBS->RBS", 4, 1, 0.25),
+        ("RBS->BLS", 4, 1, 0.25),
+    ]
+    assert {r["measure"] for r in rows} == {"operator_rule_share"}
