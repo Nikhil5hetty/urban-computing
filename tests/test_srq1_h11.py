@@ -144,35 +144,55 @@ def test_vectorised_values_equal_the_truth_coverage_and_evidence_engines(mixed_a
             assert r[mine] == pytest.approx(ev[ref], abs=1e-9), (mine, r)
 
 
-def test_holds_combines_validity_relevance_and_evidence(mixed_arrivals):
+def test_holds_is_validity_and_evidence_and_coverage_is_only_reported(mixed_arrivals):
     ctx = _ctx(mixed_arrivals)
     beta = ctx.config["mining"]["beta"]
-    for r in _rows(ctx):
+    rows = _rows(ctx)
+    for r in rows:
         assert r["truth"] >= beta
-        assert r["relevance"] == (r["coverage"] >= 0.5)
+        assert r["coverage_ok"] == (r["coverage"] >= 0.5)
         assert r["evidence"] == (r["n_clusters"] >= 2 and r["v_low"] >= beta)
-        assert r["holds"] == (r["relevance"] and r["evidence"])
-        expected = {(True, True): "", (False, True): "relevance", (True, False): "evidence",
-                    (False, False): "both"}[(r["relevance"], r["evidence"])]  # fmt: skip
-        assert r["fail_reason"] == expected
+        assert r["holds"] == r["evidence"]  # coverage is not a gate (D-032 revision)
+        assert r["fail_reason"] == ("" if r["holds"] else "evidence")
+        assert "relevance" not in r
     result = srq1_h11.h11(ctx)
     d = result.details
-    assert d["n_valid"] == d["n_hold"] + d["n_fail_relevance_only"] + d[
-        "n_fail_evidence_only"] + d["n_fail_both"]  # fmt: skip
+    assert d["n_valid"] == d["n_hold"] + d["n_fail_evidence"]
     assert d["n_line_segments"] == 4 and d["n_lines"] == 2  # 2 lines x 2 halves
     assert sum(v["n_valid"] for v in d["by_half"].values()) == d["n_valid"]
     assert sum(v["n_valid"] for v in d["by_protoform"].values()) == d["n_valid"]
     assert set(d["secondary"]) == {"operator", "canton"}
     assert sum(v["n_valid"] for v in d["by_quantifier"].values()) == d["n_valid"]
-    restricted = d["by_quantifier_restricted"]
-    assert (
-        sum(v["n_valid"] for v in restricted.values()) == d["by_protoform"]["restricted"]["n_valid"]
-    )
     assert len(d["examples_hold"]) <= 10 and len(d["examples_fail"]) <= 10
     assert [e["n"] for e in d["examples_hold"]] == sorted(
         (e["n"] for e in d["examples_hold"]), reverse=True)  # fmt: skip
-    assert all(e["fail_reason"] for e in d["examples_fail"])
+    assert all(e["fail_reason"] == "evidence" for e in d["examples_fail"])
     assert result.point == pytest.approx(d["n_hold"] / d["n_valid"])
+
+    # Coverage within the line, reported overall and by quantifier.
+    assert d["n_valid_coverage_ok"] == sum(r["coverage_ok"] for r in rows)
+    hold = [r for r in rows if r["holds"]]
+    assert d["n_hold_coverage_ok"] == sum(r["coverage_ok"] for r in hold)
+    assert d["share_hold_coverage_ok"] == pytest.approx(d["n_hold_coverage_ok"] / len(hold))
+    by_q = d["by_quantifier_coverage"]
+    assert set(by_q) == {"few", "about_half", "most"}
+    for q, counts in by_q.items():
+        sub = [r for r in rows if r["quantifier"] == q]
+        sub_hold = [r for r in sub if r["holds"]]
+        assert counts["n_valid"] == len(sub) and counts["n_hold"] == len(sub_hold)
+        assert counts["n_valid_coverage_ok"] == sum(r["coverage_ok"] for r in sub)
+        expected = sum(r["coverage_ok"] for r in sub_hold) / len(sub_hold) if sub_hold else None
+        assert counts["share_hold_coverage_ok"] == pytest.approx(expected)
+
+
+def test_valid_restricted_few_summary_with_zero_coverage_holds():
+    # 1000 on-time train runs at midday: "Few of the S7 arrivals at midday are late" has
+    # p̂ = 0 (a narrow CI inside the plateau of "few") but i_C = 0, so C = 0.
+    s7 = _line([0.0] * 1000, bands=["midday"] * 1000)
+    row = _find(_rows(_ctx(s7)), "BLS/S/S7", "time_band=midday", word="late", q="few")
+    assert row["coverage"] == 0.0 and not row["coverage_ok"]
+    assert row["ci_hi"] < 0.01 and row["v_low"] == 1.0
+    assert row["holds"] and row["fail_reason"] == ""
 
 
 def test_evidence_fails_for_a_valid_summary_with_few_train_runs():
@@ -183,21 +203,57 @@ def test_evidence_fails_for_a_valid_summary_with_few_train_runs():
     assert row["v_low"] < 0.6 and row["fail_reason"] == "evidence" and not row["holds"]
 
 
+def test_day_clusters_give_intervals_at_least_as_wide_as_train_runs():
+    # 10 days x 20 runs; on 4 days every train is very late (a disruption), else on time.
+    frames = [
+        _line([12.0 if d in (1, 4, 7, 9) else 0.0] * 20, day=date(2026, 10, d + 1),
+              bands=["midday"] * 20)
+        for d in range(10)
+    ]  # fmt: skip
+    arrivals = pd.concat(frames, ignore_index=True)
+    by_run = _find(_rows(_ctx(arrivals)), "BLS/S/S7", q="about_half", word="very_late")
+    config = _config()
+    config["mining"]["evidence_cluster"] = ["operating_day"]
+    by_day = _find(_rows(_ctx(arrivals, config)), "BLS/S/S7", q="about_half", word="very_late")
+    assert config["mining"]["evidence_cluster"] != _config()["mining"]["evidence_cluster"]
+    assert (by_run["n_clusters"], by_day["n_clusters"]) == (200, 10)
+    assert by_day["p_hat"] == by_run["p_hat"] == pytest.approx(0.4)
+    assert by_day["ci_hi"] - by_day["ci_lo"] >= by_run["ci_hi"] - by_run["ci_lo"]
+    assert by_day["ci_hi"] - by_day["ci_lo"] > 2 * (by_run["ci_hi"] - by_run["ci_lo"])
+
+
+# ----------------------------------------------------------------- vocabulary gap
+
+
+def test_vocabulary_gap_count_matches_a_hand_built_example():
+    # One line, one half, all rows Monday midday: 4 restrictions with data (none, midday,
+    # weekday, monday) x 4 delay words = 16 cells. 7 on time (0 min), 3 very late (12 min):
+    # on_time p = 0.7 -> few 0, about_half 0, most 0.57 < β: gap.
+    # very_late p = 0.3 -> few 0.2, about_half 0: gap.
+    # slightly_late and late p = 0 -> few 1: no gap.
+    s7 = _line([0.0] * 7 + [12.0] * 3, bands=["midday"] * 10)
+    d = srq1_h11.h11(_ctx(s7)).details
+    assert d["n_cells"] == 16
+    assert d["n_gap_by_word"] == {"on_time": 4, "slightly_late": 0, "late": 0, "very_late": 4}
+    assert d["n_gap_total"] == 8
+
+
 # ----------------------------------------------------------------- 4. structural bound
 
 
-def test_restrictions_below_the_structural_share_are_counted_and_never_hold():
+def test_structural_restrictions_are_counted_and_never_coverage_ok():
     # 5 of 100 S7 arrivals are at night: |R| / n_segment = 5 % < (r1 + r2)/2 = 8.5 %.
     s7 = _line([0.0] * 100, bands=["night"] * 5 + ["midday"] * 95)
     ctx = _ctx(s7)
     rows = _rows(ctx)
     night = _find(rows, "BLS/S/S7", "time_band=night")
     assert night["structural"] and night["r_share"] == 0.05
-    assert night["coverage"] < 0.5 and not night["holds"]
+    assert night["coverage"] < 0.5 and not night["coverage_ok"]
     structural = [r for r in rows if r["structural"]]
-    assert structural and not any(r["holds"] for r in structural)
+    assert structural and not any(r["coverage_ok"] for r in structural)
     d = srq1_h11.h11(ctx).details
-    assert d["n_structural"] == len(structural) and d["n_structural_hold"] == 0
+    assert d["n_structural"] == len(structural)
+    assert d["n_structural_hold"] == sum(r["holds"] for r in structural)
     assert d["settings"]["structural_share"] == pytest.approx(0.085)
     assert _find(rows, "BLS/S/S7", "time_band=midday")["holds"]  # 95 % of the line
 
@@ -354,4 +410,5 @@ def test_sample_run_reports_h11_and_its_ablations(sample_run):
         ("beta", "0.5"), ("beta", "0.7"), ("coverage_r2", "0.1"), ("coverage_r2", "0.2"),
         ("delay_breakpoints", "-1"), ("delay_breakpoints", "+1"),
         ("evidence_ci_level", "0.9"), ("evidence_ci_level", "0.99"),
+        ("delay_words_3", "merged_late"), ("evidence_cluster", "operating_day"),
     }  # fmt: skip
