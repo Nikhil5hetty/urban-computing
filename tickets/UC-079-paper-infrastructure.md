@@ -3,7 +3,7 @@ id: UC-079
 title: "Paper infrastructure for the final results: macros, generated tables, example answers, H2.1 figure, I6 on the slides"
 epic: paper
 milestone: M4
-status: in-progress
+status: done
 owner: nikhil
 estimate_h: 5
 depends_on: [UC-076, UC-077, UC-078]   # hard: H2.1/H2.2, H1.1 CR1-t and the app's evidence rule
@@ -46,7 +46,7 @@ plus an appendix table.
 Out of scope: the paper and slide narrative, D-034, any experiment or result.
 
 ## Acceptance criteria
-- [ ] Every new macro and table is tested on synthetic results in `tests/test_export_numbers.py`.
-- [ ] A real build with a missing table source or a sample / mismatched example file exits 2.
-- [ ] `make paper-numbers` on sample results still exports with the banner; `make check` green.
-- [ ] `i6.check(ROOT / "slides") == []`; the paper and slides compile with no undefined macro.
+- [x] Every new macro and table is tested on synthetic results in `tests/test_export_numbers.py`.
+- [x] A real build with a missing table source or a sample / mismatched example file exits 2.
+- [x] `make paper-numbers` on sample results still exports with the banner; `make check` green.
+- [x] `i6.check(ROOT / "slides") == []`; the paper and slides compile with no undefined macro.
