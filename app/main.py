@@ -171,7 +171,8 @@ def _official_view(vm: dict) -> None:
 
 CHATBOT_LABEL = (
     "Apertus-8B, answers written with the official transfer rule and evidence-checked "
-    "sentences (Batch G); claims checked against the data"
+    "sentences (Batch G); checkable claims checked against the data; others marked as not "
+    "checkable"
 )
 
 

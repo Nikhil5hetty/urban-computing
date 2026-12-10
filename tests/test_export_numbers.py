@@ -568,6 +568,21 @@ def _example_file(meta: dict, sample: bool = False) -> dict:
                         answer("example_flag", 4.0, "Risky", True, [own])]}  # fmt: skip
 
 
+def _breakdown_rows(pooled: tuple) -> list[dict]:
+    """srq3(_revised)_breakdown rows: per condition a pooled row (no temperature, no seed)
+    with `pooled` = (unverifiable_rate, n_claims, n_unverifiable), plus per-temperature and
+    per-seed rows with other values that the export must ignore."""
+    rows = []
+    for condition, (rate, claims, unverifiable) in zip(exp.SRQ3_CONDITIONS, pooled, strict=True):
+        rows.append({"condition": condition, "temperature": "", "seed": "",
+                     "unverifiable_rate": rate, "n_claims": claims,
+                     "n_unverifiable": unverifiable})  # fmt: skip
+        rows += [{"condition": condition, "temperature": t, "seed": s, "unverifiable_rate": 0.1,
+                  "n_claims": 10, "n_unverifiable": 1}
+                 for t, s in (("0.0", ""), ("0.7", ""), ("0.7", "1"))]  # fmt: skip
+    return rows
+
+
 def _write_real(tmp_path: Path, drop: str | None = None, example: dict | None = None) -> tuple:
     """results.json + results/tables + quality.json in tmp_path; `drop` leaves one source out."""
     import json
@@ -607,6 +622,8 @@ def _write_real(tmp_path: Path, drop: str | None = None, example: dict | None = 
         "baseline_pincay": [{"quantifier": q, "summarizer": w, "truth": float(q == "most"),
                              "valid": "True"} for q in exp.QUANTIFIERS
                             for w in exp.DELAY_WORDS],
+        "srq3_breakdown": _breakdown_rows(((0.81, 600, 486), (0.79, 600, 474))),
+        "srq3_revised_breakdown": _breakdown_rows(((0.773, 500, 386), (0.759, 520, 395))),
     }  # fmt: skip
     for name, rows in sources.items():
         if name != drop:
@@ -675,6 +692,15 @@ def test_real_export_with_complete_results(tmp_path):
         "$-50$",
         "$+34$",
     )
+    # SRQ3: unverifiable-claim share per condition, pooled rows only (UC-082)
+    assert (m["SrqthreeStatsOnlyUnverifiablePct"], m["SrqthreeFuzzyGroundedUnverifiablePct"]) == (
+        "81\\%",
+        "79\\%",
+    )
+    assert (m["SrqthreeStatsOnlyNUnverifiable"], m["SrqthreeStatsOnlyNClaims"]) == ("486", "600")
+    assert m["SrqthreeRevisedStatsOnlyUnverifiablePct"] == "77\\%"
+    assert m["SrqthreeRevisedFuzzyGroundedUnverifiablePct"] == "76\\%"
+    assert m["SrqthreeRevisedFuzzyGroundedNUnverifiable"] == "395"
     # config
     assert m["CoverageStructuralBoundPct"] == "8.5\\%" and m["CoverageThreshold"] == "0.50"
     # example answers (text escaped for TeX; ranges as in the app's caption)
@@ -722,6 +748,8 @@ def test_real_export_with_complete_results(tmp_path):
         ("srq2_official_cells", "srq2_official_cells.csv"),
         ("srq2_official_pairs", "srq2_official_pairs.csv"),
         ("baseline_pincay", "baseline_pincay.tex"),
+        ("srq3_breakdown", "tables/srq3_breakdown.csv"),
+        ("srq3_revised_breakdown", "tables/srq3_revised_breakdown.csv"),
         ("example_answers", "example_answers.json missing"),
         ("quality", "make data-quality"),
     ],
