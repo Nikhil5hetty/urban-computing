@@ -19,8 +19,9 @@ AppTest = pytest.importorskip("streamlit.testing.v1").AppTest
 APP = Path(__file__).resolve().parents[1] / "app" / "main.py"
 PARAMS = {"hub": "Zürich HB", "arr_line": "IC1", "time_band": "morning_peak", "day": "all",
           "margin": "8"}  # fmt: skip
-# A bound has one decimal below 1 % and is an integer otherwise (UC-083): "0.7–0.9 %", "3–9 %".
-BOUND = r"(?:0\.\d|[1-9]\d*)"
+# A bound is "0" if exactly 0, one decimal below 1 %, an integer otherwise (UC-083): "0–14 %",
+# "0.7–0.9 %", "3–9 %".
+BOUND = r"(?:0|0\.\d|[1-9]\d*)"
 CAPTION = re.compile(rf"^based on \d+ observations, holds over 95 % range {BOUND}–{BOUND} %$")
 
 
@@ -43,8 +44,8 @@ def test_answer_view_shows_rules_and_evidence_captions_without_coverage(monkeypa
     evidence = [c for c in captions if "holds over" in c]
     assert evidence and all(CAPTION.match(c) for c in evidence), evidence
     assert not any("coverage" in c for c in evidence)
-    # the fixture's lower bound is 0 %: one decimal, not the integer "0" (UC-083)
-    assert any("range 0.0–" in c for c in evidence), evidence
+    # an exact 0 % lower bound shows as 0 (UC-083): "range 0–14 %" on the fixture
+    assert any("range 0–" in c for c in evidence), evidence
 
 
 def test_chatbot_view_shows_the_revised_label(monkeypatch):

@@ -20,12 +20,12 @@ realdata: false
 Evidence ranges round both bounds to integer percent, so 0.66–0.86 % is shown as
 "range 1–1 %" (Batch G, example sentence "few of the arrivals at Bern are very late"). Rule
 (Nikhil, 10 Dec 2026): each bound with one decimal if it is below 1 %, otherwise as an integer
-("0.7–0.9 %", "3–9 %", "0.4–2 %"), with one function wherever a range is shown: the app's
+("0.7–0.9 %", "3–9 %", "0.4–2 %"); an exact 0 as "0" ("0–14 %", Nikhil, 10 Dec 2026), with one function wherever a range is shown: the app's
 answer view (`render.answer_view_model`) and the paper's `\Example…Range` macros. Needed
 before the G8 screenshots.
 
 ## Acceptance criteria
-- [x] `render.percent_range` formats the three examples above; `answer_view_model`
+- [x] `render.percent_range` formats the three examples above and an exact 0 as "0"; `answer_view_model`
       (evidence_text, evidence_caption) and `export_paper_numbers` (`\Example…Range`, "--" as
       the dash) use it (tests; I6 passes).
 - [x] The app smoke test accepts only the new format and sees a one-decimal bound on the

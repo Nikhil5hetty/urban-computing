@@ -78,8 +78,11 @@ EVIDENCE_NOTE = "Sentences are shown only if the data backs them (H1.1 evidence 
 def percent_bound(share: float) -> str:
     """One bound of an evidence range: share in [0, 1] -> percent text without the sign.
 
-    One decimal below 1 % ("0.7"), otherwise an integer ("3", "12"). The test is on the
-    value rounded to one decimal, so 0.996 % gives "1", not "1.0" (UC-083)."""
+    An exact 0 as "0" ("0–14"), other values below 1 % with one decimal ("0.7"), otherwise
+    an integer ("3", "12"). The test is on the value rounded to one decimal, so 0.996 % gives
+    "1", not "1.0" (UC-083)."""
+    if share == 0:
+        return "0"
     value = 100 * share
     return f"{value:.1f}" if round(value, 1) < 1 else f"{value:.0f}"
 

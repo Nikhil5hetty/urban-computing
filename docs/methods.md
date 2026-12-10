@@ -544,9 +544,10 @@ sentence, which is the decision's own sentence and does not change) are selected
   Coverage is not a filter; it stays in the Explanation data, and the app's caption for an
   evidence sentence shows its truth and "based on n observations, holds over 95 % range
   3–9 %" (no coverage), under the note "Sentences are shown only if the data backs them
-  (H1.1 evidence check)". Each bound is shown in percent with one decimal below 1 % and as an
-  integer otherwise ("0.7–0.9 %", "3–9 %", "0.4–2 %"; `render.percent_range`, UC-083); the
-  paper's example macros use the same function. Every such Explanation carries its
+  (H1.1 evidence check)". Each bound is shown in percent: an exact 0 as "0", other bounds
+  below 1 % with one decimal, otherwise as an integer ("0–14 %", "0.7–0.9 %", "3–9 %",
+  "0.4–2 %"; `render.percent_range`, UC-083); the paper's example macros use the same
+  function. Every such Explanation carries its
   `evidence` (interval, level, lo, hi, v_low, G, zero_variation), and the Answer its
   `explanation_rule`.
 - At a hub a train run arrives once per day, so the train-run clustering of this check is

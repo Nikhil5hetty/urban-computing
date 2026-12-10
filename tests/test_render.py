@@ -277,7 +277,9 @@ def test_own_sentences_for_the_official_side_by_side():
         (0.0066, 0.0086, "0.7–0.9"),  # was "1–1 %" (Batch G example sentence "very late")
         (0.031, 0.0904, "3–9"),
         (0.004, 0.02, "0.4–2"),
-        (0.0, 0.009, "0.0–0.9"),
+        (0.0, 0.009, "0–0.9"),  # an exact 0 is "0"
+        (0.0, 0.14, "0–14"),
+        (0.000001, 0.005, "0.0–0.5"),  # a tiny positive bound keeps one decimal
         (0.00996, 0.124, "1–12"),  # 0.996 % rounds to 1.0: an integer, not "1.0"
     ],
 )
