@@ -1,13 +1,14 @@
-% UC-073: Seminar slide deck. Build: cd slides && tectonic main.tex
-% Every result number is copied (rounded) from results/REPORT.md of the real-data run
-% (5 Dec 2026). Screenshots: ../paper/figures/app_*.png (real data, question q0003).
-\documentclass[aspectratio=169,11pt]{beamer}
+% UC-073: Seminar slide deck. Build: make paper-numbers, then cd slides && tectonic main.tex
+% Every result number comes from a macro of ../paper/numbers.tex (invariant I6 also checks
+% this deck, UC-079). Screenshots: ../paper/figures/app_*.png (real data, question q0003).
+\documentclass[11pt,aspectratio=169]{beamer}
 \usetheme{default}
 \usecolortheme{beaver}
 \setbeamertemplate{navigation symbols}{}
 \setbeamertemplate{footline}[frame number]
 \usepackage{booktabs}
 \graphicspath{{../paper/figures/}}
+\input{../paper/numbers}  % generated: make paper-numbers (results/results.json)
 
 \title{Can I Trust My Connection?}
 \subtitle{Fuzzy linguistic summaries as the explainable core of a\\
@@ -57,13 +58,13 @@ Swiss public-transport assistant}
 \begin{frame}{Why Computing with Words?}
   \begin{itemize}
     \item \textbf{Fuzzy linguistic summaries}: ``\emph{few} of your connections at Bern are
-      \emph{missed}'', with a truth value in $[0,1]$ computed from the data
+      \emph{missed}'', with a truth value in $[0, 1]$ computed from the data
     \item Vague words (\emph{few}, \emph{about half}, \emph{most}, \emph{slightly late})
       hold \emph{to a degree} --- like for a commuter
     \item \textbf{One truth computation} gives both the decision word
       (\emph{safe} / \emph{at risk} / \emph{risky}) and its explanation
       \\$\Rightarrow$ the explanation is faithful by construction
-    \item Every stated truth is recomputed from the data (invariant I4: pass)
+    \item Every stated truth is recomputed from the data (invariant I4: \IfourStatus)
     \item Quality measures (Hudec): coverage and regional quality
   \end{itemize}
 \end{frame}
@@ -89,14 +90,14 @@ Swiss public-transport assistant}
 
 \begin{frame}{SRQ1: Is the answer about my trip?}
   \begin{itemize}
-    \item \textbf{H1a} (supported): \textbf{98\,\%} of valid restricted summaries fail
+    \item \textbf{H1a} (\HoneaVerdict): \textbf{\HoneaPointPct} of valid restricted summaries fail
       Hudec's coverage condition --- the local sentences about \emph{my} line are ranked
       down by a network-wide quality measure
-    \item \textbf{H1b} (supported): \textbf{7} masking cases in both halves of the period,
+    \item \textbf{H1b} (\HonebVerdict): \textbf{\HonebValue} masking cases in both halves of the period,
       e.g.\ network: ``\emph{most} arrivals are on time'' vs.\ R36: ``\emph{about half} of
       the R36 arrivals are on time''
-    \item \textbf{H1c} (supported): ranking by quality instead of validity changes the
-      top-20 (Kendall $\tau = -0.75$, $p = 0.001$; the validity list is saturated:
+    \item \textbf{H1c} (\HonecVerdict): ranking by quality instead of validity changes the
+      top-20 (Kendall $\tau$ = \HonecPoint, $p$ \HonecP; the validity list is saturated:
       many summaries are tied at its cutoff)
   \end{itemize}
   \vspace{0.5em}
@@ -105,11 +106,11 @@ Swiss public-transport assistant}
 
 \begin{frame}{SRQ2: At risk for whom?}
   \begin{itemize}
-    \item \textbf{H2a} (supported): the official 3-minute view and the passenger's
-      margin-based view give a different verdict in \textbf{42\,\%} of question cells
-      (95\,\% CI 38--46\,\%)
-    \item \textbf{H2b} (supported): flips are \textbf{12 percentage points} more frequent
-      for short margins ($\le 4$ min) than for long ones ($\ge 6$ min), $p = 0.015$
+    \item \textbf{H2a} (\HtwoaVerdict): the official 3-minute view and the passenger's
+      margin-based view give a different verdict in \textbf{\HtwoaPointPct} of question cells
+      (\CILevel{} CI \HtwoaCIPct)
+    \item \textbf{H2b} (\HtwobVerdict): flips are \textbf{\HtwobPointPp{} percentage points} more frequent
+      for short margins ($\le 4$ min) than for long ones ($\ge 6$ min), $p$ = \HtwobP
     \item Both directions occur: officially \emph{safe} but \emph{at risk} for a 4-minute
       change; officially \emph{at risk} but \emph{safe} with 10 minutes
   \end{itemize}
@@ -119,13 +120,13 @@ Swiss public-transport assistant}
 
 \begin{frame}{SRQ3: Can I trust the chatbot?}
   \begin{itemize}
-    \item \textbf{H3a} (supported): with statistics only, \textbf{65\,\%} of checkable
-      quantified claims are fuzzily false (95\,\% CI 62--68\,\%)
-    \item \textbf{H3b} (supported): grounding the prompt in the fuzzy sentences lowers the
-      false share by \textbf{50 percentage points} ($p < 10^{-12}$)
-    \item \textbf{H3c} (inconclusive): the crisp and the fuzzy checker disagree on
-      \textbf{4.2\,\%} of claims (95\,\% CI 3.5--5.1\,\%), between the pre-registered
-      bounds of 2\,\% and 10\,\%
+    \item \textbf{H3a} (\HthreeaVerdict): with statistics only, \textbf{\HthreeaPointPct} of checkable
+      quantified claims are fuzzily false (\CILevel{} CI \HthreeaCIPct)
+    \item \textbf{H3b} (\HthreebVerdict): grounding the prompt in the fuzzy sentences changes the
+      false share by \textbf{\HthreebPointPp{} percentage points} ($p$ \HthreebP)
+    \item \textbf{H3c} (\HthreecVerdict): the crisp and the fuzzy checker disagree on
+      \textbf{\HthreecPointPct} of claims (\CILevel{} CI \HthreecCIPct), between the
+      pre-registered bounds
   \end{itemize}
   \vspace{0.5em}
   $\Rightarrow$ The truth computation can audit text it did not write.
@@ -137,14 +138,14 @@ Swiss public-transport assistant}
     \toprule
     SRQ & Hypothesis & Estimate & Verdict \\
     \midrule
-    1 & H1a low coverage of valid local summaries & 98\,\% & supported \\
-    1 & H1b masking cases & 7 & supported \\
-    1 & H1c ranking changes (Kendall $\tau$, many ties) & $-0.75$ & supported \\
-    2 & H2a official vs.\ personal verdict differ & 42\,\% & supported \\
-    2 & H2b more flips at short margins & $+12$ pp & supported \\
-    3 & H3a false claims, statistics only & 65\,\% & supported \\
-    3 & H3b grounding lowers false share & $-50$ pp & supported \\
-    3 & H3c crisp vs.\ fuzzy checker disagree & 4.2\,\% & inconclusive \\
+    1 & H1a low coverage of valid local summaries & \HoneaPointPct & \HoneaVerdict \\
+    1 & H1b masking cases & \HonebValue & \HonebVerdict \\
+    1 & H1c ranking changes (Kendall $\tau$, many ties) & \HonecPoint & \HonecVerdict \\
+    2 & H2a official vs.\ personal verdict differ & \HtwoaPointPct & \HtwoaVerdict \\
+    2 & H2b more flips at short margins & \HtwobPointPp{} pp & \HtwobVerdict \\
+    3 & H3a false claims, statistics only & \HthreeaPointPct & \HthreeaVerdict \\
+    3 & H3b grounding changes false share & \HthreebPointPp{} pp & \HthreebVerdict \\
+    3 & H3c crisp vs.\ fuzzy checker disagree & \HthreecPointPct & \HthreecVerdict \\
     \bottomrule
   \end{tabular}
 \end{frame}

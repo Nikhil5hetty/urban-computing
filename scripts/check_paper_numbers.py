@@ -3,14 +3,15 @@
 
 Fails (exit 1) if, in paper/**/*.tex outside paper/numbers.tex and paper/tables/, there is
 - a digit sequence with a decimal point (`0.74`, `.5`, `3,5`), or
-- a percentage (`52\\%`, `52 percent`, `52 per cent`).
-LaTeX comments are ignored; escaped percent signs (`\\%`) are not comments. A number quoted
+- a percentage (`52\\%`, `52\\,\\%`, `52 percent`, `52 per cent`).
+LaTeX comments and TeX lengths (`0.48\\textwidth`, `0.5em`) are ignored;
+escaped percent signs (`\\%`) are not comments. A number quoted
 from cited literature is wrapped in `\\citednum{...}` (defined in main.tex) and skipped.
 Plain integers (years, "3-minute rule", counts like "38 trains") are out of scope for the
 checker and must be caught in review (paper/README.md).
 
     python3 scripts/check_paper_numbers.py            # checks paper/
-    python3 scripts/check_paper_numbers.py --paper-dir some/dir
+    python3 scripts/check_paper_numbers.py --paper-dir slides   # the slide deck (UC-079)
 """
 
 from __future__ import annotations
@@ -26,9 +27,18 @@ PAPER_DIR = ROOT / "paper"
 ALLOWED_FILES = ("numbers.tex",)  # relative to the paper dir
 ALLOWED_DIRS = ("tables",)
 DECIMAL = re.compile(r"(?<![\w.])\d*[.,]\d+(?![\w])|(?<![\w.])\d+[.,]\d+")
-PERCENT = re.compile(r"(?<![\w.,])\d+(?:[.,]\d+)?\s*(?:\\%|percent\b|per\s*cent\b)", re.IGNORECASE)
+# A thin space or tie between number and sign (`95\\,\\%`, `95~\\%`) is still a percentage.
+PERCENT = re.compile(
+    r"(?<![\w.,])\d+(?:[.,]\d+)?\s*(?:\\,|~|\\ )?\s*(?:\\%|percent\b|per\s*cent\b)",
+    re.IGNORECASE,
+)
 _COMMENT = re.compile(r"(?<!\\)%.*$")
 _CITEDNUM = re.compile(r"\\citednum\{[^{}]*\}")
+# A TeX length (`0.48\\textwidth`, `0.5em`) is layout, not a result (UC-079, slides).
+_DIMEN = re.compile(
+    r"(?<![\w.])\d*\.\d+\s*(?:em|ex|pt|bp|cm|mm|in|\\(?:text|line|column)width|\\textheight)"
+    r"(?![A-Za-z])"
+)
 
 
 @dataclass(frozen=True)
@@ -53,7 +63,7 @@ def check(paper_dir: Path = PAPER_DIR) -> list[Violation]:
         if _allowed(rel):
             continue
         for i, raw in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
-            line = _CITEDNUM.sub(" ", _COMMENT.sub("", raw))
+            line = _DIMEN.sub(" ", _CITEDNUM.sub(" ", _COMMENT.sub("", raw)))
             hits = {m.span(): m.group(0) for m in PERCENT.finditer(line)}
             for m in DECIMAL.finditer(line):  # a decimal inside a percentage is one hit
                 if not any(a <= m.start() < b for a, b in hits):

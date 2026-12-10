@@ -1,0 +1,2 @@
+{"hub":"Bern","arr_line":"IR35","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"evening_peak","weekday_group":"all","margin_min":7.0,"question_id":"example_main"}
+{"hub":"Bern","arr_line":"IR35","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"evening_peak","weekday_group":"all","margin_min":4.0,"question_id":"example_flag"}
