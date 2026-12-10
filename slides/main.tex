@@ -121,8 +121,8 @@ Swiss public-transport assistant}
 \begin{frame}{SRQ3: Can I trust the chatbot?}
   \begin{itemize}
     \item Claims that can be checked are checked; causal claims are marked as not checkable.
-      Not checkable: \textbf{\SrqthreeStatsOnlyUnverifiablePct} of the claims with statistics
-      only, \textbf{\SrqthreeFuzzyGroundedUnverifiablePct} with fuzzy grounding
+      Not checkable: \textbf{\SrqthreeRevisedStatsOnlyUnverifiablePct} of the claims with
+      statistics only, \textbf{\SrqthreeRevisedFuzzyGroundedUnverifiablePct} with fuzzy grounding
     \item \textbf{H3a} (\HthreeaVerdict): with statistics only, \textbf{\HthreeaPointPct} of checkable
       quantified claims are fuzzily false (\CILevel{} CI \HthreeaCIPct)
     \item \textbf{H3b} (\HthreebVerdict): grounding the prompt in the fuzzy sentences changes the
@@ -159,8 +159,9 @@ Swiss public-transport assistant}
   \raggedright
   \begin{itemize}
     \item Answer, official view and chatbot view for the same question
-    \item The chatbot view shows the stored model answer and checks each claim; here the
-      model put \emph{late} in the restriction field, so its claim cannot be checked
+    \item The chatbot view shows the stored model answer and checks each claim that can be
+      checked; causal claims are marked as not checkable. Here the model put \emph{late} in
+      the restriction field, so its claim cannot be checked
     \item No language model is called at run time:
       \texttt{uv run streamlit run app/main.py}
   \end{itemize}
@@ -183,7 +184,8 @@ Swiss public-transport assistant}
       citizen-facing assistant: decision and explanation from one truth computation
     \item Answers must be about \textbf{my trip}: network-wide quality and the official
       3-minute view often miss it
-    \item The same truth computation \textbf{audits chatbot text}; grounding the model in
+    \item The same truth computation \textbf{audits the checkable claims of chatbot text};
+      grounding the model in
       fuzzy sentences makes its claims far less often false
   \end{itemize}
   \vspace{1.5em}

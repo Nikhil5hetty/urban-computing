@@ -47,6 +47,7 @@ def test_chatbot_view_shows_the_revised_label(monkeypatch):
     captions = _run(monkeypatch, "chatbot")
     assert (
         "Apertus-8B, answers written with the official transfer rule and evidence-checked "
-        "sentences (Batch G); claims checked against the data"
+        "sentences (Batch G); checkable claims checked against the data; others marked as not "
+        "checkable"
     ) in captions
     assert not any("2-min" in c for c in captions)
