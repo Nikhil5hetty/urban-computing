@@ -40,8 +40,8 @@ CACHE_KEY = "srq3_revised_runs"
 
 
 def _sample_runs(ctx: Context) -> _StudyRuns:
-    """Mock revised runs on the fixture: the official cells (as srq2_official, never the real
-    question file) sampled like `make questions-llm`, plus the example questions."""
+    """Mock revised runs on the fixture: all official cells (as srq2_official, never the real
+    question file), plus the example questions, like `make questions-llm`."""
     from urban_computing.evaluation.srq2_official import _sample_questions, official_inputs
 
     _, annotated, config, *_ = official_inputs(ctx)
@@ -50,9 +50,7 @@ def _sample_runs(ctx: Context) -> _StudyRuns:
     official = config["connections"]["official"]
     buffers = [q.margin_min - cell_minimum(q, official)[0] for q in cells]
     settings = ctx.config["llm"]
-    questions, _ = llm_questions(
-        cells, buffers, _examples(ctx.config), int(settings.get("n_questions", 120)), ctx.seed
-    )
+    questions, _ = llm_questions(cells, _examples(ctx.config), buffers)
     with TemporaryDirectory(dir=ctx.paths["interim_dir"]) as scratch:
         question_path = Path(scratch) / "questions_llm_revised.jsonl"
         output_dir = Path(scratch) / "llm-mock-revised"

@@ -146,8 +146,9 @@ is repeated on them. Same model, revision, conditions, temperatures, seeds and
 the default; `--rules preregistered` reproduces Batch C).
 
 - **Questions:** `eval/questions_llm_revised.jsonl` (`make questions-llm`; committed with its
-  manifest): 120 questions from `eval/questions_official.jsonl`, 8 per hub × buffer, plus the
-  example questions `example_main` and `example_flag` of `eval/examples.jsonl`.
+  manifest): all 450 questions of `eval/questions_official.jsonl` plus the example questions
+  `example_main` and `example_flag` of `eval/examples.jsonl` (452; D-034 correction, UC-081:
+  the full set, like Batch C).
 - **Prompts:** both conditions name the official minimum transfer time of the change and the
   passenger's buffer above it ("not offered" when the margin is below it). `stats_only` gives
   the Batch C arrival statistics and the connection statistics of the usable offered pairs

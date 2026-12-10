@@ -314,54 +314,29 @@ def buffers_from_manifest(questions: list[Question], manifest: dict) -> list[flo
 
 def llm_questions(
     questions: list[Question],
-    buffers: list[float],
     examples: list[Question],
-    n: int,
-    seed: int,
+    buffers: list[float] | None = None,
 ) -> tuple[list[Question], dict]:
-    """The revised language-model question set (D-034, `make questions-llm`): `n` questions
-    drawn from the official question set, stratified by (hub, buffer) with equal allocation
-    (the remainder goes to the first strata in sorted order; a stratum with fewer questions
-    gives all of them and its shortfall goes to the next), seeded with `seed`, plus the
-    example questions unchanged. Returns (questions, manifest). Pure: no data needed."""
-    if len(questions) != len(buffers):
-        raise ValueError("one buffer per question is required")
-    strata: dict[tuple[str, float], list[Question]] = defaultdict(list)
-    for q, b in zip(questions, buffers, strict=True):
-        strata[(q.hub, float(b))].append(q)
-    keys = sorted(strata)
-    quota = dict.fromkeys(keys, 0)
-    remaining = min(n, len(questions))
-    while remaining:
-        open_keys = [k for k in keys if quota[k] < len(strata[k])]
-        share, extra = divmod(remaining, len(open_keys))
-        for i, k in enumerate(open_keys):
-            take = min(share + (i < extra), len(strata[k]) - quota[k])
-            quota[k] += take
-            remaining -= take
-    rng = Random(seed)
-    chosen: list[Question] = []
-    for k in keys:
-        pool = sorted(strata[k], key=lambda q: q.question_id or "")
-        chosen += sorted(rng.sample(pool, quota[k]), key=lambda q: q.question_id or "")
-    ids = [q.question_id for q in chosen] + [q.question_id for q in examples]
+    """The revised language-model question set (D-034, corrected by UC-081 on 10 Dec 2026):
+    every official question in file order, then the example questions, unchanged; no
+    sampling, for parity with Batch C, which answered all of eval/questions.jsonl. `buffers`
+    (one per official question, `buffers_from_manifest`) only adds descriptive counts per hub
+    x buffer to the manifest. Returns (questions, manifest). Pure: no data needed."""
+    ids = [q.question_id for q in questions] + [q.question_id for q in examples]
     if None in ids or len(set(ids)) != len(ids):
-        raise ValueError("question ids must be present and unique (sample + examples)")
+        raise ValueError("question ids must be present and unique (official + examples)")
     manifest = {
-        "seed": seed,
-        "n_requested": n,
-        "n_sampled": len(chosen),
+        "n_official": len(questions),
         "n_examples": len(examples),
-        "n_questions": len(chosen) + len(examples),
+        "n_questions": len(questions) + len(examples),
         "examples": [q.question_id for q in examples],
-        "strata": [
-            {
-                "hub": hub,
-                "buffer_min": b,
-                "n_available": len(strata[(hub, b)]),
-                "n": quota[(hub, b)],
-            }
-            for hub, b in keys
-        ],  # fmt: skip
     }
-    return chosen + list(examples), manifest
+    if buffers is not None:
+        if len(buffers) != len(questions):
+            raise ValueError("one buffer per official question is required")
+        counts: dict[tuple[str, float], int] = defaultdict(int)
+        for q, b in zip(questions, buffers, strict=True):
+            counts[(q.hub, float(b))] += 1
+        manifest["strata"] = [{"hub": hub, "buffer_min": b, "n": n}
+                              for (hub, b), n in sorted(counts.items())]  # fmt: skip
+    return list(questions) + list(examples), manifest

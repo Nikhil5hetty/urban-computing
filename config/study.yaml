@@ -78,8 +78,7 @@ llm:
   conditions: [stats_only, fuzzy_grounded]       # query_tool is stretch (UC-043)
   # D-034 (UC-080): revised = prompts on the official transfer rule with evidence-selected
   # sentences (Batch G, data/interim/llm_revised/); preregistered = Batch C (data/interim/llm/).
-  rules: revised
-  n_questions: 120                  # revised question set: sampled from eval/questions_official.jsonl (D-034)
+  rules: revised                    # revised questions: all of eval/questions_official.jsonl + examples (D-034, UC-081)
 
 evaluation:
   hypotheses_file: eval/hypotheses.yaml

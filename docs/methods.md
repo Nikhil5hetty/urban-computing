@@ -730,11 +730,11 @@ and H33 (paper "H3.1"-"H3.3", `evaluation/srq3_revised.py`) apply the same metri
 decision rules and greedy-determinism handling (D-031) to the revised language-model run
 (Batch G, `llm.rules: revised`).
 
-- **Questions** `eval/questions_llm_revised.jsonl` (`make questions-llm`, no data needed):
-  `llm.n_questions` = 120 questions drawn with `study.seed` from `eval/questions_official.jsonl`,
-  stratified by hub × buffer above the official minimum (5 buffers × 3 hubs = 15 strata, 8
-  each; the buffer of each question is read from `eval/questions_official_manifest.json`), plus
-  the two example questions of `eval/examples.jsonl`, unchanged.
+- **Questions** `eval/questions_llm_revised.jsonl` (`make questions-llm`, no data needed): all
+  450 questions of `eval/questions_official.jsonl` in file order plus the two example questions
+  of `eval/examples.jsonl`, unchanged (452; D-034 correction of 10 Dec 2026, UC-081: parity with
+  Batch C, which answered all of eval/questions.jsonl). The manifest counts the questions per
+  hub × buffer above the official minimum (30 each, from `eval/questions_official_manifest.json`).
 - **Prompts** (`llm/prompts.py`, `runner._prompt_renderer(..., rules="revised")`): the official
   minimum T_cell of the change and the passenger's buffer m − T_cell ("not offered" if m <
   T_cell). `stats_only`: the same arrival statistics as Batch C; `n_connections` and
