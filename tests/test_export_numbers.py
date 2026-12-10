@@ -398,6 +398,32 @@ def test_h21_h22_macros_for_the_post_hoc_srq2_realignment():
     assert m["HtwotwoFlipRateLargePct"] == "11\\%"
 
 
+def test_h31_h33_macros_for_the_post_hoc_srq3_on_the_revised_rules():
+    """UC-080 (D-034): H31-H33 ("H3.1"-"H3.3") export the details keys of H3a-H3c."""
+    for new, old in (("H31", "H3a"), ("H32", "H3b"), ("H33", "H3c")):
+        assert exp.HYPOTHESIS_DETAILS[new] == exp.HYPOTHESIS_DETAILS[old]
+    hyps = {**SAMPLE["hypotheses"],
+            "H31": {"point": 0.4, "ci_low": 0.35, "ci_high": 0.45, "verdict": "supported",
+                    "details": {"n_outputs": 244, "n_claims": 600, "n_unverifiable": 300,
+                                "unverifiable_rate": 0.5}},
+            "H32": {"point": -0.21, "p": 0.0001, "verdict": "supported",
+                    "details": {"n_paired_questions": 120, "wilcoxon_p": 0.002}},
+            "H33": {"point": 0.05, "ci_low": 0.04, "ci_high": 0.06, "verdict": "inconclusive",
+                    "details": {"n_compared": 500, "n_disagreements": 25,
+                                "crisp_false_fuzzy_true": 5,
+                                "crisp_true_fuzzy_false": 20}}}  # fmt: skip
+    m = _macros(exp.render({**SAMPLE, "hypotheses": hyps}))
+    assert (m["HthreeonePointPct"], m["HthreeoneCIPct"]) == ("40\\%", "[35\\%, 45\\%]")
+    assert m["HthreeoneNOutputs"] == "244" and m["HthreeoneUnverifiableRatePct"] == "50\\%"
+    assert (m["HthreetwoP"], m["HthreetwoWilcoxonP"]) == ("$<$ 0.001", "0.002")
+    assert m["HthreethreePointPct"] == "5.0\\%" and m["HthreethreeVerdict"] == "inconclusive"
+    sink = exp.result_tables({"hypotheses": hyps}, None, CONFIG_FOR_TABLES)
+    assert _macros("\n".join(sink.lines))["HthreetwoPointPp"] == "$-21$"
+
+
+CONFIG_FOR_TABLES = yaml.safe_load((ROOT / "config" / "study.yaml").read_text())
+
+
 @pytest.mark.parametrize(("key", "suffix"), [("n_low_coverage", "NLowCoverage"), ("r1", "Rone"),
                                              ("wilcoxon_p", "WilcoxonP")])  # fmt: skip
 def test_camel_macro_suffix(key, suffix):

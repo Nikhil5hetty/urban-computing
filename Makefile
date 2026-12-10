@@ -1,7 +1,7 @@
 # One entry point for humans and coding agents. Every ticket's tests run under `make check`.
 .PHONY: install check lint test test-realdata eval eval-sample board-dry-run clean-results \
 	realdata-status data-download data-verify data-ingest data-quality data-arrivals \
-	data-connections data-transfer-times mine questions questions-official llm-collect ablations \
+	data-connections data-transfer-times mine questions questions-official questions-llm llm-collect ablations \
 	paper-numbers example-answers dispatch-plan codex-next codex-loop
 
 install:
@@ -92,6 +92,10 @@ questions:
 questions-official:
 	$(call need,scripts/make_questions.py,UC-033)
 	uv run python scripts/make_questions.py --official --output eval/questions_official.jsonl
+
+# D-034 (UC-080): the revised language-model question set, from committed files only.
+questions-llm:
+	uv run python scripts/make_llm_questions.py
 
 llm-collect:
 	$(call need,scripts/collect_llm.sh,UC-040)

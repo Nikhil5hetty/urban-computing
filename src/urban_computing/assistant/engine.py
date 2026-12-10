@@ -48,7 +48,7 @@ from urban_computing.assistant.crisp import (
     crisp_answer,
     hub_stop_keys,
 )
-from urban_computing.assistant.transfer import cell_minimum, usable_mask
+from urban_computing.assistant.transfer import cell_minimum, pin_fixed, usable_mask
 from urban_computing.data.arrivals import _stop_key
 from urban_computing.fuzzy.evidence import DEFAULT_INTERVAL, evidence_interval, passes_evidence
 from urban_computing.fuzzy.miner import QUANTIFIER_TEXT, mine
@@ -357,6 +357,22 @@ def pin_qc(config: dict) -> dict:
     prompts, I4 and every experiment use it: the Batch C fuzzy_grounded prompts contained the
     Qc-selected sentences (D-032 R2, UC-078)."""
     return {**config, "assistant": {**(config.get("assistant") or {}), "explanation_rule": QC}}
+
+
+def with_app_rules(config: dict) -> dict:
+    """Copy of an official-rule `config` (`assistant.transfer.with_official`) with the
+    explanation rule the app uses: `evidence` (D-032 R2, UC-078). The app (`app_config`) and
+    invariant I4 both use it, so I4 checks exactly what the app shows (D-034)."""
+    assistant = {**(config.get("assistant") or {}), "explanation_rule": EVIDENCE}
+    return {**config, "assistant": assistant}
+
+
+def pin_preregistered(config: dict) -> dict:
+    """Copy of `config` on the pre-registered rules (D-034): the fixed 2-minute transfer rule
+    (D-009) and the Qc-selected explanation sentences (D-029). H2a, H2b, H3a-H3c, their
+    ablation rows, the Batch C prompts and the old question set (eval/questions.jsonl) use
+    it, so they stay reproducible while the defaults are the revised rules."""
+    return pin_qc(pin_fixed(config))
 
 
 def _mined(question: Question, hub_rows: pd.DataFrame, vocab: Vocabulary, config: dict) -> list:

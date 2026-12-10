@@ -128,6 +128,89 @@ Do not run `make ablations` after F3: it empties `ablations.csv` and overwrites
 `results.json` (#78). F3 must leave every entry H1a–H3c of `results.json` unchanged; H11 and
 its ablation rows change by design (D-032 R2, UC-077).
 
+## Batch G — everything on the revised rules (D-034; after UC-080 merges, and after batch F is merged)
+
+Adds H3.1–H3.3 (`H31`–`H33`) and changes I4's scope (D-034). Same machine and data as batch F
+(`data/processed/` incl. `transfer_times.json` and `hub_journeys.parquet` from F1 must exist).
+G2 needs the GPU partition; G3–G5 run on CPU. Back up the batch F results first (**never
+inside `paper/`**).
+
+| ✓ | Step | Command | Ticket | Expected output | Summary |
+|---|---|---|---|---|---|
+| [ ] | G0 backup | `cp -r results results_batchF && cp paper/numbers.tex results_batchF/numbers.tex` | — | batch F results kept outside `paper/` | |
+| [ ] | G1 questions | `make questions-llm`, then `git status --short eval/` | UC-080 | `eval/questions_llm_revised.jsonl` + `_manifest.json` reproduced byte for byte (committed in UC-080; no data needed): 122 questions, 8 per hub × buffer + `example_main`, `example_flag` | |
+| [ ] | G2 LLM run | staging check below, then `sbatch slurm/run_llm_revised.sbatch` | UC-080 | `data/interim/llm_revised/**.jsonl`: 12 tasks exit 0; 12 files × 122 question IDs; count rows per `parse_status` (`json`, `invalid_json`, `free_text`, `empty`, `no_prompt` per condition) | |
+| [ ] | G3–G5 eval, examples, numbers | one Slurm job, in this order: `make eval`, `make example-answers`, `make paper-numbers` | UC-080 / UC-079 | `results.json` with `H31`–`H33`, I4 on the new scope; `results/tables/example_answers.json` matching these results; `paper/numbers.tex`, I6 pass. Since UC-079 `make paper-numbers` fails without real example answers that match the current results | |
+| [ ] | G6 unchanged check | script below | UC-080 | H1a–H3c, H11, H21, H22, I1–I3, I5 and all their ablation rows equal batch F; I4 changes (new scope, D-034); H31–H33 and their ablation rows are new | |
+| [ ] | G7 report | `results/tables/example_answers.json`; script below | UC-080 | the example answers (badge, official-view verdict, "not offered" flag, every sentence with its range) for `example_main` and `example_flag`, and the chatbot answers of both at temperature 0 (both conditions); H31–H33 point, CI / p, verdict, `n_no_prompt`, excluded questions | |
+| [ ] | G8 screenshots | as D4 (real data) | UC-078 / UC-080 | `paper/figures/app_*.png` (Nikhil): the 7-min example for `app_answer.png` / `app_official.png`, the 4-min one where the flag is shown, the chatbot view with the Batch G label | |
+
+G2, before `sbatch` (stop and stage the model if this fails; do not submit):
+
+```sh
+export HF_HOME="$PWD/data/interim/hf-cache"
+uv run --locked --extra llm python - <<'PY'
+import yaml
+from huggingface_hub import snapshot_download
+from urban_computing.llm.runner import STUDY_CONFIG, model_revision
+s = yaml.safe_load(STUDY_CONFIG.read_text(encoding="utf-8"))["llm"]
+path = snapshot_download(s["model_id"], revision=model_revision(s), local_files_only=True)
+print("staged:", path)
+PY
+```
+
+If it raises (not in the cache), run the staging commands of docs/llm.md ("Run the study")
+first, then repeat the check. After the array: per-file row counts and `parse_status`:
+
+```sh
+python3 - <<'PY'
+import json, pathlib, collections
+c = collections.Counter()
+for p in sorted(pathlib.Path("data/interim/llm_revised").rglob("*.jsonl")):
+    rows = [json.loads(x) for x in p.read_text().splitlines() if x.strip()]
+    print(p.relative_to("data/interim/llm_revised"), len(rows))
+    c.update((p.parts[3], r["parse_status"]) for r in rows)
+print(dict(c))
+PY
+```
+
+G6:
+
+```sh
+python3 - <<'PY'
+import csv, json
+old = json.load(open("results_batchF/results.json"))
+new = json.load(open("results/results.json"))
+keys = ["H1a", "H1b", "H1c", "H2a", "H2b", "H3a", "H3b", "H3c", "H11", "H21", "H22"]
+print("changed hypotheses:", [k for k in keys if old["hypotheses"][k] != new["hypotheses"][k]])
+print("invariants:", {k: (old["invariants"].get(k), v) for k, v in new["invariants"].items()})
+print("I1-I3, I5 details equal:", all(old["invariant_details"].get(k) == new["invariant_details"].get(k)
+      for k in ("I1", "I2", "I3", "I5")))
+new_hyps = ("H31", "H32", "H33")
+rows = lambda p: [r for r in csv.DictReader(open(p)) if r["hypothesis"] not in new_hyps]
+print("old ablation rows equal:", rows("results_batchF/tables/ablations.csv") == rows("results/tables/ablations.csv"))
+for k in new_hyps:
+    h = new["hypotheses"][k]
+    print(k, h["point"], h.get("ci_low"), h.get("ci_high"), h.get("p"), h["verdict"],
+          h["details"].get("n_no_prompt"), h["details"].get("n_questions_excluded_no_prompt"))
+PY
+```
+
+G7 (chatbot answers of the examples at temperature 0):
+
+```sh
+python3 - <<'PY'
+import json, pathlib
+for p in sorted(pathlib.Path("data/interim/llm_revised").glob("*/*/0.0/1.jsonl")):
+    for r in map(json.loads, p.read_text().splitlines()):
+        if r["question_id"] in ("example_main", "example_flag"):
+            print(p.parts[3], r["question_id"], r["parse_status"], r["raw_output"])
+PY
+```
+
+Do not run `make ablations` after G3: it empties `ablations.csv` and overwrites
+`results.json` (#78).
+
 ## Rules
 
 - Never edit `data/raw/`. If a step fails because of the data, open an issue with the

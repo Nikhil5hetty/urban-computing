@@ -124,6 +124,7 @@ def test_runner_uses_both_evidence_sources_and_resume(questions_path, tmp_path, 
     config["connections"]["hub_stop_ids"] = {"Olten": ["8500218"]}
     revision = "a" * 40
     config["llm"]["model_revision"] = revision
+    config["llm"]["rules"] = "preregistered"  # Batch C prompts (D-034: the default is revised)
     config_path = tmp_path / "study.yaml"
     config_path.write_text(yaml.safe_dump(config), encoding="utf-8")
     monkeypatch.setattr(runner, "STUDY_CONFIG", config_path)

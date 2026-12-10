@@ -20,6 +20,7 @@ from urban_computing.assistant.engine import (
     OWN_CONNECTIONS,
     answer,
     hub_arrivals,
+    pin_preregistered,
     verify_answer,
 )
 from urban_computing.assistant.render import EVIDENCE_NOTE, answer_view_model, evidence_text
@@ -27,7 +28,10 @@ from urban_computing.fuzzy.evidence import evidence_interval
 from urban_computing.fuzzy.vocabulary import load_vocabulary
 
 ROOT = Path(__file__).resolve().parents[1]
-CONFIG = yaml.safe_load((ROOT / "config" / "study.yaml").read_text(encoding="utf-8"))
+# The qc golden and the rule tests run on the fixed 2-min rule with Qc as the base (D-034).
+CONFIG = pin_preregistered(
+    yaml.safe_load((ROOT / "config" / "study.yaml").read_text(encoding="utf-8"))
+)
 VOCAB = load_vocabulary(ROOT / "config" / "vocabulary.yaml")
 BETA = CONFIG["mining"]["beta"]
 

@@ -121,7 +121,7 @@ def fake_experiments(monkeypatch):
     experiments = {"H1a": h1a, "H2a": h2a, "H3c": h3c}
     monkeypatch.setattr(registry, "EXPERIMENTS", experiments)
     monkeypatch.setattr(ablations, "_i4_tables", lambda ctx: ("arrivals", "connections", None))
-    monkeypatch.setattr(ablations, "_temperature_runs", lambda base, t: "runs")
+    monkeypatch.setattr(ablations, "_temperature_runs", lambda base, t, revised=False: "runs")
     return Context(_config(), True, {"vocabulary": str(VOCAB)}, 1)
 
 

@@ -96,6 +96,10 @@ def _question_set(
     """
     if rule not in ("fixed", "official"):
         raise ValueError(f"rule must be fixed or official, got {rule!r}")
+    if rule == "fixed":  # eval/questions.jsonl stays on the pre-registered rules (D-034)
+        from urban_computing.assistant.engine import pin_preregistered
+
+        config = pin_preregistered(config)
     settings = config["connections"]
     options = _margin_options(config, rule)
     margin_of = {(hub, key): margin for hub, pairs in options.items() for key, margin in pairs}
@@ -287,3 +291,77 @@ def write_questions(questions: list[Question], path: Path) -> None:
     """Write the supplied Questions in order as UTF-8 JSON Lines at path."""
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes("".join(f"{question.model_dump_json()}\n" for question in questions).encode())
+
+
+# ---------------------------------------------------------------------------- D-034 (UC-080)
+
+
+def buffers_from_manifest(questions: list[Question], manifest: dict) -> list[float]:
+    """Buffer above the official minimum of each official question, from the manifest of
+    eval/questions_official.jsonl (`strata_counts`: hub, margin_min -> buffer_min). Needs no
+    data; raises ValueError if a (hub, margin) has no or more than one buffer."""
+    by_cell: dict[tuple[str, float], set[float]] = defaultdict(set)
+    for row in manifest.get("strata_counts", []):
+        by_cell[(row["hub"], float(row["margin_min"]))].add(float(row["buffer_min"]))
+    out = []
+    for q in questions:
+        values = by_cell.get((q.hub, float(q.margin_min)), set())
+        if len(values) != 1:
+            raise ValueError(f"no unique buffer for {q.hub} at {q.margin_min:g} min: {values}")
+        out.append(next(iter(values)))
+    return out
+
+
+def llm_questions(
+    questions: list[Question],
+    buffers: list[float],
+    examples: list[Question],
+    n: int,
+    seed: int,
+) -> tuple[list[Question], dict]:
+    """The revised language-model question set (D-034, `make questions-llm`): `n` questions
+    drawn from the official question set, stratified by (hub, buffer) with equal allocation
+    (the remainder goes to the first strata in sorted order; a stratum with fewer questions
+    gives all of them and its shortfall goes to the next), seeded with `seed`, plus the
+    example questions unchanged. Returns (questions, manifest). Pure: no data needed."""
+    if len(questions) != len(buffers):
+        raise ValueError("one buffer per question is required")
+    strata: dict[tuple[str, float], list[Question]] = defaultdict(list)
+    for q, b in zip(questions, buffers, strict=True):
+        strata[(q.hub, float(b))].append(q)
+    keys = sorted(strata)
+    quota = dict.fromkeys(keys, 0)
+    remaining = min(n, len(questions))
+    while remaining:
+        open_keys = [k for k in keys if quota[k] < len(strata[k])]
+        share, extra = divmod(remaining, len(open_keys))
+        for i, k in enumerate(open_keys):
+            take = min(share + (i < extra), len(strata[k]) - quota[k])
+            quota[k] += take
+            remaining -= take
+    rng = Random(seed)
+    chosen: list[Question] = []
+    for k in keys:
+        pool = sorted(strata[k], key=lambda q: q.question_id or "")
+        chosen += sorted(rng.sample(pool, quota[k]), key=lambda q: q.question_id or "")
+    ids = [q.question_id for q in chosen] + [q.question_id for q in examples]
+    if None in ids or len(set(ids)) != len(ids):
+        raise ValueError("question ids must be present and unique (sample + examples)")
+    manifest = {
+        "seed": seed,
+        "n_requested": n,
+        "n_sampled": len(chosen),
+        "n_examples": len(examples),
+        "n_questions": len(chosen) + len(examples),
+        "examples": [q.question_id for q in examples],
+        "strata": [
+            {
+                "hub": hub,
+                "buffer_min": b,
+                "n_available": len(strata[(hub, b)]),
+                "n": quota[(hub, b)],
+            }
+            for hub, b in keys
+        ],  # fmt: skip
+    }
+    return chosen + list(examples), manifest

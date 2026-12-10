@@ -153,6 +153,54 @@ hypotheses:
     decision: D-033
     ticket: UC-076
 
+  # SRQ3 on the revised rules, POST HOC (D-034): defined 10 Dec 2026, after the H3a-H3c
+  # results (Batch D) and before the revised language-model run (REALDATA_RUNS Batch G). The
+  # model answers eval/questions_llm_revised.jsonl from prompts on the official transfer rule
+  # (D-033) with evidence-selected sentences (D-032 R2); the checkers recompute every claim
+  # with the same revised settings. Same metrics, tests and decision rules as H3a-H3c, which
+  # stay unchanged (Batch C). The paper calls them "H3.1", "H3.2", "H3.3".
+  - id: H31
+    rq: SRQ3
+    statement: >
+      On the revised rules, given only summary statistics, the LLM writes quantified claims
+      of which a substantial share is fuzzily false (truth < 0.5).
+    metric: false_share_stats_only
+    test: proportion with Wilson 95% CI (parsable claims only; unverifiable rate reported)
+    supported_if: "point >= 0.20"
+    not_supported_if: "point < 0.05"
+    post_hoc: true
+    added: 2026-12-10
+    decision: D-034
+    ticket: UC-080
+
+  - id: H32
+    rq: SRQ3
+    statement: >
+      On the revised rules, fuzzy-grounded prompting (evidence-selected sentences) lowers the
+      false share versus stats-only.
+    metric: false_share_difference
+    test: McNemar (claim slots paired by question) + Wilcoxon on per-question mean truth
+    supported_if: "point < 0 and p < 0.05"
+    not_supported_if: "p >= 0.05"
+    post_hoc: true
+    added: 2026-12-10
+    decision: D-034
+    ticket: UC-080
+
+  - id: H33
+    rq: SRQ3
+    statement: >
+      On the revised rules, a crisp checker (Stat-to-Text style) and the fuzzy checker
+      disagree on a non-trivial share of LLM claims (borderline cases).
+    metric: checker_disagreement_rate
+    test: proportion with Wilson 95% CI
+    supported_if: "point >= 0.10 and ci_low > 0.02"
+    not_supported_if: "point < 0.02"
+    post_hoc: true
+    added: 2026-12-10
+    decision: D-034
+    ticket: UC-080
+
 # Invariants: correctness gates, not hypotheses. Any failure blocks the paper numbers.
 invariants:
   - id: I1

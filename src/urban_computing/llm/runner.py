@@ -31,6 +31,9 @@ from urban_computing.llm.prompts import STUDY_CONDITIONS, render_prompt
 if TYPE_CHECKING:
     import pandas as pd
 
+PREREGISTERED, REVISED = "preregistered", "revised"  # llm.rules (D-034, UC-080)
+RULES = (PREREGISTERED, REVISED)
+NO_PROMPT = "no_prompt"  # parse_status of a revised question whose prompt cannot be built
 APERTUS_MODEL_ID = "swiss-ai/Apertus-8B-Instruct-2509"
 APERTUS_REVISION = "b946d40447b2b597999b9c86d44bee0b452c919f"
 _MOCK_TEXT = "Few connections are missed."
@@ -44,6 +47,16 @@ def model_revision(settings: dict) -> str:
     if not isinstance(revision, str) or not re.fullmatch(r"[0-9a-f]{40}", revision):
         raise ValueError(f"llm.model_revision must be a full commit hash for {model_id!r}")
     return revision
+
+
+def llm_rules(config: dict, rules: str | None = None) -> str:
+    """`rules` if given, else `llm.rules` ("preregistered" when the key is missing): which
+    rules the prompts are built with (D-034). preregistered = Batch C (fixed 2-minute rule,
+    Qc-selected sentences); revised = official transfer rule, evidence-selected sentences."""
+    value = rules or (config.get("llm") or {}).get("rules", PREREGISTERED)
+    if value not in RULES:
+        raise ValueError(f"llm rules must be one of {RULES}, got {value!r}")
+    return value
 
 
 def _read_questions(questions_path: Path, config: dict) -> dict[str, Question]:
@@ -62,23 +75,12 @@ def _read_questions(questions_path: Path, config: dict) -> dict[str, Question]:
     return questions
 
 
-def _stats(
-    question: Question, arrivals: pd.DataFrame, pairs: pd.DataFrame, config: dict
-) -> dict[str, float | int | None]:
-    import numpy as np
-
+def _arrival_stats(question: Question, arrivals: pd.DataFrame, config: dict) -> dict:
     from urban_computing.assistant.crisp import _segment
-    from urban_computing.assistant.engine import connection_segment, personal_slack
 
     arrivals, _ = _segment(question, arrivals, config)
     delay = arrivals["delay_min"]
     punctual_threshold = float(config["crisp_baseline"]["punctual_threshold_minutes"])
-    slack = personal_slack(
-        connection_segment(question, pairs),
-        question.margin_min,
-        float(config["connections"]["min_transfer_minutes_default"]),
-    )
-    known_slack = slack[~np.isnan(slack)]
     return {
         "n": len(delay),
         "mean_delay_min": float(delay.mean()) if len(delay) else None,
@@ -88,8 +90,50 @@ def _stats(
         "share_at_or_above_threshold": (
             float((delay >= punctual_threshold).mean()) if len(delay) else None
         ),
+    }
+
+
+def _slack_stats(slack) -> dict:
+    import numpy as np
+
+    known_slack = slack[~np.isnan(slack)]
+    return {
         "n_connections": len(known_slack),
         "share_missed": float((known_slack < 0).mean()) if len(known_slack) else None,
+    }
+
+
+def _stats(
+    question: Question, arrivals: pd.DataFrame, pairs: pd.DataFrame, config: dict
+) -> dict[str, float | int | None]:
+    """Batch C (preregistered) statistics: slack with the fixed minimum transfer time."""
+    from urban_computing.assistant.engine import connection_segment, personal_slack
+
+    slack = personal_slack(
+        connection_segment(question, pairs),
+        question.margin_min,
+        float(config["connections"]["min_transfer_minutes_default"]),
+    )
+    return {**_arrival_stats(question, arrivals, config), **_slack_stats(slack)}
+
+
+def _stats_revised(
+    question: Question, arrivals: pd.DataFrame, annotated: pd.DataFrame, config: dict
+) -> dict[str, float | int | None]:
+    """Revised statistics (D-034): the same arrival statistics; connections are the usable
+    offered pairs (T_pair <= margin) with slack against each pair's official minimum T_pair
+    (D-033), plus the cell's official minimum and the passenger's buffer above it."""
+    from urban_computing.assistant.engine import official_segment, personal_slack
+    from urban_computing.assistant.transfer import cell_minimum
+
+    seg = official_segment(question, annotated)
+    slack = personal_slack(seg, question.margin_min, seg["t_pair"].to_numpy(dtype="float64"))
+    t_cell, _, _ = cell_minimum(question, config["connections"]["official"])
+    return {
+        **_arrival_stats(question, arrivals, config),
+        **_slack_stats(slack),
+        "official_min_transfer_min": float(t_cell),
+        "buffer_min": question.margin_min - float(t_cell),
     }
 
 
@@ -126,15 +170,24 @@ def _mock_prompt(question: Question, *, condition: str, config: dict) -> str:
     return render_prompt(condition, question, answer=answer)
 
 
-def _prompt_renderer(condition: str, config: dict) -> Callable[[Question], str]:
+def _prompt_renderer(
+    condition: str, config: dict, rules: str = PREREGISTERED
+) -> Callable[[Question], str]:
+    """Prompt builder on the processed tables. `rules` "preregistered" (Batch C: fixed
+    2-minute rule, Qc-selected sentences, pinned) or "revised" (D-034: official transfer
+    times from data/processed/transfer_times.json and hub_journeys.parquet, evidence-selected
+    sentences with their ranges, the official minimum and the buffer in the prompt)."""
     import pandas as pd
 
     from urban_computing.assistant import engine
-    from urban_computing.assistant.engine import pin_qc
-    from urban_computing.assistant.transfer import pin_fixed
+    from urban_computing.assistant.engine import pin_preregistered, with_app_rules
+    from urban_computing.assistant.transfer import with_official
     from urban_computing.data.connections import _hub_ids
+    from urban_computing.data.transfer_times import load_transfer_times
     from urban_computing.fuzzy.vocabulary import load_vocabulary
 
+    if rules not in RULES:
+        raise ValueError(f"llm rules must be one of {RULES}, got {rules!r}")
     data = config["data"]
     processed = Path(data["processed_dir"])
     arrivals = pd.read_parquet(processed / "arrivals.parquet")
@@ -143,16 +196,31 @@ def _prompt_renderer(condition: str, config: dict) -> Callable[[Question], str]:
     if not settings.get("hub_stop_ids"):
         atlas = Path(data["service_points_dir"]) / "actual-date-swiss-service-point.csv"
         settings["hub_stop_ids"] = _hub_ids(atlas, settings["hubs"])
-    # Batch C prompts use the fixed 2-minute rule; pinned whatever transfer_rule says (D-033).
-    # The fuzzy_grounded prompts contained the Qc-selected explanation sentences: pinned to
-    # `assistant.explanation_rule: qc` (D-032 R2, UC-078).
-    config = pin_qc(pin_fixed(config))
+    vocab = load_vocabulary(engine.VOCAB_PATH)
+    if rules == REVISED:
+        transfer_times = load_transfer_times(processed / "transfer_times.json")
+        journeys = pd.read_parquet(processed / "hub_journeys.parquet")
+        annotated, official = with_official(pairs, config, transfer_times, journeys)
+        official = with_app_rules(official)  # the app's settings (D-034)
+        if condition == "stats_only":
+            return lambda question: render_prompt(
+                condition,
+                question,
+                stats=_stats_revised(question, arrivals, annotated, official),
+            )
+        return lambda question: render_prompt(
+            condition,
+            question,
+            answer=engine.answer(question, annotated, arrivals, vocab, official),
+        )
+    # Batch C prompts use the fixed 2-minute rule and the Qc-selected explanation sentences:
+    # pinned whatever the defaults say (D-033, D-032 R2, D-034).
+    config = pin_preregistered(config)
 
     if condition == "stats_only":
         return lambda question: render_prompt(
             condition, question, stats=_stats(question, arrivals, pairs, config)
         )
-    vocab = load_vocabulary(engine.VOCAB_PATH)
     return lambda question: render_prompt(
         condition, question, answer=engine.answer(question, pairs, arrivals, vocab, config)
     )
@@ -234,6 +302,21 @@ def _parse_status(raw: str) -> str:
     return "json" if valid else "invalid_json"
 
 
+def _render(
+    render: Callable[[Question], str], question: Question, rules: str
+) -> tuple[str | None, str | None]:
+    """(prompt, None), or (None, reason) for a revised question whose prompt cannot be built
+    (`NoDataError`). Preregistered (Batch C) rendering raises, as it always did."""
+    from urban_computing.assistant.engine import NoDataError
+
+    if rules != REVISED:
+        return render(question), None
+    try:
+        return render(question), None
+    except NoDataError as error:
+        return None, str(error)
+
+
 def _completed(stream: BinaryIO, settings: dict) -> set[str]:
     finished = set()
     offset = 0
@@ -263,11 +346,17 @@ def run(
     seed: int,
     out_dir: Path,
     mock: bool = False,
+    rules: str | None = None,
 ) -> Path:
     """Generate resumable JSONL for a Question file and one condition, model, temperature and seed.
 
     Write raw completions and generation time in seconds under `out_dir`. Mock runs use
     synthetic evidence and fixed text without loading Parquet or any inference libraries.
+    `rules` ("preregistered" or "revised"; default `llm.rules`, D-034) chooses the prompts.
+    Revised records carry `"rules": "revised"` (Batch C records have no such key, so resuming
+    them is unchanged). A revised question whose prompt cannot be built (`NoDataError`) gets a
+    record with `parse_status` "no_prompt", an empty output and the reason; SRQ3 revised
+    leaves such a question out of both conditions.
     """
     if condition not in STUDY_CONDITIONS:
         raise ValueError(f"Unsupported runner condition: {condition!r}")
@@ -277,6 +366,7 @@ def run(
         raise ValueError("Temperature must be finite and nonnegative")
     config = yaml.safe_load(STUDY_CONFIG.read_text(encoding="utf-8"))
     llm = config["llm"]
+    rules = llm_rules(config, rules)
     revision = model_revision(llm) if model_id == llm["model_id"] else None
     if not mock and revision is None:
         raise ValueError(f"No pinned revision for {model_id!r}")
@@ -293,6 +383,7 @@ def run(
         "seed": seed,
         "max_new_tokens": max_new_tokens,
         "mock": mock,
+        **({"rules": REVISED} if rules == REVISED else {}),
     }
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("a+b") as stream:
@@ -309,7 +400,7 @@ def run(
             generate = _mock_generate
         else:
             assert revision is not None
-            render = _prompt_renderer(condition, config)
+            render = _prompt_renderer(condition, config, rules)
             generate, backend = _model_generator(
                 model_id, revision, temperature, seed, max_new_tokens
             )
@@ -320,7 +411,24 @@ def run(
 
         stream.seek(0, os.SEEK_END)
         for question_id, question in pending:
-            prompt = render(question)
+            prompt, reason = _render(render, question, rules)
+            if prompt is None:
+                record = {
+                    **settings,
+                    "question_id": question_id,
+                    "prompt_hash": None,
+                    "raw_output": "",
+                    "parse_status": NO_PROMPT,
+                    "no_prompt_reason": reason,
+                    "elapsed_seconds": 0.0,
+                    "versions": versions,
+                }
+                stream.write(
+                    (json.dumps(record, ensure_ascii=False, sort_keys=True) + "\n").encode()
+                )
+                stream.flush()
+                os.fsync(stream.fileno())
+                continue
             started = perf_counter()
             raw = generate(prompt)
             elapsed = 0.0 if mock else perf_counter() - started

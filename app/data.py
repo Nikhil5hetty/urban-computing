@@ -1,7 +1,7 @@
 """Data loading for the prototype (UC-060): processed tables, or the fixture with --sample.
 
-No LLM is called: the "Chatbot view" only reads cached outputs from data/interim/llm/
-(UC-040) for questions of the evaluation set (eval/questions.jsonl, UC-033).
+No LLM is called: the "Chatbot view" only reads the stored revised outputs in
+data/interim/llm_revised/ (Batch G, D-034) for questions of eval/questions_llm_revised.jsonl.
 """
 
 from __future__ import annotations
@@ -22,6 +22,9 @@ from urban_computing.fuzzy.vocabulary import Vocabulary, load_vocabulary
 
 ROOT = Path(__file__).resolve().parents[1]
 RAW_KEYS = ("raw_output", "raw", "output", "text")  # TODO(verify): UC-040 record field name
+# D-034 (UC-080): the chatbot view shows only the revised (Batch G) answers.
+LLM_QUESTIONS = Path("eval") / "questions_llm_revised.jsonl"
+LLM_ANSWERS = Path("data") / "interim" / "llm_revised" / "fuzzy_grounded"
 
 
 @dataclass
@@ -107,11 +110,15 @@ def app_config(data: AppData) -> tuple[pd.DataFrame, dict]:
     (D-033) when the official transfer times are loaded, else the fixed rule, and the
     `evidence` explanation rule (H1.1, D-032 R2, UC-078). Shared by app/main.py and
     scripts/example_answers.py, so the paper's example answers are the app's (UC-079)."""
-    connections, config = data.connections, data.config
+    from urban_computing.assistant.engine import with_app_rules
+    from urban_computing.assistant.transfer import pin_fixed
+
+    # Without the official transfer times the app falls back to the fixed 2-minute rule
+    # (with the warning `official_problem`); the default is official (D-034).
+    connections, config = data.connections, pin_fixed(data.config)
     if data.official_config is not None:  # the app's default: official rule (D-033)
         connections, config = data.official_connections, data.official_config
-    assistant = {**(config.get("assistant") or {}), "explanation_rule": "evidence"}
-    return connections, {**config, "assistant": assistant}
+    return connections, with_app_rules(config)
 
 
 def lines_at(data: AppData, hub: str, column: str = "arr_line") -> list[str]:
@@ -122,13 +129,15 @@ def lines_at(data: AppData, hub: str, column: str = "arr_line") -> list[str]:
 
 
 def cached_llm_answer(question: Question, root: Path = ROOT) -> tuple[str, str] | None:
-    """(question_id, raw LLM output) cached for this question, or None.
+    """(question_id, raw LLM output) stored for this question, or None.
 
-    Looks the question up in eval/questions.jsonl (same fields except the id) and then in
-    data/interim/llm/fuzzy_grounded/**/*.jsonl (temperature 0 first). Never calls an LLM.
+    D-034 (UC-080): only the revised (Batch G) answers. Looks the question up in
+    eval/questions_llm_revised.jsonl (same fields except the id) and then in
+    data/interim/llm_revised/fuzzy_grounded/**/*.jsonl (temperature 0 first). Never reads the
+    Batch C answers in data/interim/llm/ and never calls an LLM.
     """
-    qfile = root / "eval" / "questions.jsonl"
-    llm_dir = root / "data" / "interim" / "llm" / "fuzzy_grounded"
+    qfile = root / LLM_QUESTIONS
+    llm_dir = root / LLM_ANSWERS
     if not qfile.exists() or not llm_dir.exists():
         return None
     want = question.model_dump(exclude={"question_id"})
@@ -144,8 +153,8 @@ def cached_llm_answer(question: Question, root: Path = ROOT) -> tuple[str, str] 
     for path in sorted(llm_dir.rglob("*.jsonl"), key=lambda p: ("/0.0/" not in str(p), str(p))):
         for line in path.read_text(encoding="utf-8").splitlines():
             rec = json.loads(line) if line.strip() else {}
-            if rec.get("question_id") == qid:
+            if rec.get("question_id") == qid and rec.get("rules") == "revised":
                 raw = next((rec[k] for k in RAW_KEYS if isinstance(rec.get(k), str)), None)
-                if raw is not None:
+                if raw:
                     return qid, raw
     return None

@@ -3,7 +3,7 @@
 Runs app/main.py with `--sample` through Streamlit's AppTest (no browser, no network) and
 checks the answer view's transfer-rule label, the H1.1 note and the evidence captions
 ("based on n observations, holds over 95 % range lo–hi %", without coverage), and the
-chatbot view's 2-minute rule label.
+chatbot view's Batch G label (D-034).
 """
 
 from __future__ import annotations
@@ -42,6 +42,11 @@ def test_answer_view_shows_rules_and_evidence_captions_without_coverage(monkeypa
     assert not any("coverage" in c for c in evidence)
 
 
-def test_chatbot_view_keeps_the_two_minute_rule_label(monkeypatch):
+def test_chatbot_view_shows_the_revised_label(monkeypatch):
+    """D-034 (UC-080): the chatbot view shows only the Batch G answers, with their label."""
     captions = _run(monkeypatch, "chatbot")
-    assert "Transfer rule: 2-min rule, as used for the language-model study." in captions
+    assert (
+        "Apertus-8B, answers written with the official transfer rule and evidence-checked "
+        "sentences (Batch G); claims checked against the data"
+    ) in captions
+    assert not any("2-min" in c for c in captions)

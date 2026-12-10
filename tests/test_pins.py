@@ -16,13 +16,21 @@ import pytest
 import yaml
 
 from tests import factories
-from urban_computing.assistant.engine import connection_segment, personal_slack
+from urban_computing.assistant.engine import (
+    connection_segment,
+    personal_slack,
+    pin_preregistered,
+)
 from urban_computing.evaluation import invariants, srq2, srq2_official, srq3
 from urban_computing.evaluation.registry import Context
 from urban_computing.llm import runner
 
 ROOT = Path(__file__).resolve().parents[1]
-CONFIG = yaml.safe_load((ROOT / "config" / "study.yaml").read_text(encoding="utf-8"))
+# The pre-registered base (D-034: the study defaults are now the revised rules); every test
+# checks that switching it to official / evidence leaves the pre-registered consumers unchanged.
+CONFIG = pin_preregistered(
+    yaml.safe_load((ROOT / "config" / "study.yaml").read_text(encoding="utf-8"))
+)
 
 
 def _official(config: dict, variant: str = "official") -> dict:
@@ -107,7 +115,7 @@ def test_llm_prompts_unchanged_with_official_rule(tmp_path, condition, variant):
         config = copy.deepcopy(config)
         config["data"]["processed_dir"] = str(processed)
         config["connections"]["hub_stop_ids"] = hub_ids
-        render = runner._prompt_renderer(condition, config)
+        render = runner._prompt_renderer(condition, config, "preregistered")
         question = factories.sample_question(
             hub="Zürich HB", arr_line="IC1", dep_line=None, time_band="morning_peak",
             weekday_group="all",

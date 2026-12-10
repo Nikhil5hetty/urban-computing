@@ -91,8 +91,18 @@ INTERFACE = {
     },
     "urban_computing.llm.prompts": {"render_prompt": ["condition", "question", "stats", "answer"]},
     "urban_computing.llm.runner": {
-        "run": ["questions_path", "condition", "model_id", "temperature", "seed", "out_dir", "mock"]
-    },
+        # `rules` (preregistered | revised) added by UC-080 under decision D-034
+        "run": [
+            "questions_path",
+            "condition",
+            "model_id",
+            "temperature",
+            "seed",
+            "out_dir",
+            "mock",
+            "rules",
+        ]
+    },  # fmt: skip
     "urban_computing.llm.parser": {"parse_output": ["question_id", "raw", "lexicon"]},
     "urban_computing.llm.checkers": {"check": ["claim", "values", "vocab", "config"]},
     "urban_computing.evaluation.stats": {

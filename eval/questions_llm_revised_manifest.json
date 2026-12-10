@@ -1,0 +1,108 @@
+{
+  "seed": 20261126,
+  "n_requested": 120,
+  "n_sampled": 120,
+  "n_examples": 2,
+  "n_questions": 122,
+  "examples": [
+    "example_main",
+    "example_flag"
+  ],
+  "strata": [
+    {
+      "hub": "Bern",
+      "buffer_min": 0.0,
+      "n_available": 30,
+      "n": 8
+    },
+    {
+      "hub": "Bern",
+      "buffer_min": 1.0,
+      "n_available": 30,
+      "n": 8
+    },
+    {
+      "hub": "Bern",
+      "buffer_min": 2.0,
+      "n_available": 30,
+      "n": 8
+    },
+    {
+      "hub": "Bern",
+      "buffer_min": 3.0,
+      "n_available": 30,
+      "n": 8
+    },
+    {
+      "hub": "Bern",
+      "buffer_min": 5.0,
+      "n_available": 30,
+      "n": 8
+    },
+    {
+      "hub": "Olten",
+      "buffer_min": 0.0,
+      "n_available": 30,
+      "n": 8
+    },
+    {
+      "hub": "Olten",
+      "buffer_min": 1.0,
+      "n_available": 30,
+      "n": 8
+    },
+    {
+      "hub": "Olten",
+      "buffer_min": 2.0,
+      "n_available": 30,
+      "n": 8
+    },
+    {
+      "hub": "Olten",
+      "buffer_min": 3.0,
+      "n_available": 30,
+      "n": 8
+    },
+    {
+      "hub": "Olten",
+      "buffer_min": 5.0,
+      "n_available": 30,
+      "n": 8
+    },
+    {
+      "hub": "Zürich HB",
+      "buffer_min": 0.0,
+      "n_available": 30,
+      "n": 8
+    },
+    {
+      "hub": "Zürich HB",
+      "buffer_min": 1.0,
+      "n_available": 30,
+      "n": 8
+    },
+    {
+      "hub": "Zürich HB",
+      "buffer_min": 2.0,
+      "n_available": 30,
+      "n": 8
+    },
+    {
+      "hub": "Zürich HB",
+      "buffer_min": 3.0,
+      "n_available": 30,
+      "n": 8
+    },
+    {
+      "hub": "Zürich HB",
+      "buffer_min": 5.0,
+      "n_available": 30,
+      "n": 8
+    }
+  ],
+  "sources": {
+    "eval/questions_official.jsonl": "9402dd1d324832df8593e1bfb90729a38ae751cfc673098e47f619721206f96c",
+    "eval/questions_official_manifest.json": "b52b71c8ae17729a9d3964d8cd67000d383b13774421f529e719e26e719a7367",
+    "eval/examples.jsonl": "a03a37219284e6900e3400f8acf78eec06e08d22e45e7ee501728c4fb6596021"
+  }
+}

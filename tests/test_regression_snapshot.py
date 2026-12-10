@@ -2,7 +2,9 @@
 
 H1a-H3c, H11, the invariants, the baseline tables and every existing ablation row of the
 sample evaluation equal the snapshot taken on main before the change
-(tests/make_regression_snapshot.py). New rows or tables (H21, H22) are not compared.
+(tests/make_regression_snapshot.py). New tables and the ablation rows of later hypotheses
+(H31-H33, D-034) are not compared; H21 and H22 are in the snapshot since UC-080, which flips
+the study defaults to the revised rules (D-034) and must leave all of these unchanged.
 Numbers (also numeric CSV cells) are compared with a relative tolerance of 1e-9: the snapshot
 was written on macOS and CI runs on Linux, where the last bits of a float sum may differ.
 """
@@ -63,5 +65,9 @@ def test_sample_results_equal_pre_d033_snapshot():
     for key in HYPOTHESES:
         diffs += differences(expected["hypotheses"][key], actual["hypotheses"][key], key)
     diffs += differences(expected["invariants"], actual["invariants"], "invariants")
-    diffs += differences(expected["tables"], actual["tables"], "tables")
+    # Ablation rows of hypotheses added later (H31-H33, D-034) are not compared; the rows of
+    # the snapshot's hypotheses must be identical and in the same order.
+    tables = dict(actual["tables"])
+    tables["ablations"] = [r for r in tables.get("ablations", []) if r["hypothesis"] in HYPOTHESES]
+    diffs += differences(expected["tables"], tables, "tables")
     assert not diffs, "\n".join(diffs[:40])

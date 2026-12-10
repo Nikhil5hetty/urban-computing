@@ -22,6 +22,10 @@ eval/hypotheses.yaml would change ("verdict_changes"). Runtimes go to a separate
 | crisp_late | official_ge_3 | `crisp_baseline.official_late`: "late" = delay ≥ 3 (D-007) | H3c |
 | llm_temperature | each configured temperature | completions of that temperature only | H3a–H3c |
 
+The post-hoc SRQ3 hypotheses on the revised rules, H31–H33 (UC-080, D-034), get the rows of
+H3a–H3c (delay_breakpoints, quantifiers, crisp_late for H33, llm_temperature), appended after
+the existing rows of each setting.
+
 Runtime: one re-run of the affected experiments per setting, so the full table costs about
 (number of settings) × (runtime of those experiments); `ablations_runtime.csv` records the
 seconds per setting.
@@ -51,6 +55,9 @@ from urban_computing.evaluation.registry import Context, Result, Table, table
 SRQ1 = ("H1a", "H1b", "H1c")
 SRQ2 = ("H2a", "H2b")
 SRQ3 = ("H3a", "H3b", "H3c")
+# Post-hoc SRQ3 on the revised rules (UC-080, D-034): the same ablations as H3a-H3c, appended
+# after them in each row group so the existing rows keep their order.
+SRQ3R = ("H31", "H32", "H33")
 H11 = ("H11",)  # post-hoc SRQ1 revision (UC-075, D-032); appended last so existing rows keep
 # their content and order
 DELAY_ATTRIBUTE = "arrival_delay_minutes"
@@ -134,7 +141,10 @@ def ablations(config: dict) -> list[Ablation]:
     ]
     out += [
         Ablation(
-            "delay_breakpoints", f"{d:+g}", SRQ1 + SRQ3 + H11, vocab_edit=shift_delay_breakpoints(d)
+            "delay_breakpoints",
+            f"{d:+g}",
+            SRQ1 + SRQ3 + H11 + SRQ3R,
+            vocab_edit=shift_delay_breakpoints(d),
         )
         for d in (-1, 1)
     ]
@@ -167,7 +177,12 @@ def ablations(config: dict) -> list[Ablation]:
             )
         )
     out.append(
-        Ablation("quantifiers", "core+extended", SRQ1 + SRQ3, vocab_edit=with_extended_quantifiers)
+        Ablation(
+            "quantifiers",
+            "core+extended",
+            SRQ1 + SRQ3 + SRQ3R,
+            vocab_edit=with_extended_quantifiers,
+        )
     )
     default = connections["min_transfer_minutes_default"]
     out += [
@@ -178,10 +193,12 @@ def ablations(config: dict) -> list[Ablation]:
         if m != default
     ]
     out.append(
-        Ablation("crisp_late", "official_ge_3", ("H3c",), {"crisp_baseline": {"official_late": 1}})
+        Ablation(
+            "crisp_late", "official_ge_3", ("H3c", "H33"), {"crisp_baseline": {"official_late": 1}}
+        )
     )
     out += [
-        Ablation("llm_temperature", f"{t:g}", SRQ3, temperature=float(t))
+        Ablation("llm_temperature", f"{t:g}", SRQ3 + SRQ3R, temperature=float(t))
         for t in config["llm"]["temperatures"]
     ]
     return out
@@ -202,16 +219,21 @@ def _context(base: Context, ablation: Ablation) -> Iterator[Context]:
         ctx = Context(config=config, sample=base.sample, paths=paths, seed=base.seed, cache=cache)
         if ablation.temperature is not None:
             ctx.cache["srq3_runs"] = _temperature_runs(base, ablation.temperature)
+            ctx.cache["srq3_revised_runs"] = _temperature_runs(
+                base, ablation.temperature, revised=True
+            )
         yield ctx
 
 
-def _temperature_runs(base: Context, temperature: float):
-    from urban_computing.evaluation import srq3
+def _temperature_runs(base: Context, temperature: float, revised: bool = False):
+    from urban_computing.evaluation import srq3, srq3_revised
 
-    study = srq3._runs(base)
+    study = srq3_revised.revised_runs(base) if revised else srq3._runs(base)
     return srq3._StudyRuns(
         [run for run in study.runs if run.temperature == temperature],
         [m for m in study.missing_primary_completions if m[1] == temperature],
+        dict(study.no_prompt),
+        list(study.excluded_questions),
     )
 
 

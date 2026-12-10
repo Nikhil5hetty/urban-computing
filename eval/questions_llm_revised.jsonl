@@ -1,0 +1,122 @@
+{"hub":"Bern","arr_line":"S6","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"morning_peak","weekday_group":"monday","margin_min":6.0,"question_id":"q0025"}
+{"hub":"Bern","arr_line":"IC1","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"evening_peak","weekday_group":"all","margin_min":6.0,"question_id":"q0026"}
+{"hub":"Bern","arr_line":"S7","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"night","weekday_group":"monday","margin_min":6.0,"question_id":"q0119"}
+{"hub":"Bern","arr_line":"S4","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"evening_peak","weekday_group":"friday","margin_min":6.0,"question_id":"q0128"}
+{"hub":"Bern","arr_line":"IR16","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"evening","weekday_group":"weekend","margin_min":6.0,"question_id":"q0168"}
+{"hub":"Bern","arr_line":"IR","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"evening","weekday_group":"weekday","margin_min":6.0,"question_id":"q0169"}
+{"hub":"Bern","arr_line":"S3","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"night","weekday_group":"weekend","margin_min":6.0,"question_id":"q0274"}
+{"hub":"Bern","arr_line":"S1","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"morning_peak","weekday_group":"all","margin_min":6.0,"question_id":"q0292"}
+{"hub":"Bern","arr_line":"IR66","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"evening","weekday_group":"all","margin_min":7.0,"question_id":"q0093"}
+{"hub":"Bern","arr_line":"IC61","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"early","weekday_group":"monday","margin_min":7.0,"question_id":"q0111"}
+{"hub":"Bern","arr_line":"RE1","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"morning_peak","weekday_group":"weekday","margin_min":7.0,"question_id":"q0177"}
+{"hub":"Bern","arr_line":"EC","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"morning_peak","weekday_group":"all","margin_min":7.0,"question_id":"q0195"}
+{"hub":"Bern","arr_line":"S2","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"evening_peak","weekday_group":"friday","margin_min":7.0,"question_id":"q0202"}
+{"hub":"Bern","arr_line":"S44","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"evening_peak","weekday_group":"weekday","margin_min":7.0,"question_id":"q0296"}
+{"hub":"Bern","arr_line":"IR15","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"night","weekday_group":"all","margin_min":7.0,"question_id":"q0433"}
+{"hub":"Bern","arr_line":"S4","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"early","weekday_group":"weekday","margin_min":7.0,"question_id":"q0448"}
+{"hub":"Bern","arr_line":"S7","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"midday","weekday_group":"weekend","margin_min":8.0,"question_id":"q0053"}
+{"hub":"Bern","arr_line":"S5","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"midday","weekday_group":"friday","margin_min":8.0,"question_id":"q0130"}
+{"hub":"Bern","arr_line":null,"arr_product":"Zug","dep_line":null,"dep_product":null,"time_band":"morning_peak","weekday_group":"monday","margin_min":8.0,"question_id":"q0212"}
+{"hub":"Bern","arr_line":"S3","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"morning_peak","weekday_group":"weekday","margin_min":8.0,"question_id":"q0238"}
+{"hub":"Bern","arr_line":"S31","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"morning_peak","weekday_group":"friday","margin_min":8.0,"question_id":"q0245"}
+{"hub":"Bern","arr_line":"S3","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"night","weekday_group":"monday","margin_min":8.0,"question_id":"q0284"}
+{"hub":"Bern","arr_line":"IR15","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"night","weekday_group":"weekday","margin_min":8.0,"question_id":"q0364"}
+{"hub":"Bern","arr_line":"S2","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"evening","weekday_group":"weekend","margin_min":8.0,"question_id":"q0382"}
+{"hub":"Bern","arr_line":"IC8","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"night","weekday_group":"weekday","margin_min":9.0,"question_id":"q0032"}
+{"hub":"Bern","arr_line":"S8","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"early","weekday_group":"weekend","margin_min":9.0,"question_id":"q0096"}
+{"hub":"Bern","arr_line":"IC61","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"evening","weekday_group":"weekend","margin_min":9.0,"question_id":"q0161"}
+{"hub":"Bern","arr_line":"S31","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"evening","weekday_group":"weekday","margin_min":9.0,"question_id":"q0181"}
+{"hub":"Bern","arr_line":"S4","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"midday","weekday_group":"weekend","margin_min":9.0,"question_id":"q0230"}
+{"hub":"Bern","arr_line":"IR35","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"midday","weekday_group":"weekday","margin_min":9.0,"question_id":"q0294"}
+{"hub":"Bern","arr_line":"RE7","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"evening_peak","weekday_group":"weekend","margin_min":9.0,"question_id":"q0311"}
+{"hub":"Bern","arr_line":"S44","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"night","weekday_group":"friday","margin_min":9.0,"question_id":"q0405"}
+{"hub":"Bern","arr_line":"S7","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"evening_peak","weekday_group":"weekend","margin_min":11.0,"question_id":"q0054"}
+{"hub":"Bern","arr_line":"S44","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"early","weekday_group":"weekend","margin_min":11.0,"question_id":"q0091"}
+{"hub":"Bern","arr_line":"S44","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"morning_peak","weekday_group":"monday","margin_min":11.0,"question_id":"q0138"}
+{"hub":"Bern","arr_line":"IR35","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"evening","weekday_group":"friday","margin_min":11.0,"question_id":"q0289"}
+{"hub":"Bern","arr_line":"RE1","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"morning_peak","weekday_group":"friday","margin_min":11.0,"question_id":"q0334"}
+{"hub":"Bern","arr_line":"IR17","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"night","weekday_group":"all","margin_min":11.0,"question_id":"q0349"}
+{"hub":"Bern","arr_line":"RE1","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"evening_peak","weekday_group":"friday","margin_min":11.0,"question_id":"q0360"}
+{"hub":"Bern","arr_line":"IR65","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"evening_peak","weekday_group":"weekday","margin_min":11.0,"question_id":"q0395"}
+{"hub":"Olten","arr_line":"EC","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"morning_peak","weekday_group":"monday","margin_min":5.0,"question_id":"q0057"}
+{"hub":"Olten","arr_line":"S3","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"night","weekday_group":"all","margin_min":5.0,"question_id":"q0154"}
+{"hub":"Olten","arr_line":"RE24","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"morning_peak","weekday_group":"all","margin_min":5.0,"question_id":"q0173"}
+{"hub":"Olten","arr_line":"IC6","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"midday","weekday_group":"weekday","margin_min":5.0,"question_id":"q0203"}
+{"hub":"Olten","arr_line":"IR26","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"night","weekday_group":"monday","margin_min":5.0,"question_id":"q0214"}
+{"hub":"Olten","arr_line":"S9","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"early","weekday_group":"friday","margin_min":5.0,"question_id":"q0222"}
+{"hub":"Olten","arr_line":"S20","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"night","weekday_group":"friday","margin_min":5.0,"question_id":"q0270"}
+{"hub":"Olten","arr_line":"S9","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"evening","weekday_group":"weekday","margin_min":5.0,"question_id":"q0422"}
+{"hub":"Olten","arr_line":"EC","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"evening","weekday_group":"weekend","margin_min":6.0,"question_id":"q0005"}
+{"hub":"Olten","arr_line":"IR16","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"evening_peak","weekday_group":"weekday","margin_min":6.0,"question_id":"q0048"}
+{"hub":"Olten","arr_line":"EC","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"evening","weekday_group":"weekday","margin_min":6.0,"question_id":"q0088"}
+{"hub":"Olten","arr_line":"SN11","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"night","weekday_group":"all","margin_min":6.0,"question_id":"q0134"}
+{"hub":"Olten","arr_line":"S9","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"morning_peak","weekday_group":"all","margin_min":6.0,"question_id":"q0152"}
+{"hub":"Olten","arr_line":"IC","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"evening","weekday_group":"friday","margin_min":6.0,"question_id":"q0186"}
+{"hub":"Olten","arr_line":"S9","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"evening_peak","weekday_group":"friday","margin_min":6.0,"question_id":"q0388"}
+{"hub":"Olten","arr_line":"IR26","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"evening","weekday_group":"all","margin_min":6.0,"question_id":"q0434"}
+{"hub":"Olten","arr_line":"IR27","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"midday","weekday_group":"friday","margin_min":7.0,"question_id":"q0191"}
+{"hub":"Olten","arr_line":null,"arr_product":"Zug","dep_line":null,"dep_product":null,"time_band":"evening_peak","weekday_group":"weekday","margin_min":7.0,"question_id":"q0246"}
+{"hub":"Olten","arr_line":"IR35","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"evening_peak","weekday_group":"all","margin_min":7.0,"question_id":"q0312"}
+{"hub":"Olten","arr_line":"RE12","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"morning_peak","weekday_group":"weekend","margin_min":7.0,"question_id":"q0371"}
+{"hub":"Olten","arr_line":"RE12","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"midday","weekday_group":"monday","margin_min":7.0,"question_id":"q0391"}
+{"hub":"Olten","arr_line":"S3","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"evening","weekday_group":"monday","margin_min":7.0,"question_id":"q0406"}
+{"hub":"Olten","arr_line":"RE12","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"evening_peak","weekday_group":"friday","margin_min":7.0,"question_id":"q0426"}
+{"hub":"Olten","arr_line":"IC61","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"midday","weekday_group":"all","margin_min":7.0,"question_id":"q0449"}
+{"hub":"Olten","arr_line":"IC8","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"morning_peak","weekday_group":"weekday","margin_min":8.0,"question_id":"q0064"}
+{"hub":"Olten","arr_line":"IC61","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"morning_peak","weekday_group":"friday","margin_min":8.0,"question_id":"q0262"}
+{"hub":"Olten","arr_line":"IC1","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"early","weekday_group":"monday","margin_min":8.0,"question_id":"q0285"}
+{"hub":"Olten","arr_line":"S3","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"morning_peak","weekday_group":"monday","margin_min":8.0,"question_id":"q0293"}
+{"hub":"Olten","arr_line":"RE12","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"night","weekday_group":"friday","margin_min":8.0,"question_id":"q0337"}
+{"hub":"Olten","arr_line":"S29","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"night","weekday_group":"monday","margin_min":8.0,"question_id":"q0353"}
+{"hub":"Olten","arr_line":"EC","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"evening_peak","weekday_group":"all","margin_min":8.0,"question_id":"q0409"}
+{"hub":"Olten","arr_line":"IC21","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"night","weekday_group":"weekday","margin_min":8.0,"question_id":"q0418"}
+{"hub":"Olten","arr_line":"IR16","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"evening","weekday_group":"friday","margin_min":10.0,"question_id":"q0011"}
+{"hub":"Olten","arr_line":"S26","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"midday","weekday_group":"all","margin_min":10.0,"question_id":"q0028"}
+{"hub":"Olten","arr_line":"IR55","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"morning_peak","weekday_group":"all","margin_min":10.0,"question_id":"q0141"}
+{"hub":"Olten","arr_line":"IC1","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"night","weekday_group":"weekend","margin_min":10.0,"question_id":"q0163"}
+{"hub":"Olten","arr_line":"IR55","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"evening","weekday_group":"monday","margin_min":10.0,"question_id":"q0170"}
+{"hub":"Olten","arr_line":"IR26","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"early","weekday_group":"monday","margin_min":10.0,"question_id":"q0233"}
+{"hub":"Olten","arr_line":"IR27","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"morning_peak","weekday_group":"monday","margin_min":10.0,"question_id":"q0251"}
+{"hub":"Olten","arr_line":"IR26","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"night","weekday_group":"friday","margin_min":10.0,"question_id":"q0368"}
+{"hub":"Zürich HB","arr_line":"S12","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"night","weekday_group":"weekday","margin_min":7.0,"question_id":"q0021"}
+{"hub":"Zürich HB","arr_line":"RE37","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"morning_peak","weekday_group":"weekday","margin_min":7.0,"question_id":"q0022"}
+{"hub":"Zürich HB","arr_line":"NJ","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"midday","weekday_group":"friday","margin_min":7.0,"question_id":"q0046"}
+{"hub":"Zürich HB","arr_line":"S19","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"evening_peak","weekday_group":"weekday","margin_min":7.0,"question_id":"q0194"}
+{"hub":"Zürich HB","arr_line":"IR35","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"early","weekday_group":"all","margin_min":7.0,"question_id":"q0242"}
+{"hub":"Zürich HB","arr_line":"S12","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"morning_peak","weekday_group":"monday","margin_min":7.0,"question_id":"q0281"}
+{"hub":"Zürich HB","arr_line":"S16","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"early","weekday_group":"monday","margin_min":7.0,"question_id":"q0342"}
+{"hub":"Zürich HB","arr_line":"IR55","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"midday","weekday_group":"monday","margin_min":7.0,"question_id":"q0386"}
+{"hub":"Zürich HB","arr_line":"IR35","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"night","weekday_group":"weekday","margin_min":8.0,"question_id":"q0174"}
+{"hub":"Zürich HB","arr_line":"IR55","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"evening","weekday_group":"friday","margin_min":8.0,"question_id":"q0207"}
+{"hub":"Zürich HB","arr_line":"IR46","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"midday","weekday_group":"all","margin_min":8.0,"question_id":"q0216"}
+{"hub":"Zürich HB","arr_line":"IC8","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"midday","weekday_group":"friday","margin_min":8.0,"question_id":"q0239"}
+{"hub":"Zürich HB","arr_line":"S24","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"early","weekday_group":"friday","margin_min":8.0,"question_id":"q0266"}
+{"hub":"Zürich HB","arr_line":"S7","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"early","weekday_group":"monday","margin_min":8.0,"question_id":"q0318"}
+{"hub":"Zürich HB","arr_line":"S8","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"evening_peak","weekday_group":"all","margin_min":8.0,"question_id":"q0321"}
+{"hub":"Zürich HB","arr_line":"S16","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"early","weekday_group":"weekend","margin_min":8.0,"question_id":"q0324"}
+{"hub":"Zürich HB","arr_line":"IR37","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"evening_peak","weekday_group":"all","margin_min":9.0,"question_id":"q0050"}
+{"hub":"Zürich HB","arr_line":"EC","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"evening","weekday_group":"weekday","margin_min":9.0,"question_id":"q0142"}
+{"hub":"Zürich HB","arr_line":"IC3","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"night","weekday_group":"weekday","margin_min":9.0,"question_id":"q0155"}
+{"hub":"Zürich HB","arr_line":"S9","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"evening","weekday_group":"weekend","margin_min":9.0,"question_id":"q0156"}
+{"hub":"Zürich HB","arr_line":"S5","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"night","weekday_group":"weekend","margin_min":9.0,"question_id":"q0176"}
+{"hub":"Zürich HB","arr_line":"EC","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"morning_peak","weekday_group":"weekend","margin_min":9.0,"question_id":"q0243"}
+{"hub":"Zürich HB","arr_line":"IC5","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"night","weekday_group":"monday","margin_min":9.0,"question_id":"q0307"}
+{"hub":"Zürich HB","arr_line":"S","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"early","weekday_group":"friday","margin_min":9.0,"question_id":"q0373"}
+{"hub":"Zürich HB","arr_line":"S15","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"morning_peak","weekday_group":"monday","margin_min":10.0,"question_id":"q0105"}
+{"hub":"Zürich HB","arr_line":"S14","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"night","weekday_group":"all","margin_min":10.0,"question_id":"q0189"}
+{"hub":"Zürich HB","arr_line":"S16","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"midday","weekday_group":"weekend","margin_min":10.0,"question_id":"q0219"}
+{"hub":"Zürich HB","arr_line":"IR75","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"night","weekday_group":"weekday","margin_min":10.0,"question_id":"q0247"}
+{"hub":"Zürich HB","arr_line":"RE","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"early","weekday_group":"all","margin_min":10.0,"question_id":"q0260"}
+{"hub":"Zürich HB","arr_line":"IR37","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"evening_peak","weekday_group":"monday","margin_min":10.0,"question_id":"q0380"}
+{"hub":"Zürich HB","arr_line":"IR16","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"early","weekday_group":"weekday","margin_min":10.0,"question_id":"q0393"}
+{"hub":"Zürich HB","arr_line":"S20","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"morning_peak","weekday_group":"all","margin_min":10.0,"question_id":"q0431"}
+{"hub":"Zürich HB","arr_line":"S6","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"evening_peak","weekday_group":"weekday","margin_min":12.0,"question_id":"q0070"}
+{"hub":"Zürich HB","arr_line":"SN7","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"night","weekday_group":"all","margin_min":12.0,"question_id":"q0104"}
+{"hub":"Zürich HB","arr_line":"S25","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"evening","weekday_group":"weekday","margin_min":12.0,"question_id":"q0272"}
+{"hub":"Zürich HB","arr_line":"IR","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"morning_peak","weekday_group":"all","margin_min":12.0,"question_id":"q0295"}
+{"hub":"Zürich HB","arr_line":"IR16","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"early","weekday_group":"monday","margin_min":12.0,"question_id":"q0317"}
+{"hub":"Zürich HB","arr_line":"S5","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"midday","weekday_group":"weekend","margin_min":12.0,"question_id":"q0348"}
+{"hub":"Zürich HB","arr_line":"REN7","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"night","weekday_group":"weekend","margin_min":12.0,"question_id":"q0359"}
+{"hub":"Zürich HB","arr_line":"IR13","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"early","weekday_group":"friday","margin_min":12.0,"question_id":"q0387"}
+{"hub":"Bern","arr_line":"IR35","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"evening_peak","weekday_group":"all","margin_min":7.0,"question_id":"example_main"}
+{"hub":"Bern","arr_line":"IR35","arr_product":null,"dep_line":null,"dep_product":null,"time_band":"evening_peak","weekday_group":"all","margin_min":4.0,"question_id":"example_flag"}
