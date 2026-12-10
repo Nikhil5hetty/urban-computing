@@ -268,3 +268,55 @@ def test_own_sentences_for_the_official_side_by_side():
     assert answer_view_model(factories.sample_answer(explanations=[fallback]))["own_sentences"] == [
         "x"
     ]
+
+
+# UC-083: evidence ranges, one decimal below 1 %, otherwise integer percent.
+@pytest.mark.parametrize(
+    "lo,hi,text",
+    [
+        (0.0066, 0.0086, "0.7–0.9"),  # was "1–1 %" (Batch G example sentence "very late")
+        (0.031, 0.0904, "3–9"),
+        (0.004, 0.02, "0.4–2"),
+        (0.0, 0.009, "0–0.9"),  # an exact 0 is "0"
+        (0.0, 0.14, "0–14"),
+        (0.000001, 0.005, "0.0–0.5"),  # a tiny positive bound keeps one decimal
+        (0.00996, 0.124, "1–12"),  # 0.996 % rounds to 1.0: an integer, not "1.0"
+    ],
+)
+def test_percent_range(lo, hi, text):
+    from urban_computing.assistant.render import percent_range
+
+    assert percent_range(lo, hi) == text
+    assert percent_range(lo, hi, "--") == text.replace("–", "--")
+
+
+def _evidence_answer(lo: float, hi: float) -> Answer:
+    from urban_computing.assistant.contract import Evidence
+
+    ev = Evidence(interval="cr1_t", level=0.95, lo=lo, hi=hi, v_low=1.0, n_clusters=27200)
+    extra = Explanation(sentence="Few of the arrivals at Olten are very late.", quantifier="few",
+                        summarizer="arrival_delay_minutes:very_late", truth=1.0, n=27200,
+                        evidence=ev)  # fmt: skip
+    base = factories.sample_answer()
+    return base.model_copy(update={"explanations": [*base.explanations, extra]})
+
+
+@pytest.mark.parametrize(
+    "lo,hi,text",
+    [(0.0066, 0.0086, "0.7–0.9 %"), (0.031, 0.0904, "3–9 %"), (0.004, 0.02, "0.4–2 %")],
+)
+def test_answer_view_model_formats_evidence_ranges(lo, hi, text):
+    extra = answer_view_model(_evidence_answer(lo, hi))["explanations"][-1]
+    assert extra["evidence_text"] == f"holds over 95 % range {text}"
+    assert extra["evidence_caption"] == f"based on 27200 observations, holds over 95 % range {text}"
+
+
+def test_revised_prompt_keeps_the_batch_g_range_format():
+    """The fuzzy_grounded prompt is not a display: it keeps the integer format Batch G was
+    answered with, so the revised prompts stay byte-identical (UC-083)."""
+    from urban_computing.llm.prompts import render_prompt
+
+    ans = _evidence_answer(0.0066, 0.0086)
+    prompt = render_prompt("fuzzy_grounded", ans.question, answer=ans)
+    assert "(truth 1.0, n=27200, holds over 95 % range 1–1 %)" in prompt
+    assert "0.7–0.9" not in prompt

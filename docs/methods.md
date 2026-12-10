@@ -544,7 +544,10 @@ sentence, which is the decision's own sentence and does not change) are selected
   Coverage is not a filter; it stays in the Explanation data, and the app's caption for an
   evidence sentence shows its truth and "based on n observations, holds over 95 % range
   3–9 %" (no coverage), under the note "Sentences are shown only if the data backs them
-  (H1.1 evidence check)". Every such Explanation carries its
+  (H1.1 evidence check)". Each bound is shown in percent: an exact 0 as "0", other bounds
+  below 1 % with one decimal, otherwise as an integer ("0–14 %", "0.7–0.9 %", "3–9 %",
+  "0.4–2 %"; `render.percent_range`, UC-083); the paper's example macros use the same
+  function. Every such Explanation carries its
   `evidence` (interval, level, lo, hi, v_low, G, zero_variation), and the Answer its
   `explanation_rule`.
 - At a hub a train run arrives once per day, so the train-run clustering of this check is
@@ -740,7 +743,8 @@ decision rules and greedy-determinism handling (D-031) to the revised language-m
   T_cell). `stats_only`: the same arrival statistics as Batch C; `n_connections` and
   `share_missed` over the usable offered pairs (T_pair ≤ m, §5.2) with slack against each
   pair's T_pair. `fuzzy_grounded`: the answer of the app's settings, every evidence-selected
-  sentence with its truth, n and "holds over 95 % range lo–hi %" (§5.1).
+  sentence with its truth, n and "holds over 95 % range lo–hi %" (§5.1), both bounds rounded
+  to integer percent as in Batch G (the display format of UC-083 is not used in prompts).
 - **Questions without a prompt.** A question whose revised prompt cannot be built
   (`NoDataError`) gets a record with `parse_status: no_prompt`; SRQ3 revised leaves it out of
   both conditions, so H32's paired comparison stays on the same questions, and reports the
