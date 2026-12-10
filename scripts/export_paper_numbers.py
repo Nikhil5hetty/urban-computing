@@ -631,6 +631,30 @@ def _h21_macros(sink: _Sink, results: Mapping[str, Any], tables_dir: Path | None
         None if summary else EVAL_HINT), bool(summary), psrc)  # fmt: skip
 
 
+# Unverifiable-claim share per prompt condition (UC-082): pooled row (all temperatures and
+# seeds) of each breakdown table -> `\SrqthreeStatsOnlyUnverifiablePct`,
+# `\SrqthreeRevisedFuzzyGroundedNClaims`, ...
+SRQ3_BREAKDOWNS = (("srq3_breakdown", "Srqthree"), ("srq3_revised_breakdown", "SrqthreeRevised"))
+SRQ3_CONDITIONS = ("stats_only", "fuzzy_grounded")
+
+
+def _srq3_unverifiable_macros(sink: _Sink, tables_dir: Path | None) -> None:
+    """Share and counts of the claims that could not be checked, per condition: Batch C
+    (`srq3_breakdown`, the H3a-H3c runs) and the revised runs (`srq3_revised_breakdown`,
+    H3.1-H3.3). Shares in [0, 1] as percent; counts are claims."""
+    for table, prefix in SRQ3_BREAKDOWNS:
+        rows = _read_csv(tables_dir, table) or []
+        src = f"tables/{table}.csv; {EVAL_HINT}"
+        for condition in SRQ3_CONDITIONS:
+            pooled = [r for r in rows if r.get("condition") == condition
+                      and not r.get("temperature") and not r.get("seed")]  # fmt: skip
+            r = pooled[0] if len(pooled) == 1 else {}
+            base = f"{prefix}{camel(condition)}"
+            sink.pct(f"{base}UnverifiablePct", _float(r.get("unverifiable_rate")), src)
+            sink.num(f"{base}NUnverifiable", _float(r.get("n_unverifiable")), src)
+            sink.num(f"{base}NClaims", _float(r.get("n_claims")), src)
+
+
 def _other_macros(sink: _Sink, results: Mapping[str, Any], tables_dir: Path | None,
                   config: Mapping[str, Any]) -> None:  # fmt: skip
     """Differences in percentage points, the config's structural coverage bound and the
@@ -754,6 +778,7 @@ def result_tables(
     _h11_macros(sink, results, tables_dir, config)
     _h21_macros(sink, results, tables_dir, config)
     _other_macros(sink, results, tables_dir, config)
+    _srq3_unverifiable_macros(sink, tables_dir)
     _example_macros(sink, results, tables_dir, examples_file)
     return sink
 

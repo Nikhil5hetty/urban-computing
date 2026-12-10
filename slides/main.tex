@@ -120,6 +120,9 @@ Swiss public-transport assistant}
 
 \begin{frame}{SRQ3: Can I trust the chatbot?}
   \begin{itemize}
+    \item Claims that can be checked are checked; causal claims are marked as not checkable.
+      Not checkable: \textbf{\SrqthreeStatsOnlyUnverifiablePct} of the claims with statistics
+      only, \textbf{\SrqthreeFuzzyGroundedUnverifiablePct} with fuzzy grounding
     \item \textbf{H3a} (\HthreeaVerdict): with statistics only, \textbf{\HthreeaPointPct} of checkable
       quantified claims are fuzzily false (\CILevel{} CI \HthreeaCIPct)
     \item \textbf{H3b} (\HthreebVerdict): grounding the prompt in the fuzzy sentences changes the
@@ -129,7 +132,7 @@ Swiss public-transport assistant}
       pre-registered bounds
   \end{itemize}
   \vspace{0.5em}
-  $\Rightarrow$ The truth computation can audit text it did not write.
+  $\Rightarrow$ The truth computation can audit the checkable claims of text it did not write.
 \end{frame}
 
 \begin{frame}{All pre-registered hypotheses}
