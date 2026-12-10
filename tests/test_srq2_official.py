@@ -109,7 +109,11 @@ def test_h22_compares_small_and_large_buffers(monkeypatch):
 
 
 def test_h21_h22_and_tables_on_the_fixture(tmp_path):
-    ctx = _ctx(tmp_path)
+    # Derived fixture cells: point the question file at a path that does not exist, so the
+    # committed eval/questions_official.jsonl (batch F, real cells) is not used here.
+    config = copy.deepcopy(CONFIG)
+    config["evaluation"]["questions_official_file"] = str(tmp_path / "missing.jsonl")
+    ctx = _ctx(tmp_path, config)
     h21 = srq2_official.h21(ctx)
     d = h21.details
     assert d["n_cells"] == 10 and d["n_compared"] == 10  # 2 fixture cells x 5 buffers
