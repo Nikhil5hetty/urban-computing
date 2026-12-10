@@ -208,18 +208,22 @@ Swiss public-transport assistant}
 \end{frame}
 
 \begin{frame}{Pre-registered $\rightarrow$ revised}
+  \vspace*{-0.8em}
   \scriptsize
-  \begin{tabularx}{\textwidth}{@{}L{0.14\textwidth} L{0.13\textwidth}
-      >{\raggedright\arraybackslash}X L{0.2\textwidth} L{0.13\textwidth}@{}}
+  \setlength{\tabcolsep}{3pt}
+  \begin{tabularx}{\textwidth}{@{}L{0.11\textwidth} L{0.11\textwidth}
+      >{\raggedright\arraybackslash}X L{0.25\textwidth} L{0.11\textwidth}@{}}
     \toprule
     Pre-registered & Result & Built-in problem & Revision (post hoc) & Result \\
     \midrule
     H1a coverage & \HoneaPointPct, \HoneaVerdict & coverage against the whole network:
       true by construction below \CoverageStructuralBoundPct{} of arrivals
       & H1.1 evidence on my line (D-032) & \HoneonePointPct, \HoneoneVerdict \\
-    H1b masking & \HonebValue{} cases, \HonebVerdict & --- & kept & \\
-    H1c ranking & $\tau$ = \HonecPoint, \HonecVerdict & validity list saturated
-      (\HonecNTiedAtCutoffTruth{} tied at the cutoff) & kept (ties: D-030) & \\
+    H1b masking & \HonebValue{} cases, \HonebVerdict & bar of $\ge 1$ case is low with many
+      lines & kept; R36 example checked as a unique line & \\
+    H1c ranking & $\tau$ = \HonecPoint, \HonecVerdict & quality ranking inherits the
+      network-coverage flaw; truth top 20 decided by alphabetical order among ties
+      & kept for the record, not revised (limitation) & \\
     H2a flips & \HtwoaPointPct, \HtwoaVerdict & fixed 2-min minimum; the timetable says
       \HtwooneTcellZurichHB{} / \HtwooneTcellBern{} / \HtwooneTcellOlten{} min
       & H2.1 official minimum (D-033) & \HtwoonePointPct, \HtwooneVerdict \\
@@ -233,10 +237,9 @@ Swiss public-transport assistant}
     H3c checkers & \HthreecPointPct, \HthreecVerdict & as H3a & H3.3 (D-034)
       & \HthreethreePointPct, \HthreethreeVerdict \\
     \bottomrule
-  \end{tabularx}\\[0.15em]
-  Not-checkable claims, pre-registered run (Batch C): \SrqthreeStatsOnlyUnverifiablePct{}
-  with statistics only, \SrqthreeFuzzyGroundedUnverifiablePct{} with fuzzy grounding.
-  The pre-registered results stay on record; nothing builds on them.
+  \end{tabularx}\\
+  Not checkable in Batch C: \SrqthreeStatsOnlyUnverifiablePct{} (statistics only),
+  \SrqthreeFuzzyGroundedUnverifiablePct{} (fuzzy grounding); all results stay on record.
 \end{frame}
 
 \begin{frame}{Demo}
