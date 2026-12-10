@@ -137,7 +137,9 @@ def test_export_end_to_end_and_missing_results(tmp_path):
     import json
 
     res = tmp_path / "results.json"
-    res.write_text(json.dumps(SAMPLE))
+    # sample meta: partial results export (with the banner); real results must be complete
+    # (UC-079, test_real_export_* below)
+    res.write_text(json.dumps({**SAMPLE, "meta": {**SAMPLE["meta"], "sample": True}}))
     out = tmp_path / "paper" / "numbers.tex"
     out.parent.mkdir()
     assert exp.main(["--results", str(res), "--out", str(out)]) == 0
@@ -418,7 +420,7 @@ def test_export_writes_the_data_table(tmp_path):
     results = tmp_path / "results.json"
     import json as _json
 
-    results.write_text(_json.dumps(SAMPLE))
+    results.write_text(_json.dumps({**SAMPLE, "meta": {**SAMPLE["meta"], "sample": True}}))
     assert exp.export(results, out, quality_path=quality) == 0
     assert "period & 5 & 4" in (out.parent / "tables" / "data_filters.tex").read_text()
     assert "\\newcommand{\\LlmModelId}" in out.read_text()
@@ -435,3 +437,429 @@ def test_paper_uses_only_defined_macros():
         used |= set(re.findall(r"\\((?:H(?:one|two|three)|I(?:one|two|three|four|five|six))"
                                r"[A-Za-z]*)", src))  # fmt: skip
     assert used and used <= defined, used - defined
+
+
+# --- UC-079: result tables, config macros, example answers, I6 on the slides ---------------
+
+HUBS = ("Zürich HB", "Bern", "Olten")
+META = {"git_sha": "aaaa111", "config_hash": "c0ffee", "timestamp": "2026-12-10T00:00:00",
+        "sample": False}  # fmt: skip
+
+
+def _write_csv(path: Path, rows: list[dict]) -> None:
+    import csv
+
+    keys = list(dict.fromkeys(k for r in rows for k in r))
+    with path.open("w", encoding="utf-8", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=keys)
+        w.writeheader()
+        w.writerows(rows)
+
+
+def _real_results() -> dict:
+    """Complete synthetic real results: every hypothesis, detail and invariant."""
+    spec = yaml.safe_load((ROOT / "eval" / "hypotheses.yaml").read_text())
+    hyps = {}
+    for h in spec["hypotheses"]:
+        details = {k: 3 for k in exp.HYPOTHESIS_DETAILS.get(h["id"], ())}
+        hyps[h["id"]] = {"point": 0.25, "ci_low": 0.2, "ci_high": 0.3, "p": 0.01,
+                         "value": None, "verdict": "supported", "details": details}  # fmt: skip
+    hyps["H2b"]["point"], hyps["H3b"]["point"], hyps["H22"]["point"] = 0.119, -0.5, 0.339
+    h11 = hyps["H11"]["details"]
+    h11["by_quantifier"] = {"few": {"point": 0.9, "n_hold": 9, "n_valid": 10},
+                            "about_half": {"point": 0.2, "n_hold": 1, "n_valid": 5},
+                            "most": {"point": 0.85, "n_hold": 17, "n_valid": 20}}  # fmt: skip
+    h11["n_gap_by_word"] = {"on_time": 4, "slightly_late": 6, "late": 2, "very_late": 1}
+    h11["registered_wilson_hull"] = {
+        "point": 0.7,
+        "ci_low": 0.6,
+        "ci_high": 0.8,
+        "verdict": "supported",
+        "n_valid": 35,
+        "n_hold": 24,
+    }
+    h21 = hyps["H21"]["details"]
+    h21["flip_matrix"] = {"safe": {"safe": 10, "at_risk": 12, "risky": 2},
+                          "at_risk": {"safe": 3, "at_risk": 8, "risky": 4},
+                          "risky": {"safe": 1, "at_risk": 2, "risky": 3}}  # fmt: skip
+    h21["flip_rate_by_hub_buffer"] = {
+        hub: {"0": {"flip_rate": 0.8 + i / 20, "n": 10, "n_flips": 8 + i},
+              "3": {"flip_rate": 0.3 + i / 10, "n": 10, "n_flips": 3 + i}}
+        for i, hub in enumerate(HUBS)}  # fmt: skip
+    return {
+        "hypotheses": hyps,
+        "invariants": {i: "pass" for i in exp.REQUIRED_REAL},
+        "invariant_details": {"I4": {"answers": 40, "explanation_sentences": 90,
+                                     "vocabulary_gap_answers": 4},
+                              "I5": {"arrivals": 100, "punctual": 94, "value": 0.94}},
+        "meta": dict(META),
+        "tables": {},
+    }  # fmt: skip
+
+
+def _diagnostic_rows() -> list[dict]:
+    rows = []
+    for cl, cols, scale in (("train_runs", "operating_day+journey_id", 1.0),
+                            ("days", "operating_day", 0.5)):  # fmt: skip
+        for j, interval in enumerate(("wilson_hull", "cr1_z", "cr1_t", "wilson")):
+            for subset, n in (("all", 35), ("few", 10), ("about_half", 5), ("most", 20)):
+                k = int(n * scale * (0.6 + j / 10))
+                rows.append({"clustering": cl, "cluster_columns": cols, "interval": interval,
+                             "measure": "share_hold", "subset": subset, "n": n, "k": k,
+                             "value": k / n})  # fmt: skip
+        for stat, v in (("min", 1), ("median", 12 if cl == "days" else 116),
+                        ("max", 14 if cl == "days" else 4102)):  # fmt: skip
+            rows.append({"clustering": cl, "cluster_columns": cols, "interval": "",
+                         "measure": "clusters_per_summary", "subset": stat, "n": 35, "k": "",
+                         "value": v})  # fmt: skip
+        rows.append({"clustering": cl, "cluster_columns": cols, "interval": "wilson_hull",
+                     "measure": "binding_side", "subset": "wilson", "n": 11, "k": 10,
+                     "value": 10 / 11})  # fmt: skip
+        for subset, k in (("all", 5), ("p_hat_0_or_1", 4), ("p_hat_other", 1)):
+            rows.append({"clustering": cl, "cluster_columns": cols, "interval": "cr1_t",
+                         "measure": "zero_variation_guard", "subset": subset, "n": 35, "k": k,
+                         "value": k / 35})  # fmt: skip
+    return rows
+
+
+def _example_file(meta: dict, sample: bool = False) -> dict:
+    def answer(qid, margin, badge, flag, explanations):
+        return {"question_id": qid, "question": {"hub": "Bern", "margin_min": margin},
+                "decision_label": badge, "official_label": "Safe",
+                "official_min_transfer_min": 6.0, "below_official_minimum": flag,
+                "official_note": "not offered" if flag else None, "fallback": False,
+                "explanations": explanations}  # fmt: skip
+
+    own = {"sentence": "With 7 minutes to change, few of your connections at Bern are missed.",
+           "truth": 0.9, "n": 40, "evidence": None}  # fmt: skip
+    extra = {"sentence": "Few of the IR35 arrivals are late_ok & 50% on time.", "truth": 1.0,
+             "n": 60, "evidence": {"lo": 0.031, "hi": 0.0904, "v_low": 0.9, "n_clusters": 40,
+                                   "level": 0.95, "interval": "cr1_t"}}  # fmt: skip
+    return {"sample": sample,
+            "results_fingerprint": {k: meta.get(k) for k in ("git_sha", "config_hash",
+                                                              "timestamp")},
+            "answers": [answer("example_main", 7.0, "At risk", False, [own, extra]),
+                        answer("example_flag", 4.0, "Risky", True, [own])]}  # fmt: skip
+
+
+def _write_real(tmp_path: Path, drop: str | None = None, example: dict | None = None) -> tuple:
+    """results.json + results/tables + quality.json in tmp_path; `drop` leaves one source out."""
+    import json
+
+    results = _real_results()
+    base = tmp_path / "results"
+    tables = base / "tables"
+    tables.mkdir(parents=True)
+    (base / "results.json").write_text(json.dumps(results))
+    cells = [{"hub": hub, "buffer_min": b, "t_cell_min": t, "t_cell_source": "stop",
+              "flipped": str(b == 0.0), "crisp_decision": "safe",
+              "fixed_rule_decision": "safe" if b else "at_risk"}
+             for hub, t in zip(HUBS, (7.0, 6.0, 5.0), strict=True) for b in (0.0, 3.0)]  # fmt: skip
+    pairs = [{"measure": "hub_summary", "hub": hub, "n_pairs": 100 * (i + 1),
+              "share_offered": 0.7 + i / 10, "share_below_t": 0.3 - i / 10,
+              "share_offered_line_or_operator": 0.01 * i, "n_blocked_999": i,
+              "arrival_match_rate": 0.9 + i / 100} for i, hub in enumerate(HUBS)]  # fmt: skip
+    pairs += [{"measure": "match_rate", "hub": "Bern", "operator": op, "side": side, "n": 10,
+               "n_matched": 9, "match_rate": rate}
+              for op, rate in (("RBS", 1.0), ("BLS-bls", 0.993), ("SBB", 0.862))
+              for side in ("arrival", "departure")]  # fmt: skip
+    pairs.append({"measure": "operator_rule_share", "hub": "Bern", "operator": "RBS->RBS",
+                  "n_pairs": 300, "n_rule": 25, "share": 25 / 300})  # fmt: skip
+    sources = {
+        "srq1_h11_interval_diagnostic": _diagnostic_rows(),
+        "ablations": [{"ablation": "beta", "setting": "0.5", "hypothesis": "H11",
+                       "value": 0.9, "baseline_value": 0.88, "verdict": "supported",
+                       "verdict_changes": "False"},
+                      {"ablation": "evidence_interval", "setting": "wilson_hull",
+                       "hypothesis": "H11", "value": 0.74, "baseline_value": 0.88,
+                       "verdict": "supported", "verdict_changes": "False"},
+                      {"ablation": "tnorm", "setting": "min", "hypothesis": "H1a",
+                       "value": 0.98, "baseline_value": 0.98, "verdict": "supported",
+                       "verdict_changes": "False"}],
+        "srq2_official_cells": cells,
+        "srq2_official_pairs": pairs,
+        "baseline_pincay": [{"quantifier": q, "summarizer": w, "truth": float(q == "most"),
+                             "valid": "True"} for q in exp.QUANTIFIERS
+                            for w in exp.DELAY_WORDS],
+    }  # fmt: skip
+    for name, rows in sources.items():
+        if name != drop:
+            _write_csv(tables / f"{name}.csv", rows)
+    if drop != "example_answers":
+        (tables / exp.EXAMPLE_ANSWERS).write_text(json.dumps(example or _example_file(META)))
+    quality = tmp_path / "quality.json"
+    if drop != "quality":
+        quality.write_text('{"filters": [{"filter": "period", "before": 5, "after": 4}]}')
+    out = tmp_path / "paper" / "numbers.tex"
+    out.parent.mkdir()
+    return base / "results.json", out, quality
+
+
+def test_name_part_for_hubs_operators_and_rules():
+    assert exp.name_part("Zürich HB") == "ZurichHB"
+    assert exp.name_part("BLS-bls") == "BLS" and exp.name_part("RBS->RBS") == "RBStoRBS"
+    assert exp.name_part("S1") == "Sone"
+    with pytest.raises(ValueError):
+        exp.name_part("--")
+
+
+def test_fmt_prints_zero_counts_as_zero():
+    assert exp.fmt(0) == "0" and exp.fmt(0.0) == "0" and exp.fmt(3.0) == "3"
+    assert exp.fmt(0.004) == "0.00" and exp.fmt(0.25) == "0.25"
+
+
+def test_real_export_with_complete_results(tmp_path):
+    res, out, quality = _write_real(tmp_path)
+    assert exp.export(res, out, quality_path=quality) == 0
+    m = _macros(out.read_text())
+    # H1.1
+    assert (m["HoneoneFewPct"], m["HoneoneFewNHold"], m["HoneoneAboutHalfPct"]) == (
+        "90\\%",
+        "9",
+        "20\\%",
+    )
+    assert m["HoneoneNGapSlightlyLate"] == "6"
+    assert m["HoneoneWilsonHullFewPct"] == "60\\%" and m["HoneoneWilsonHullFewNValid"] == "10"
+    assert m["HoneoneDiagDaysCrOneTPct"] == "40\\%"  # int(35 * 0.5 * 0.8) = 14 of 35
+    assert (
+        m["HoneoneDiagDaysClustersMax"] == "14" and m["HoneoneDiagTrainRunsClustersMedian"] == "116"
+    )
+    assert m["HoneoneDiagDaysWilsonBindingPct"] == "91\\%"
+    assert (m["HoneoneZeroSeDaysAll"], m["HoneoneZeroSeDaysPhatZeroOne"],
+            m["HoneoneZeroSeDaysPhatOther"]) == ("5", "4", "1")  # fmt: skip
+    assert m["HoneoneDiagDaysWilsonUpperAtZero"] == "0.215"  # z(0.95)^2 / (14 + z^2)
+    assert (m["HoneoneAblationN"], m["HoneoneAblationVerdictChanges"]) == ("2", "0")
+    assert (m["HoneoneAblationMinPct"], m["HoneoneAblationMaxPct"]) == ("74\\%", "90\\%")
+    assert m["HoneoneAblationMinSetting"] == "evidence interval = wilson hull"
+    # H2.1 / H2.2
+    assert m["HtwooneSafeToAtRisk"] == "12" and m["HtwooneNAgree"] == "21"
+    assert (m["HtwooneNFlipsFuzzyStricter"], m["HtwooneNFlipsFuzzyLaxer"]) == ("18", "6")
+    assert (m["HtwooneTcellZurichHB"], m["HtwooneTcellBern"], m["HtwooneTcellOlten"]) == (
+        "7",
+        "6",
+        "5",
+    )
+    assert (m["HtwooneZeroBufferMinPct"], m["HtwooneZeroBufferMaxPct"]) == ("80\\%", "90\\%")
+    assert (m["HtwooneLargeBufferMinPct"], m["HtwooneLargeBufferMaxPct"]) == ("30\\%", "50\\%")
+    assert m["PairsBernMatchRBSPct"] == "100\\%" and m["PairsBernMatchSBBPct"] == "86\\%"
+    assert m["PairsBernMatchBLSDepPct"] == "99\\%"
+    assert m["PairsBernRuleRBStoRBSSharePct"] == "8.3\\%" and m["PairsOltenNBlocked"] == "2"
+    assert (m["HtwobPointPp"], m["HthreebPointPp"], m["HtwotwoPointPp"]) == (
+        "$+12$",
+        "$-50$",
+        "$+34$",
+    )
+    # config
+    assert m["CoverageStructuralBoundPct"] == "8.5\\%" and m["CoverageThreshold"] == "0.50"
+    # example answers (text escaped for TeX; ranges as in the app's caption)
+    assert (m["ExampleMainBadge"], m["ExampleMainOfficial"], m["ExampleMainNotOffered"]) == (
+        "At risk",
+        "Safe",
+        "no",
+    )
+    assert m["ExampleFlagNotOffered"] == "yes" and m["ExampleFlagOfficialNote"] == "not offered"
+    assert m["ExampleMainMargin"] == "7" and m["ExampleMainOfficialMinimum"] == "6"
+    assert m["ExampleMainNSentences"] == "2" and m["ExampleMainRangeOne"] == ""
+    assert (
+        m["ExampleMainSentenceTwo"] == "Few of the IR35 arrivals are late\\_ok \\& 50\\% on time."
+    )
+    assert m["ExampleMainRangeTwo"] == "3--9\\%" and m["ExampleMainTruthTwo"] == "1"
+    assert m["ExampleFlagSentenceTwo"] == "" and m["ExampleFlagRangeTwo"] == ""
+    # generated tables
+    tables = out.parent / "tables"
+    flips = (tables / "h21_flips.tex").read_text()
+    assert "Safe & 10 & 12 & 2 \\\\" in flips and "\\label{tab:h21-flips}" in flips
+    buffers = (tables / "h21_buffers.tex").read_text()
+    assert (
+        "Zürich HB & 7 & 80\\% & 30\\% \\\\" in buffers and "All hubs &  & 90\\% & 40\\%" in buffers
+    )
+    pairs = (tables / "srq2_pairs.tex").read_text()
+    assert "Bern & 200 & 80\\% & 20\\% & 1.0\\% & 1 & 91\\% \\\\" in pairs
+    intervals = (tables / "h11_intervals.tex").read_text()
+    assert "CR1, $t$ (rule) & 80\\%" in intervals and "median and maximum" in intervals
+    assert (
+        "evidence\\_interval & wilson\\_hull & 74\\% & supported"
+        in (tables / "h11_ablations.tex").read_text()
+    )
+    assert "On time & 0.00 & 0.00 & 1.00 \\\\" in (tables / "baseline_pincay.tex").read_text()
+    for name in ("h11_intervals", "h11_ablations", "h21_flips", "h21_buffers", "srq2_pairs",
+                 "baseline_pincay", "data_filters"):  # fmt: skip
+        assert "\\placeholder" not in (tables / f"{name}.tex").read_text(), name
+    assert i6.check(out.parent) == []
+
+
+@pytest.mark.parametrize(
+    "drop,needle",
+    [
+        ("srq1_h11_interval_diagnostic", "srq1_h11_interval_diagnostic.csv"),
+        ("ablations", "ablations.csv"),
+        ("srq2_official_cells", "srq2_official_cells.csv"),
+        ("srq2_official_pairs", "srq2_official_pairs.csv"),
+        ("baseline_pincay", "baseline_pincay.tex"),
+        ("example_answers", "example_answers.json missing"),
+        ("quality", "make data-quality"),
+    ],
+)
+def test_real_export_refuses_missing_sources(tmp_path, capsys, drop, needle):
+    res, out, quality = _write_real(tmp_path, drop=drop)
+    assert exp.export(res, out, quality_path=quality) == 2 and not out.exists()
+    err = capsys.readouterr().err
+    assert "not exported" in err and needle in err
+
+
+@pytest.mark.parametrize(
+    "example,needle",
+    [
+        (_example_file(META, sample=True), "made on the synthetic sample"),
+        (_example_file({**META, "timestamp": "2026-12-11T00:00:00"}), "made for other results"),
+        (_example_file({**META, "git_sha": "bbbb222"}), "made for other results"),
+    ],
+)
+def test_real_export_refuses_sample_or_mismatched_example_file(tmp_path, capsys, example, needle):
+    res, out, quality = _write_real(tmp_path, example=example)
+    assert exp.export(res, out, quality_path=quality) == 2 and not out.exists()
+    err = capsys.readouterr().err
+    assert needle in err and "make example-answers" in err
+
+
+def test_real_export_refuses_missing_detail_but_not_na_fields(tmp_path, capsys):
+    import json
+
+    res, out, quality = _write_real(tmp_path)
+    results = json.loads(res.read_text())
+    assert results["hypotheses"]["H11"]["p"] is not None
+    results["hypotheses"]["H11"]["p"] = None  # a field: "--" = not applicable, allowed
+    res.write_text(json.dumps(results))
+    assert exp.export(res, out, quality_path=quality) == 0
+    del results["hypotheses"]["H21"]["details"]["n_fallback"]  # a detail: required
+    res.write_text(json.dumps(results))
+    assert exp.export(res, out, quality_path=quality) == 2
+    assert "\\HtwooneNFallback" in capsys.readouterr().err
+
+
+def test_sample_export_keeps_dashes_and_placeholder_tables(tmp_path):
+    import json
+
+    res = tmp_path / "results.json"
+    res.write_text(json.dumps({**SAMPLE, "meta": {**SAMPLE["meta"], "sample": True}}))
+    out = tmp_path / "paper" / "numbers.tex"
+    out.parent.mkdir()
+    assert exp.export(res, out) == 0
+    m = _macros(out.read_text())
+    assert m["HoneoneFewPct"] == "--" and m["ExampleMainBadge"] == "--"
+    assert "\\placeholder{run `make eval`}" in (out.parent / "tables" / "h21_flips.tex").read_text()
+
+
+def test_sample_export_uses_a_sample_example_file(tmp_path):
+    res, out, quality = _write_real(tmp_path, example=_example_file({}, sample=True))
+    import json
+
+    results = json.loads(res.read_text())
+    results["meta"]["sample"] = True
+    res.write_text(json.dumps(results))
+    assert exp.export(res, out, quality_path=quality) == 0
+    assert _macros(out.read_text())["ExampleMainBadge"] == "At risk"
+
+
+def test_wilson_upper_bound_uses_the_evidence_ci_level():
+    import tempfile
+
+    config = yaml.safe_load((ROOT / "config" / "study.yaml").read_text())
+
+    with tempfile.TemporaryDirectory() as d:
+        _write_csv(Path(d) / "srq1_h11_interval_diagnostic.csv", _diagnostic_rows())
+        for level, expected in ((0.95, "0.215"), (0.99, "0.322")):
+            cfg = {
+                **config,
+                "mining": {**config["mining"], "evidence_ci_level": level},
+                "evaluation": {**config["evaluation"], "alpha": 0.5},
+            }  # alpha is not used
+            sink = exp.result_tables(_real_results(), Path(d), cfg)
+            assert _macros("\n".join(sink.lines))["HoneoneDiagDaysWilsonUpperAtZero"] == expected
+
+
+def test_example_problem_rules():
+    assert exp.example_problem(None, {"meta": META}) == "missing"
+    assert "sample" in exp.example_problem(_example_file(META, sample=True), {"meta": META})
+    assert exp.example_problem(_example_file(META), {"meta": META}) is None
+    assert exp.example_ids() == ["example_main", "example_flag"]
+
+
+# --- UC-079: I6 on the slides, lengths and thin spaces ------------------------------------
+
+
+def test_repository_slides_pass_i6():
+    assert i6.check(ROOT / "slides") == []
+    assert "\\input{../paper/numbers}" in (ROOT / "slides" / "main.tex").read_text()
+
+
+@pytest.mark.parametrize("line,hit", [("About 95\\,\\% of trains.", "95\\,\\%"),
+                                      ("About 95~\\% of trains.", "95~\\%")])  # fmt: skip
+def test_i6_flags_percentages_with_thin_space(tmp_path, line, hit):
+    (tmp_path / "s.tex").write_text(line + "\n")
+    assert [v.text for v in i6.check(tmp_path)] == [hit]
+
+
+def test_i6_ignores_tex_lengths_but_not_numbers_next_to_them(tmp_path):
+    (tmp_path / "s.tex").write_text(
+        "\\begin{column}{0.48\\textwidth} \\vspace{0.5em} \\\\[0.3em] width=.9\\linewidth\n"
+        "a share of 0.48 and 0.5 of trains\n"
+    )
+    assert [v.text for v in i6.check(tmp_path)] == ["0.48", "0.5"]
+
+
+def test_export_checks_the_slides(tmp_path):
+    import json
+
+    slides = tmp_path / "slides"
+    slides.mkdir()
+    (slides / "main.tex").write_text("Flips in 42\\,\\% of cells.\n")
+    res = tmp_path / "results.json"
+    res.write_text(json.dumps({**SAMPLE, "meta": {**SAMPLE["meta"], "sample": True}}))
+    out = tmp_path / "paper" / "numbers.tex"
+    out.parent.mkdir()
+    assert exp.export(res, out, slides_dir=slides) == 1
+    assert _macros(out.read_text())["IsixStatus"] == "fail"
+
+
+def test_slides_use_only_defined_macros():
+    config = yaml.safe_load((ROOT / "config" / "study.yaml").read_text())
+    tex = exp.render(exp.placeholder_results()) + "\n".join(
+        exp.result_tables(exp.placeholder_results(), None, config).lines
+    )
+    defined = set(re.findall(r"\\newcommand\{\\(\w+)\}", tex)) | {"LlmModelId", "LlmRevision",
+                                                                    "IsixStatus"}  # fmt: skip
+    src = (ROOT / "slides" / "main.tex").read_text()
+    used = set(re.findall(r"\\((?:H(?:one|two|three)|I(?:one|two|three|four|five|six)|Pairs|"
+                          r"Example|Coverage|CILevel)[A-Za-z]*)", src))  # fmt: skip
+    assert used and used <= defined, used - defined
+
+
+# --- UC-079: the H2.1 figure ---------------------------------------------------------------
+
+
+def test_plot_h21_buffers_writes_a_deterministic_pdf(tmp_path):
+    plot = _load("plot_h21_buffers")
+    cells = tmp_path / "cells.csv"
+    _write_csv(cells, [{"hub": hub, "buffer_min": b, "flipped": str(b == 0.0),
+                        "crisp_decision": "safe", "fixed_rule_decision": "at_risk"}
+                       for hub in HUBS for b in (0.0, 1.0, 3.0)])  # fmt: skip
+    rates = plot.flip_rates(list(__import__("csv").DictReader(cells.open())))
+    assert rates["Bern"]["official"] == {0.0: 1.0, 1.0: 0.0, 3.0: 0.0}
+    assert rates["Bern"]["fixed_2min"] == {0.0: 1.0, 1.0: 1.0, 3.0: 1.0}
+    a, b = tmp_path / "a.pdf", tmp_path / "b.pdf"
+    assert plot.main(["--cells", str(cells), "--out", str(a)]) == 0
+    assert plot.main(["--cells", str(cells), "--out", str(b)]) == 0
+    assert a.read_bytes()[:4] == b"%PDF" and a.read_bytes() == b.read_bytes()
+    assert plot.main(["--cells", str(tmp_path / "none.csv"), "--out", str(a)]) == 2
+
+
+def test_make_targets_for_figure_and_example_answers():
+    mk = (ROOT / "Makefile").read_text()
+    target = mk[mk.index("\npaper-numbers:") :].split("\n\n")[0]
+    assert target.index("export_paper_numbers.py") < target.index("plot_h21_buffers.py")
+    assert "scripts/example_answers.py" in mk[mk.index("\nexample-answers:") :].split("\n\n")[0]
+    ignored = (PAPER / ".gitignore").read_text()
+    for name in ("tables/h11_intervals.tex", "tables/h21_flips.tex", "tables/srq2_pairs.tex",
+                 "figures/h21_buffer_flips.pdf"):  # fmt: skip
+        assert name in ignored

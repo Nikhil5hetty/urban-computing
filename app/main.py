@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from app.data import AppData, cached_llm_answer, lines_at, load  # noqa: E402
+from app.data import AppData, app_config, cached_llm_answer, lines_at, load  # noqa: E402
 from urban_computing.assistant.contract import Question  # noqa: E402
 from urban_computing.assistant.engine import (  # noqa: E402
     NoDataError,
@@ -232,12 +232,7 @@ def main() -> None:
         return
     if data.official_problem:
         st.warning(data.official_problem)
-    connections, config = data.connections, data.config
-    if data.official_config is not None:  # the app's default: official rule (D-033)
-        connections, config = data.official_connections, data.official_config
-    # The app's explanation sentences follow H1.1 (D-032 R2, UC-078).
-    config = {**config, "assistant": {**(config.get("assistant") or {}),
-                                      "explanation_rule": "evidence"}}  # fmt: skip
+    connections, config = app_config(data)
     try:
         ans = answer(q, connections, data.arrivals, data.vocab, config)
     except NoDataError as err:

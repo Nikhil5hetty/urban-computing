@@ -102,6 +102,18 @@ def _load_official(data: AppData, processed: Path, interim: Path, hub_ids) -> No
     )
 
 
+def app_config(data: AppData) -> tuple[pd.DataFrame, dict]:
+    """The connections table and config the app answers with: the official transfer rule
+    (D-033) when the official transfer times are loaded, else the fixed rule, and the
+    `evidence` explanation rule (H1.1, D-032 R2, UC-078). Shared by app/main.py and
+    scripts/example_answers.py, so the paper's example answers are the app's (UC-079)."""
+    connections, config = data.connections, data.config
+    if data.official_config is not None:  # the app's default: official rule (D-033)
+        connections, config = data.official_connections, data.official_config
+    assistant = {**(config.get("assistant") or {}), "explanation_rule": "evidence"}
+    return connections, {**config, "assistant": assistant}
+
+
 def lines_at(data: AppData, hub: str, column: str = "arr_line") -> list[str]:
     """Lines observed at the hub in the connections table (sorted), for the dropdowns."""
     c = data.connections

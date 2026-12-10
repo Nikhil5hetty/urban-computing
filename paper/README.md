@@ -8,10 +8,23 @@ ACM `acmart`, single-column manuscript (`manuscript,screen,nonacm`), author-year
 
 ```bash
 make eval            # or: make eval-sample (synthetic fixture; the paper shows a red banner)
-make paper-numbers   # results/results.json -> paper/numbers.tex, then checks I6
+make example-answers # real data only: the app's answers to eval/examples.jsonl (UC-079)
+make paper-numbers   # results/ -> paper/numbers.tex, paper/tables/*.tex and
+                     # paper/figures/h21_buffer_flips.pdf, then checks I6 (paper + slides)
 cd paper && latexmk -pdf main.tex          # TeX Live
 cd paper && tectonic main.tex              # or Tectonic (downloads packages on first run)
 ```
+
+`make paper-numbers` reads `results/results.json`, the tables in `results/tables/` and
+`results/tables/example_answers.json`, and writes the generated tables (`h11_intervals`,
+`h11_ablations`, `h21_flips`, `h21_buffers`, `srq2_pairs`, `baseline_pincay`,
+`data_filters`) and the H2.1 figure; all of them are gitignored, like `numbers.tex`.
+**Real results must be complete:** the export refuses (exit 2) if any macro other than a
+hypothesis field (Point, CI, P, Value; "--" there means "not applicable") would be "--", a
+generated table would be a placeholder, or `example_answers.json` is missing, was made on
+the sample, or belongs to other results (its `results_fingerprint` must equal the `meta`
+git_sha, config_hash and timestamp of `results.json`). The message names what is missing
+and the command that makes it. Sample results still export, with "--" and the banner.
 
 Without any results yet: `uv run python scripts/export_paper_numbers.py --placeholder`
 writes `numbers.tex` with every macro set to `--`, so the skeleton still compiles.
@@ -27,7 +40,7 @@ gives `\HoneaPoint`, `\HoneaCI`, `\HoneaCILow`, `\HoneaCIHigh`, `\HoneaP`, `\Hon
 `\ResultsConfigHash`, `\ResultsSample`, `\ResultsBanner`; `\CILevel` ("95\%", from
 `evaluation.alpha` in config/study.yaml).
 
-`scripts/check_paper_numbers.py` fails if a decimal number (`0.74`, `3,5`) or a percentage
+`scripts/check_paper_numbers.py` (also run on `slides/` by the export) fails if a decimal number (`0.74`, `3,5`) or a percentage
 (`52\%`, `52 percent`, `52 per cent`) appears in `paper/**/*.tex` outside `numbers.tex`
 and `tables/` (comments ignored). Write measured values only through macros or generated
 tables, and version numbers (models, libraries) through a macro or a table as well.

@@ -1,6 +1,14 @@
 # Generated from results/results.json by `make paper-numbers` (invariant I6).
 numbers.tex
 tables/data_filters.tex
+# UC-079 generated tables and figure (scripts/export_paper_numbers.py, plot_h21_buffers.py)
+tables/h11_intervals.tex
+tables/h11_ablations.tex
+tables/h21_flips.tex
+tables/h21_buffers.tex
+tables/srq2_pairs.tex
+tables/baseline_pincay.tex
+figures/h21_buffer_flips.pdf
 # LaTeX build outputs
 *.aux
 *.bbl
