@@ -55,8 +55,10 @@ def test_hypotheses_schema():
         for key in ("id", "rq", "statement", "metric", "test", "supported_if", "not_supported_if"):
             assert key in h, f"{h.get('id')}: missing {key}"
         # H[1-3][a-z] pre-registered; post hoc only with `post_hoc: true`: H11 (SRQ1
-        # revision, D-032), H21 / H22 (SRQ2 official transfer times, D-033).
-        post_hoc = {"H11": "D-032", "H21": "D-033", "H22": "D-033"}
+        # revision, D-032), H21 / H22 (SRQ2 official transfer times, D-033), H31-H33 (SRQ3 on
+        # the revised rules, D-034).
+        post_hoc = {"H11": "D-032", "H21": "D-033", "H22": "D-033",
+                    "H31": "D-034", "H32": "D-034", "H33": "D-034"}  # fmt: skip
         assert re.fullmatch(r"H[1-3][a-z]", h["id"]) or (
             h["id"] in post_hoc and h.get("post_hoc") is True
         ), h["id"]

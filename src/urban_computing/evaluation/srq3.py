@@ -19,7 +19,7 @@ from __future__ import annotations
 import json
 from collections import Counter, defaultdict
 from collections.abc import Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from itertools import product
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -32,11 +32,13 @@ from urban_computing.assistant.engine import (
     VOCAB_PATH,
     connection_segment,
     hub_arrivals,
+    official_segment,
     own_arrivals,
     personal_slack,
-    pin_qc,
+    pin_preregistered,
+    transfer_rule,
+    with_app_rules,
 )
-from urban_computing.assistant.transfer import pin_fixed
 from urban_computing.evaluation.invariants import _i4_questions, _i4_tables
 from urban_computing.evaluation.questions import write_questions
 from urban_computing.evaluation.registry import Context, Result, Table, experiment, table
@@ -66,6 +68,10 @@ class _Run:
 class _StudyRuns:
     runs: list[_Run]
     missing_primary_completions: list[tuple[str, float, int, str]]
+    # revised runs only (D-034): questions whose prompt could not be built ("no_prompt"
+    # records), counted per condition, and the questions left out of both conditions
+    no_prompt: dict[str, int] = field(default_factory=dict)
+    excluded_questions: list[str] = field(default_factory=list)
 
     def incomplete_result(self) -> Result | None:
         if not self.missing_primary_completions:
@@ -90,14 +96,38 @@ def _values(
     question: Question, arrivals: pd.DataFrame, connections: pd.DataFrame, min_transfer: float
 ) -> dict[str, np.ndarray]:
     """Encode values in minutes and row-aligned restriction columns for both checkers."""
-    arrival_rows = own_arrivals(arrivals, question)
     connection_rows = connection_segment(question, connections)
-    delay, slack = "arrival_delay_minutes", "connection_slack_minutes"
+    slack = personal_slack(connection_rows, question.margin_min, min_transfer)
+    return _encode(question, arrivals, connection_rows, slack)
+
+
+def checker_values(
+    question: Question, hub_rows: pd.DataFrame, connections: pd.DataFrame, config: dict
+) -> dict[str, np.ndarray]:
+    """Values the checkers recompute a claim on, under the rules of `config`: with
+    `transfer_rule: official` (D-033, D-034) the connection slack of the usable offered pairs
+    against each pair's official minimum T_pair (connections annotated by
+    `assistant.transfer.with_official`); else the fixed minimum (Batch C, as `_values`).
+    `hub_rows` are the hub's arrivals (`engine.hub_arrivals`). SRQ3 revised and the app's
+    chatbot view use it, so both check the same numbers the revised prompts were built on."""
+    if transfer_rule(config) == "official":
+        rows = official_segment(question, connections)
+        slack = personal_slack(rows, question.margin_min, rows["t_pair"].to_numpy(dtype=float))
+        return _encode(question, hub_rows, rows, slack)
+    minimum = float(config["connections"]["min_transfer_minutes_default"])
+    return _values(question, hub_rows, connections, minimum)
+
+
+def _encode(
+    question: Question, arrivals: pd.DataFrame, connection_rows: pd.DataFrame, slack: np.ndarray
+) -> dict[str, np.ndarray]:
+    arrival_rows = own_arrivals(arrivals, question)
+    delay, slack_name = "arrival_delay_minutes", "connection_slack_minutes"
     values = {
         delay: arrival_rows["delay_min"].to_numpy(dtype=float, na_value=np.nan),
-        slack: personal_slack(connection_rows, question.margin_min, min_transfer),
+        slack_name: slack,
     }
-    for attribute, rows in ((delay, arrival_rows), (slack, connection_rows)):
+    for attribute, rows in ((delay, arrival_rows), (slack_name, connection_rows)):
         for column in ("time_band", "weekday"):
             values[f"{attribute}.{column}"] = rows[column].to_numpy()
     return values
@@ -124,7 +154,15 @@ def _primary_jobs(settings: dict) -> Iterator[tuple[str, float, int]]:
     return product(conditions, settings["temperatures"], settings["seeds"])
 
 
-def _stored_runs(ctx: Context, output_dir: Path, question_path: Path) -> _StudyRuns:
+def _stored_runs(
+    ctx: Context, output_dir: Path, question_path: Path, rules: str = runner.PREREGISTERED
+) -> _StudyRuns:
+    """Stored completions of one rule set, checked claim by claim. `rules` "preregistered"
+    (Batch C, H3a-H3c; records without a `rules` key, values on the pinned pre-registered
+    rules) or "revised" (Batch G, H31-H33, D-034; records with `rules: revised`, values from
+    `checker_values` on the official rule, "no_prompt" records counted and their question
+    left out of both conditions)."""
+    revised = rules == runner.REVISED
     settings = ctx.config["llm"]
     model = settings["model_id"]
     model_dir = model.replace("/", "--")
@@ -140,6 +178,7 @@ def _stored_runs(ctx: Context, output_dir: Path, question_path: Path) -> _StudyR
     revision = runner.model_revision(settings)
     max_new_tokens = int(settings["max_new_tokens"])
     outputs: dict[tuple[str, float, int, str], str] = {}
+    no_prompt_keys: set[tuple[str, float, int, str]] = set()
     for condition, path in files:
         temperature, seed = float(path.parent.name), int(path.stem)
         if temperature not in settings["temperatures"] or seed not in settings["seeds"]:
@@ -165,12 +204,17 @@ def _stored_runs(ctx: Context, output_dir: Path, question_path: Path) -> _StudyR
                     raise ValueError(f"{location}: model_revision does not match the study config")
                 if row.get("max_new_tokens") != max_new_tokens:
                     raise ValueError(f"{location}: max_new_tokens does not match the study config")
+                if (row.get("rules") == runner.REVISED) is not revised:
+                    raise ValueError(f"{location}: completion is not a {rules} run (D-034)")
                 qid = row["question_id"]
                 if qid not in questions:
                     raise ValueError(f"{location}: unknown question {qid!r}")
                 key = condition, temperature, seed, qid
-                if key in outputs:
+                if key in outputs or key in no_prompt_keys:
                     raise ValueError(f"{location}: Duplicate completion for {key!r}")
+                if revised and row.get("parse_status") == runner.NO_PROMPT:
+                    no_prompt_keys.add(key)
+                    continue
                 outputs[key] = row["raw_output"]
 
     expected = {
@@ -178,17 +222,30 @@ def _stored_runs(ctx: Context, output_dir: Path, question_path: Path) -> _StudyR
         for condition, temperature, seed in _primary_jobs(settings)
         for qid in questions
     }
+    # A question without a prompt in any condition is left out of both conditions, so the
+    # paired comparison (H32) stays on the same questions (D-034, PM review of the plan).
+    excluded = sorted({key[3] for key in no_prompt_keys})
+    no_prompt = {c: len({k[3] for k in no_prompt_keys if k[0] == c}) for c in STUDY_CONDITIONS}
+    outputs = {k: v for k, v in outputs.items() if k[3] not in excluded}
+    expected = {k for k in expected if k[3] not in excluded}
     missing = sorted(expected - outputs.keys())
+    extra = {"no_prompt": no_prompt, "excluded_questions": excluded} if revised else {}
     if not outputs:
-        return _StudyRuns([], missing)
-    arrivals, connections, hub_ids = _i4_tables(ctx)
-    connection_config = ctx.config["connections"].copy()
-    if hub_ids and not connection_config.get("hub_stop_ids"):
-        connection_config["hub_stop_ids"] = hub_ids
-    # SRQ3 recomputes the Batch C statistics: fixed 2-minute rule, pinned (D-033), and the
-    # Qc-selected explanation sentences of the Batch C prompts (D-032 R2, UC-078).
-    config = pin_qc(pin_fixed({**ctx.config, "connections": connection_config}))
-    min_transfer = float(config["connections"]["min_transfer_minutes_default"])
+        return _StudyRuns([], missing, **extra)
+    if revised:
+        from urban_computing.evaluation.srq2_official import official_inputs
+
+        arrivals, connections, config, *_ = official_inputs(ctx)
+        config = with_app_rules(config)  # the settings the revised prompts were built with
+    else:
+        arrivals, connections, hub_ids = _i4_tables(ctx)
+        connection_config = ctx.config["connections"].copy()
+        if hub_ids and not connection_config.get("hub_stop_ids"):
+            connection_config["hub_stop_ids"] = hub_ids
+        # SRQ3 (H3a-H3c) recomputes the Batch C statistics on the pre-registered rules: fixed
+        # 2-minute rule and the Qc-selected sentences of the Batch C prompts (D-033, D-032 R2,
+        # D-034), pinned explicitly.
+        config = pin_preregistered({**ctx.config, "connections": connection_config})
     vocab = load_vocabulary(Path(ctx.paths.get("vocabulary", VOCAB_PATH)))
     lexicon = load_lexicon()
 
@@ -207,13 +264,13 @@ def _stored_runs(ctx: Context, output_dir: Path, question_path: Path) -> _StudyR
                 connections.loc[connections["hub"] == question.hub],
             )
         hub_rows, hub_pairs = hubs[question.hub]
-        values = _values(question, hub_rows, hub_pairs, min_transfer)
+        values = checker_values(question, hub_rows, hub_pairs, config)
         for condition, temperature, seed, raw in completions:
             checks = [
                 check(claim, values, vocab, config) for claim in parse_output(qid, raw, lexicon)
             ]
             runs.append(_Run(condition, temperature, seed, question, checks, raw))
-    return _StudyRuns(runs, missing)
+    return _StudyRuns(runs, missing, **extra)
 
 
 def _sample_runs(ctx: Context) -> _StudyRuns:
@@ -243,6 +300,7 @@ def _sample_runs(ctx: Context) -> _StudyRuns:
                 seed,
                 output_dir,
                 mock=True,
+                rules=runner.PREREGISTERED,  # Batch C mock runs (D-034)
             )
         return _stored_runs(ctx, output_dir, question_path)
 
@@ -310,7 +368,11 @@ def _false_share(runs: list[_Run]) -> Result:
 @experiment("H3a")
 def h3a(ctx: Context) -> Result:
     """Return the stats-only fuzzy-false proportion, 95% Wilson CI and unverifiable rate."""
-    study = _runs(ctx)
+    return false_share_result(ctx, _runs(ctx))
+
+
+def false_share_result(ctx: Context, study: _StudyRuns) -> Result:
+    """H3a / H31: stats-only fuzzy-false proportion of the study's runs."""
     if incomplete := study.incomplete_result():
         return incomplete
     runs = [run for run in _hypothesis_runs(ctx, study.runs) if run.condition == _STATS]
@@ -320,7 +382,11 @@ def h3a(ctx: Context) -> Result:
 @experiment("H3b")
 def h3b(ctx: Context) -> Result:
     """Return grounded minus stats-only false share and paired McNemar and Wilcoxon tests."""
-    study = _runs(ctx)
+    return grounding_result(ctx, _runs(ctx))
+
+
+def grounding_result(ctx: Context, study: _StudyRuns) -> Result:
+    """H3b / H32: grounded minus stats-only false share, McNemar and Wilcoxon."""
     if incomplete := study.incomplete_result():
         return incomplete
     slots = {_STATS: {}, _GROUNDED: {}}
@@ -398,7 +464,11 @@ def _disagreement(runs: list[_Run]) -> Result:
 @experiment("H3c")
 def h3c(ctx: Context) -> Result:
     """Return the disagreement proportion, 95% Wilson CI and counts by checker outcome."""
-    study = _runs(ctx)
+    return disagreement_result(ctx, _runs(ctx))
+
+
+def disagreement_result(ctx: Context, study: _StudyRuns) -> Result:
+    """H3c / H33: crisp vs fuzzy checker disagreement proportion of the study's runs."""
     if incomplete := study.incomplete_result():
         return incomplete
     return _with_greedy_check(_disagreement(_hypothesis_runs(ctx, study.runs)), study.runs)
@@ -407,8 +477,12 @@ def h3c(ctx: Context) -> Result:
 @table("srq3_breakdown")
 def breakdown(ctx: Context) -> Table:
     """Return condition-level, per-temperature, per-seed, and joint claim rates and counts."""
+    return Table("srq3_breakdown", breakdown_rows(ctx, _runs(ctx).runs))
+
+
+def breakdown_rows(ctx: Context, runs: list[_Run]) -> list[dict]:
+    """Rows of `srq3_breakdown` (and `srq3_revised_breakdown`) for the given runs."""
     groups = defaultdict(list)
-    runs = _runs(ctx).runs
     # Pooled rows follow the hypotheses (D-031 A); per-seed rows keep every completion.
     for run in _hypothesis_runs(ctx, runs):
         for temperature in (None, run.temperature):
@@ -435,14 +509,19 @@ def breakdown(ctx: Context) -> Table:
                 **disagreement.details,
             }
         )
-    return Table("srq3_breakdown", rows)
+    return rows
 
 
 @table("srq3_examples")
 def examples(ctx: Context) -> Table:
     """Return up to five distinct claims nearest truth 0.5, favoring disagreement on ties."""
+    return Table("srq3_examples", example_rows(_runs(ctx).runs))
+
+
+def example_rows(runs: list[_Run]) -> list[dict]:
+    """Rows of `srq3_examples` (and `srq3_revised_examples`) for the given runs."""
     candidates = []
-    for run in _runs(ctx).runs:
+    for run in runs:
         for result in run.checks:
             if result.crisp is not None and result.fuzzy is not None:
                 distance = abs(result.fuzzy - FUZZY_TRUE_THRESHOLD)
@@ -473,4 +552,4 @@ def examples(ctx: Context) -> Table:
         )
         if len(rows) == 5:
             break
-    return Table("srq3_examples", rows)
+    return rows

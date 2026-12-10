@@ -295,12 +295,15 @@ def test_mock_fixture_runs_through_project_runner(tmp_path, monkeypatch):
     mock_calls = []
     write_completions = srq3.runner.run
 
-    def run_mock(questions_path, condition, model_id, temperature, seed, out_dir, mock=False):
-        assert mock is True
+    def run_mock(
+        questions_path, condition, model_id, temperature, seed, out_dir, mock=False, rules=None
+    ):
+        assert mock is True and rules == "preregistered"  # Batch C mock runs (D-034)
         mock_calls.append((condition, temperature, seed))
         return write_completions(
-            questions_path, condition, model_id, temperature, seed, out_dir, mock=mock
-        )
+            questions_path, condition, model_id, temperature, seed, out_dir, mock=mock,
+            rules=rules,
+        )  # fmt: skip
 
     monkeypatch.setattr(srq3.runner, "run", run_mock)
     result = run(Path("config/study.yaml"), sample=True, only="srq3")

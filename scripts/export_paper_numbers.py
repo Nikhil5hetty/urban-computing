@@ -98,6 +98,10 @@ HYPOTHESIS_DETAILS = {
         "flip_rate_fixed_2min",
         "arrival_match_rate",
     ),
+    # Post-hoc SRQ3 on the revised rules "H3.1"-"H3.3" (UC-080, D-034): the keys of H3a-H3c.
+    "H31": ("n_outputs", "n_claims", "n_unverifiable", "unverifiable_rate"),
+    "H32": ("n_paired_questions", "wilcoxon_p"),
+    "H33": ("n_compared", "n_disagreements", "crisp_false_fuzzy_true", "crisp_true_fuzzy_false"),
     "H22": (
         "n_small",
         "n_flips_small",
@@ -123,7 +127,16 @@ PCT_KEYS = (
     "flip_rate_small",
     "flip_rate_large",
 )
-POINT_PCT = ("H1a", "H2a", "H3a", "H3c", "H11", "H21")  # shares: `\HoneaPointPct`, `\HoneaCIPct`
+POINT_PCT = (
+    "H1a",
+    "H2a",
+    "H3a",
+    "H3c",
+    "H11",
+    "H21",
+    "H31",
+    "H33",
+)  # shares: `\HoneaPointPct`, `\HoneaCIPct`
 # A second result of the same hypothesis reported next to the headline (UC-077, D-032 R2):
 # details[key] with point, ci_low, ci_high, verdict, n_valid, n_hold ->
 # `\HoneoneWilsonHullPoint`, `...CI`, `...PointPct`, `...CIPct`, `...Verdict`, `...NValid`,
@@ -290,7 +303,7 @@ DELAY_WORDS = ("on_time", "slightly_late", "late", "very_late")
 DELAY_LABEL = {"on_time": "On time", "slightly_late": "Slightly late", "late": "Late",
                "very_late": "Very late"}  # fmt: skip
 SLOTS = ("One", "Two", "Three", "Four")  # explanation sentences of an example answer
-PP_HYPOTHESES = ("H2b", "H3b", "H22")  # differences of shares -> `\HtwobPointPp`
+PP_HYPOTHESES = ("H2b", "H3b", "H22", "H32")  # differences of shares -> `\HtwobPointPp`
 EXAMPLES_FILE = ROOT / "eval" / "examples.jsonl"
 EXAMPLE_ANSWERS = "example_answers.json"
 EXAMPLE_HINT = "run `make example-answers` on real data, after `make eval`"

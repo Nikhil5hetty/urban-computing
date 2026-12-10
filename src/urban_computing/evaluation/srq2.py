@@ -12,9 +12,8 @@ from urban_computing.assistant.engine import (
     NoDataError,
     answer,
     hub_arrivals,
-    pin_qc,
+    pin_preregistered,
 )
-from urban_computing.assistant.transfer import pin_fixed
 from urban_computing.evaluation.invariants import _i4_tables
 from urban_computing.evaluation.registry import Context, Result, Table, experiment, table
 from urban_computing.evaluation.stats import fisher_exact, wilson_ci
@@ -75,16 +74,14 @@ def _compare(ctx: Context) -> _Comparisons:
         settings["hub_stop_ids"] = hub_ids
     vocab_path = ctx.paths.get("vocabulary", VOCAB_PATH)
     vocab = load_vocabulary(Path(vocab_path))
-    # H2a / H2b stay on the fixed 2-minute rule (D-009), pinned explicitly (D-033), with the
-    # Qc-selected explanation sentences (D-032 R2, UC-078).
-    config = pin_qc(
-        pin_fixed(
-            {
-                **ctx.config,
-                "connections": settings,
-                "paths": {**ctx.config.get("paths", {}), "vocabulary": str(vocab_path)},
-            }
-        )
+    # H2a / H2b are pre-registered: fixed 2-minute rule (D-009) and Qc-selected explanation
+    # sentences, pinned explicitly (D-033, D-032 R2, D-034).
+    config = pin_preregistered(
+        {
+            **ctx.config,
+            "connections": settings,
+            "paths": {**ctx.config.get("paths", {}), "vocabulary": str(vocab_path)},
+        }
     )
     settings = config["connections"]
     default = settings["min_transfer_minutes_default"]

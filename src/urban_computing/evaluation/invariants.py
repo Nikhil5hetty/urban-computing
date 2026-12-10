@@ -93,38 +93,89 @@ def _i4_questions(connections, config: dict) -> list:
     return out[:I4_MAX_QUESTIONS]
 
 
+def _examples(config: dict) -> list:
+    """The paper's example questions (`evaluation.examples_file`, eval/examples.jsonl, UC-079)."""
+    from urban_computing.assistant.contract import Question
+
+    path = Path(config["evaluation"].get("examples_file", "eval/examples.jsonl"))
+    if not path.exists():
+        return []
+    lines = path.read_text(encoding="utf-8").splitlines()
+    context = {"study_config": config}
+    return [Question.model_validate_json(x, context=context) for x in lines if x.strip()]
+
+
+def _i4_questions_revised(ctx: registry.Context, annotated, config: dict) -> tuple[list, str]:
+    """I4's question set since D-034: the official question set (`questions_official_file`,
+    eval/questions_official.jsonl) in real mode, the fixture's official cells in sample mode
+    (as `srq2_official`; never the real file), plus the example questions."""
+    from urban_computing.evaluation import srq2_official
+
+    evaluation = ctx.config["evaluation"]
+    if ctx.sample:
+        return srq2_official._sample_questions(annotated, config), "fixture official cells"
+    path = Path(evaluation.get("questions_official_file", srq2_official.QUESTIONS_FILE))
+    if not path.exists():
+        raise FileNotFoundError(f"I4 needs {path} (`make questions-official`)")
+    return srq2_official._load_questions(path, ctx.config), str(path)
+
+
 @registry.invariant("I4")
 def faithful_explanations(ctx: registry.Context) -> registry.InvariantResult:
-    """I4: 100% of explanation sentences recompute to their stated truth (UC-031)."""
-    from urban_computing.assistant.engine import NoDataError, answer, verify_answer
+    """I4: 100% of explanation sentences recompute to their stated truth (UC-031).
+
+    D-034 (UC-080): I4 checks the prototype as it is, with the app's settings (official
+    transfer rule, evidence-selected sentences: `engine.with_app_rules`), on the official
+    question set plus the example questions of eval/examples.jsonl. In real mode an example
+    the app cannot answer fails I4; in sample mode (no Bern IR35 data in the fixture) it is
+    only counted."""
+    from urban_computing.assistant.engine import (
+        NoDataError,
+        answer,
+        verify_answer,
+        with_app_rules,
+    )
+    from urban_computing.evaluation.srq2_official import official_inputs
     from urban_computing.fuzzy.vocabulary import load_vocabulary
 
     try:
-        arrivals, connections, hub_ids = _i4_tables(ctx)
+        arrivals, annotated, config, *_ = official_inputs(ctx)
+        questions, source = _i4_questions_revised(ctx, annotated, config)
     except FileNotFoundError as error:
         return registry.InvariantResult(False, {"reason": str(error)})
-    from urban_computing.assistant.engine import pin_qc
-    from urban_computing.assistant.transfer import pin_fixed
-
-    # I4 checks the answers of eval/questions.jsonl on the fixed 2-minute rule (D-033) with
-    # the Qc-selected explanation sentences (D-032 R2, UC-078).
-    config = pin_qc(pin_fixed({**ctx.config, "connections": {**ctx.config["connections"]}}))
-    if hub_ids:
-        config["connections"]["hub_stop_ids"] = hub_ids
+    config = with_app_rules(config)
+    examples = _examples(ctx.config)
     vocab = load_vocabulary(Path(ctx.paths.get("vocabulary", "config/vocabulary.yaml")))
     answered, failed, sentences, gap = 0, [], 0, 0
-    for q in _i4_questions(connections, config):
+    examples_answered, examples_unanswered = 0, []
+    for q, is_example in [*((q, False) for q in questions), *((q, True) for q in examples)]:
         try:
-            ans = answer(q, connections, arrivals, vocab, config)
-        except NoDataError:
+            ans = answer(q, annotated, arrivals, vocab, config)
+        except NoDataError as error:
+            if is_example:
+                examples_unanswered.append({"question_id": q.question_id, "reason": str(error)})
             continue
         answered += 1
+        examples_answered += is_example
         sentences += len(ans.explanations)
         gap += any(e.quantifier == "count" for e in ans.explanations)
-        if not verify_answer(ans, connections, arrivals, vocab, config):
+        if not verify_answer(ans, annotated, arrivals, vocab, config):
             failed.append(q.model_dump())
     # answers whose p_miss falls where no core quantifier reaches beta (measured-share
     # sentence instead; a CWW finding for the discussion, PM review of #56)
-    details = {"answers": answered, "explanation_sentences": sentences, "failed": failed[:20],
-               "n_failed": len(failed), "vocabulary_gap_answers": gap}  # fmt: skip
-    return registry.InvariantResult(answered > 0 and not failed, details)
+    details = {
+        "answers": answered,
+        "explanation_sentences": sentences,
+        "failed": failed[:20],
+        "n_failed": len(failed),
+        "vocabulary_gap_answers": gap,
+        "question_set": source,
+        "n_questions": len(questions),
+        "n_examples": len(examples),
+        "n_examples_answered": examples_answered,
+        "examples_unanswered": examples_unanswered,
+        "transfer_rule": config["connections"]["transfer_rule"],
+        "explanation_rule": config["assistant"]["explanation_rule"],
+    }
+    examples_ok = ctx.sample or not examples_unanswered
+    return registry.InvariantResult(answered > 0 and not failed and examples_ok, details)

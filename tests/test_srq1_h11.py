@@ -417,7 +417,8 @@ def test_existing_srq1_baseline_and_ablation_outputs_are_unchanged(sample_run):
                  "srq1_coverage_breakdown", "srq1_masking_cases"):  # fmt: skip
         after[name] = _digest(_csv(tables / f"{name}.csv"))
     ablation_rows = _csv(tables / "ablations.csv")
-    after["ablations"] = _digest([r for r in ablation_rows if r["hypothesis"] != "H11"])
+    later = ("H11", "H31", "H32", "H33")  # post-hoc rows added after the digest (D-032, D-034)
+    after["ablations"] = _digest([r for r in ablation_rows if r["hypothesis"] not in later])
     assert after == BEFORE
     assert {h: _digest(results["hypotheses"][h]) for h in BEFORE_SRQ23} == BEFORE_SRQ23
 

@@ -82,11 +82,13 @@ class _Study:
 # ---------------------------------------------------------------------------- inputs
 
 
-def _official_inputs(ctx: Context):
+def official_inputs(ctx: Context):
     """(arrivals, annotated connections, official config, match log, hub journeys,
-    transfer times), cached."""
-    if "srq2_official_inputs" in ctx.cache:
-        return ctx.cache["srq2_official_inputs"]
+    transfer times), cached. The config is the study config on the official rule, with its
+    own `assistant.explanation_rule` (D-034: the revised default, `evidence`); I4 and SRQ3
+    revised use it as is, H21 / H22 pin `qc` (`_official_inputs`)."""
+    if "official_inputs" in ctx.cache:
+        return ctx.cache["official_inputs"]
     arrivals, connections, hub_ids = _i4_tables(ctx)
     processed = Path(ctx.paths["processed_dir"])
     if ctx.sample:
@@ -125,11 +127,15 @@ def _official_inputs(ctx: Context):
         "paths": {**ctx.config.get("paths", {}), "vocabulary": str(vocab_path)},
     }
     annotated, config = with_official(connections, base, transfer_times, journeys)
-    config = pin_qc(config)  # an experiment: Qc-selected explanations (D-032 R2, UC-078)
-    ctx.cache["srq2_official_inputs"] = (
-        arrivals, annotated, config, log, journeys, transfer_times
-    )  # fmt: skip
-    return ctx.cache["srq2_official_inputs"]
+    ctx.cache["official_inputs"] = (arrivals, annotated, config, log, journeys, transfer_times)
+    return ctx.cache["official_inputs"]
+
+
+def _official_inputs(ctx: Context):
+    """`official_inputs` with `explanation_rule: qc` pinned: H21 / H22 are experiments on the
+    Qc-selected explanations (D-032 R2, UC-078), whatever the default (D-034)."""
+    arrivals, annotated, config, log, journeys, transfer_times = official_inputs(ctx)
+    return arrivals, annotated, pin_qc(config), log, journeys, transfer_times
 
 
 def _sample_questions(annotated: pd.DataFrame, config: dict) -> list[Question]:

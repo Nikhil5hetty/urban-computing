@@ -39,9 +39,10 @@ connections:
   min_transfer_minutes_default: 2        # assumption, sensitivity grid below (D-009)
   min_transfer_sensitivity: [1, 2, 3, 4]
   user_margins_minutes: [3, 4, 5, 6, 8, 10]   # passenger's planned transfer time (SRQ2)
-  # D-033 (UC-076): official HRDF transfer times. `fixed` = the 2-minute rule above, used by
-  # H2a, H2b, SRQ3 and I4 (each pins it explicitly); H2.1 / H2.2 and the app set `official`.
-  transfer_rule: fixed
+  # D-033 (UC-076): official HRDF transfer times. D-034 (UC-080): `official` is the default for
+  # everything operational (app, question sets, LLM prompts, SRQ3 revised, I4); `fixed` = the
+  # 2-minute rule above, pinned explicitly by the pre-registered H2a, H2b and H3a-H3c.
+  transfer_rule: official
   official_buffers_minutes: [0, 1, 2, 3, 5]   # H2.1: margin = official minimum T_cell + b
 
 crisp_baseline:
@@ -52,10 +53,10 @@ crisp_baseline:
     risky: 0.25
 
 assistant:
-  # UC-078: how the extra explanation sentences are chosen. qc = Hudec quality Qc (D-029),
-  # used by SRQ3, I4 and every experiment (each pins it); evidence = the H1.1 evidence check
-  # (D-032 R2), set by the app's answer view.
-  explanation_rule: qc
+  # UC-078: how the extra explanation sentences are chosen. D-034 (UC-080): evidence = the H1.1
+  # evidence check (D-032 R2) is the default for everything operational; qc = Hudec quality Qc
+  # (D-029), pinned explicitly by the pre-registered experiments (H2a, H2b, H3a-H3c, H21, H22).
+  explanation_rule: evidence
 
 mining:
   beta: 0.6                         # validity threshold from Pincay et al. 2021
@@ -66,7 +67,7 @@ mining:
   coverage_r2: 0.15                 # C = 1 at i_C >= r2; sensitivity r2 in {0.10, 0.15, 0.20} in UC-054
   evidence_ci_level: 0.95           # H11 evidence: v_low over the CI of p (D-032); ablation 0.90 / 0.99
   evidence_cluster: [operating_day, journey_id]  # H11 evidence clusters = train runs (D-032); ablation [operating_day]
-  evidence_interval: cr1_t          # H11 interval: CR1 with t (D-032 R2, post hoc); ablation wilson_hull (registered)
+  evidence_interval: cr1_t          # H11 interval: CR1 with t (D-032 R2, post hoc; D-034: the default everywhere); ablation wilson_hull (registered)
 
 llm:
   model_id: swiss-ai/Apertus-8B-Instruct-2509
@@ -75,9 +76,17 @@ llm:
   seeds: [1, 2, 3]
   max_new_tokens: 300
   conditions: [stats_only, fuzzy_grounded]       # query_tool is stretch (UC-043)
+  # D-034 (UC-080): revised = prompts on the official transfer rule with evidence-selected
+  # sentences (Batch G, data/interim/llm_revised/); preregistered = Batch C (data/interim/llm/).
+  rules: revised
+  n_questions: 120                  # revised question set: sampled from eval/questions_official.jsonl (D-034)
 
 evaluation:
   hypotheses_file: eval/hypotheses.yaml
   n_questions: 120
   bootstrap_resamples: 2000
   alpha: 0.05
+  # D-034 (UC-080): the revised LLM question set (make questions-llm) and the paper's example
+  # questions (UC-079), read by the LLM run, SRQ3 revised, I4 and the app.
+  questions_llm_file: eval/questions_llm_revised.jsonl
+  examples_file: eval/examples.jsonl

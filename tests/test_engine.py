@@ -20,6 +20,7 @@ from urban_computing.assistant.engine import (
     decide,
     decision_sets,
     personal_slack,
+    pin_preregistered,
     verify_answer,
 )
 from urban_computing.evaluation import registry
@@ -27,7 +28,8 @@ from urban_computing.fuzzy.vocabulary import load_vocabulary
 
 ROOT = Path(__file__).resolve().parents[1]
 VOCAB = load_vocabulary(ROOT / "config" / "vocabulary.yaml")
-CONFIG = yaml.safe_load((ROOT / "config" / "study.yaml").read_text())
+# The engine on the pre-registered rules (fixed 2 min, Qc sentences; D-034 pins them).
+CONFIG = pin_preregistered(yaml.safe_load((ROOT / "config" / "study.yaml").read_text()))
 BETA = CONFIG["mining"]["beta"]
 CAUTION = {"safe": 0, "at_risk": 1, "risky": 2}
 Q = factories.sample_question  # Olten, IC1 -> IR16, morning_peak, monday, margin 4

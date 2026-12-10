@@ -513,10 +513,18 @@ explanation is faithful by construction (invariant I4).
 
 **Invariant I4** (`evaluation/invariants.py`). `verify_answer` recomputes p_miss, the decision
 word and every explanation's truth from the data, to < 1e-9. It also requires the own sentence,
-and rebuilds a measured-share sentence exactly (only allowed in a vocabulary gap). The I4 provider answers the
-question set (eval/questions.jsonl, or one question per observed hub × line × time band ×
-margin, up to 300) on the processed tables, or on the fixture in sample mode, and passes iff
-every answer verifies.
+and rebuilds a measured-share sentence exactly (only allowed in a vocabulary gap).
+
+*I4's question set and rules (D-034, UC-080).* I4 checks the prototype as it is: the app's
+settings (official transfer rule on the connections annotated by `transfer.with_official`,
+`assistant.explanation_rule: evidence`, shared through `engine.with_app_rules` with the app's
+`app_config`) on `eval/questions_official.jsonl` (§5.2) plus the example questions of
+`eval/examples.jsonl` (in sample mode the fixture's official cells instead of the real file).
+It passes iff every answer verifies and, in real mode, every example question can be answered
+(the fixture has no Bern IR35 data, so in sample mode an unanswerable example is only
+counted: `n_examples_answered`, `examples_unanswered`). Before D-034 the provider answered
+eval/questions.jsonl on the fixed 2-minute rule with Qc sentences, which the app no longer
+shows.
 
 ### 5.1 Explanation sentences that follow H1.1 (`evidence` rule, UC-078, D-032 R2)
 
@@ -545,10 +553,12 @@ sentence, which is the decision's own sentence and does not change) are selected
 
 `verify_answer` (I4) verifies an `evidence` answer completely: the extra sentences equal the
 recomputed selection in order, and each one's truth, interval bounds and v_low recompute to
-< 1e-9, with the same G, guard use and pass status. **Pinned to `qc`** (`engine.pin_qc`): the
-language-model prompt builder (`llm/runner.py`; the Batch C fuzzy_grounded prompts contained
-the Qc-selected sentences), SRQ3 (`srq3.py`), the I4 provider and every experiment (H2a, H2b,
-H21, H22, and hence the ablations). The chatbot view shows the stored answers unchanged.
+< 1e-9, with the same G, guard use and pass status. **Pinned to `qc`**: the pre-registered
+parts (`engine.pin_preregistered`, D-034): the Batch C prompt builder
+(`runner._prompt_renderer(..., rules="preregistered")`; the Batch C fuzzy_grounded prompts
+contained the Qc-selected sentences), SRQ3's H3a-H3c (`srq3.py`), H2a, H2b and their ablation
+rows; H21 and H22 pin `qc` as experiments (`srq2_official._official_inputs`). Since D-034
+`evidence` is the default: the app, I4, the revised prompts (Batch G) and H31-H33 use it.
 
 ### Crisp official-view baseline (UC-032)
 
@@ -641,9 +651,10 @@ cell has T_cell = `UMSTEIGB`; line and operator rules act per pair through T_pai
 `srq2_official_pairs` reports, per hub, the share of offered pairs whose T_pair comes from a line
 or operator rule.
 
-**Kept on the fixed rule** (pinned with `assistant.transfer.pin_fixed`): H2a, H2b, SRQ3 and the
-LLM prompts (Batch C was built with 2 min), I4 on `eval/questions.jsonl` and every existing
-ablation.
+**Kept on the fixed rule** (pinned with `engine.pin_preregistered`, D-034): H2a, H2b, H3a-H3c
+and the Batch C prompts (built with 2 min), the old question set `eval/questions.jsonl` and
+their ablation rows. Since D-034 the official rule is the default: the app, I4, the revised
+language-model prompts and H31-H33 (§6.1) use it.
 
 ## 6. Claim checkers (UC-042)
 
@@ -711,6 +722,35 @@ is v = μ_Q(p_fuzzy); the claim is fuzzily true if v ≥ 0.5 (`fuzzy_true`).
 side is undefined (claim status not ok, word not in the vocabulary, attribute or restriction
 column missing, no rows left, extended quantifier). Example (test): 52 % of arrivals fully
 late → crisp "most are late" true (0.52 > 0.5), fuzzy truth μ_most(0.52) = 0.06 < 0.5.
+
+### 6.1 SRQ3 on the revised rules: H3.1-H3.3 (D-034, UC-080)
+
+Post hoc. H3a-H3c (Batch C, §6 and `srq3.py`) are unchanged, on their pinned rules. H31, H32
+and H33 (paper "H3.1"-"H3.3", `evaluation/srq3_revised.py`) apply the same metrics, tests,
+decision rules and greedy-determinism handling (D-031) to the revised language-model run
+(Batch G, `llm.rules: revised`).
+
+- **Questions** `eval/questions_llm_revised.jsonl` (`make questions-llm`, no data needed):
+  `llm.n_questions` = 120 questions drawn with `study.seed` from `eval/questions_official.jsonl`,
+  stratified by hub × buffer above the official minimum (5 buffers × 3 hubs = 15 strata, 8
+  each; the buffer of each question is read from `eval/questions_official_manifest.json`), plus
+  the two example questions of `eval/examples.jsonl`, unchanged.
+- **Prompts** (`llm/prompts.py`, `runner._prompt_renderer(..., rules="revised")`): the official
+  minimum T_cell of the change and the passenger's buffer m − T_cell ("not offered" if m <
+  T_cell). `stats_only`: the same arrival statistics as Batch C; `n_connections` and
+  `share_missed` over the usable offered pairs (T_pair ≤ m, §5.2) with slack against each
+  pair's T_pair. `fuzzy_grounded`: the answer of the app's settings, every evidence-selected
+  sentence with its truth, n and "holds over 95 % range lo–hi %" (§5.1).
+- **Questions without a prompt.** A question whose revised prompt cannot be built
+  (`NoDataError`) gets a record with `parse_status: no_prompt`; SRQ3 revised leaves it out of
+  both conditions, so H32's paired comparison stays on the same questions, and reports the
+  count per condition (`n_no_prompt`) and the excluded questions in each Result.
+- **Checkers** recompute every claim with the settings that built the prompts:
+  `srq3.checker_values` gives the connection slack of the usable offered pairs against T_pair
+  under the official rule (the fixed minimum otherwise, as Batch C). The app's chatbot view
+  uses the same function and shows only the Batch G answers.
+- **Ablations**: the rows of H3a-H3c (delay breakpoints ±1, extended quantifiers, `crisp_late`
+  for H33, each LLM temperature), appended after the existing rows of each setting.
 
 ## 7. Comparing the SRQ1 top-20 rankings (UC-050, D-030 proposed)
 

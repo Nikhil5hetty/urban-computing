@@ -137,3 +137,35 @@ Batch C on UBELIX, 4–5 Dec 2026 (model revision `b946d40447b2b597999b9c86d44be
 - Temperature 0.0: the three seeds produced identical raw output for all 540 questions in
   both conditions, on different nodes.
 - Software: Python 3.11.18, torch 2.15.0+cu132, transformers 5.24.1, accelerate 1.16.0.
+
+## Revised run (Batch G, D-034, UC-080)
+
+Since D-034 everything operational runs on the revised rules, and the language-model study
+is repeated on them. Same model, revision, conditions, temperatures, seeds and
+`max_new_tokens` as Batch C; only the prompts and the questions change (`llm.rules: revised`,
+the default; `--rules preregistered` reproduces Batch C).
+
+- **Questions:** `eval/questions_llm_revised.jsonl` (`make questions-llm`; committed with its
+  manifest): 120 questions from `eval/questions_official.jsonl`, 8 per hub × buffer, plus the
+  example questions `example_main` and `example_flag` of `eval/examples.jsonl`.
+- **Prompts:** both conditions name the official minimum transfer time of the change and the
+  passenger's buffer above it ("not offered" when the margin is below it). `stats_only` gives
+  the Batch C arrival statistics and the connection statistics of the usable offered pairs
+  with slack against each pair's official minimum. `fuzzy_grounded` gives the app's answer:
+  the decision and the evidence-selected sentences with their truth, n and 95 % range.
+- **Inputs on UBELIX:** `data/processed/{arrivals,connections}.parquet`,
+  `data/processed/transfer_times.json` and `data/processed/hub_journeys.parquet`
+  (`make data-transfer-times`, Batch F), and the staged model (above).
+- **Outputs:** `data/interim/llm_revised/<condition>/<model>/<temperature>/<seed>.jsonl`, the
+  layout of Batch C, with `"rules": "revised"` in every row. A revised run never writes into
+  `data/interim/llm/` (the CLI refuses that directory). A question whose prompt cannot be
+  built gets a row with `parse_status: no_prompt`, an empty `raw_output`, `prompt_hash: null`
+  and `no_prompt_reason`; SRQ3 revised leaves it out of both conditions and counts it.
+
+```bash
+sbatch slurm/run_llm_revised.sbatch          # array 0-11, at most 2 at a time, RTX 4090
+uv run --locked python scripts/run_llm.py --mock --rules revised   # CPU check, llm-mock-revised/
+```
+
+The job script is `slurm/run_llm.sbatch` with `--rules revised`; the preemptable-QoS variant
+above works the same way. Resubmitting resumes, as for Batch C.

@@ -12,7 +12,7 @@ from tests import factories
 from urban_computing.assistant import crisp
 from urban_computing.assistant.contract import Question
 from urban_computing.assistant.crisp import crisp_answer
-from urban_computing.assistant.engine import _p_miss, decide, decision_sets
+from urban_computing.assistant.engine import _p_miss, decide, decision_sets, pin_preregistered
 from urban_computing.data.arrivals import _stop_key
 from urban_computing.evaluation import questions as question_sampling
 from urban_computing.evaluation.questions import _question_set, make_questions, write_questions
@@ -21,7 +21,8 @@ from urban_computing.fuzzy.vocabulary import load_vocabulary
 
 @pytest.fixture
 def study():
-    return yaml.safe_load(Path("config/study.yaml").read_text(encoding="utf-8"))
+    # the old question set (eval/questions.jsonl) is on the pre-registered rules (D-034)
+    return pin_preregistered(yaml.safe_load(Path("config/study.yaml").read_text(encoding="utf-8")))
 
 
 @pytest.fixture

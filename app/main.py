@@ -26,13 +26,10 @@ from urban_computing.assistant.contract import Question  # noqa: E402
 from urban_computing.assistant.engine import (  # noqa: E402
     NoDataError,
     answer,
-    connection_segment,
     hub_arrivals,
-    own_arrivals,
-    personal_slack,
 )
 from urban_computing.assistant.render import answer_view_model, chatbot_view_model  # noqa: E402
-from urban_computing.assistant.transfer import cell_minimum, pin_fixed  # noqa: E402
+from urban_computing.assistant.transfer import cell_minimum  # noqa: E402
 
 VIEWS = {"answer": "Answer", "official": "Official view", "chatbot": "Chatbot view"}
 DAYS = {
@@ -172,8 +169,14 @@ def _official_view(vm: dict) -> None:
                 st.markdown(s)
 
 
+CHATBOT_LABEL = (
+    "Apertus-8B, answers written with the official transfer rule and evidence-checked "
+    "sentences (Batch G); claims checked against the data"
+)
+
+
 def _chatbot_view(data: AppData, q: Question) -> None:
-    st.caption("Transfer rule: 2-min rule, as used for the language-model study.")
+    st.caption(CHATBOT_LABEL)
     cached = cached_llm_answer(q)
     if cached is None:
         st.write(
@@ -181,22 +184,14 @@ def _chatbot_view(data: AppData, q: Question) -> None:
             "language model; answers exist only for questions of the evaluation set."
         )
         return
+    from urban_computing.evaluation.srq3 import checker_values
     from urban_computing.llm.checkers import check
     from urban_computing.llm.parser import load_lexicon, parse_output
 
     qid, raw = cached
-    config = pin_fixed(data.config)  # the cached answers were checked on this rule (D-033)
-    seg = connection_segment(q, data.connections)
-    own = own_arrivals(hub_arrivals(q, data.arrivals, config), q)
-    min_transfer = float(config["connections"]["min_transfer_minutes_default"])
-    values = {
-        "arrival_delay_minutes": own["delay_min"].astype("float64").to_numpy(),
-        "time_band": own["time_band"].to_numpy(),
-        "weekday": own["weekday"].to_numpy(),
-        "connection_slack_minutes": personal_slack(seg, q.margin_min, min_transfer),
-        "connection_slack_minutes.time_band": seg["time_band"].to_numpy(),
-        "connection_slack_minutes.weekday": seg["weekday"].to_numpy(),
-    }
+    # the stored answers were written, and are checked, on the app's rules (D-034)
+    connections, config = app_config(data)
+    values = checker_values(q, hub_arrivals(q, data.arrivals, config), connections, config)
     claims = parse_output(qid, raw, load_lexicon())
     vm = chatbot_view_model(raw, [check(c, values, data.vocab, config) for c in claims])
     st.markdown(vm["text"])

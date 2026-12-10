@@ -72,10 +72,13 @@ def questions() -> list:
 
 def answers(config: dict | None = None) -> list[dict]:
     """Golden fields of every answer (decision, p_miss, text, explanations)."""
-    from urban_computing.assistant.engine import answer
+    from urban_computing.assistant.engine import answer, pin_preregistered
     from urban_computing.fuzzy.vocabulary import load_vocabulary
 
-    config = config or yaml.safe_load((ROOT / "config" / "study.yaml").read_text())
+    # the golden is the qc answer on the fixed 2-min rule (the defaults before D-034)
+    config = config or pin_preregistered(
+        yaml.safe_load((ROOT / "config" / "study.yaml").read_text())
+    )
     vocab = load_vocabulary(ROOT / "config" / "vocabulary.yaml")
     arrivals, connections = tables()
     out = []

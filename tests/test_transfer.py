@@ -15,6 +15,7 @@ from urban_computing.assistant.engine import (
     answer,
     official_segment,
     personal_slack,
+    pin_preregistered,
     verify_answer,
 )
 from urban_computing.assistant.render import answer_view_model
@@ -30,7 +31,10 @@ from urban_computing.fuzzy.truth import fuzzy_proportion
 from urban_computing.fuzzy.vocabulary import load_vocabulary
 
 ROOT = Path(__file__).resolve().parents[1]
-CONFIG = yaml.safe_load((ROOT / "config" / "study.yaml").read_text(encoding="utf-8"))
+# Base config on the pre-registered rules (D-034); tests set the official rule explicitly.
+CONFIG = pin_preregistered(
+    yaml.safe_load((ROOT / "config" / "study.yaml").read_text(encoding="utf-8"))
+)
 VOCAB = load_vocabulary(ROOT / "config" / "vocabulary.yaml")
 MISSED = VOCAB.summarizers["connection_slack_minutes"]["missed"]
 DAY = factories.DEFAULT_DAY
