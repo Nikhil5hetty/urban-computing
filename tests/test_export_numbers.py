@@ -561,10 +561,15 @@ def _example_file(meta: dict, sample: bool = False) -> dict:
     extra = {"sentence": "Few of the IR35 arrivals are late_ok & 50% on time.", "truth": 1.0,
              "n": 60, "evidence": {"lo": 0.031, "hi": 0.0904, "v_low": 0.9, "n_clusters": 40,
                                    "level": 0.95, "interval": "cr1_t"}}  # fmt: skip
+
+    def ranged(lo, hi):  # UC-083: bounds below 1 % get one decimal
+        return {**extra, "evidence": {**extra["evidence"], "lo": lo, "hi": hi}}
+
     return {"sample": sample,
             "results_fingerprint": {k: meta.get(k) for k in ("git_sha", "config_hash",
                                                               "timestamp")},
-            "answers": [answer("example_main", 7.0, "At risk", False, [own, extra]),
+            "answers": [answer("example_main", 7.0, "At risk", False,
+                               [own, extra, ranged(0.0066, 0.0086), ranged(0.004, 0.02)]),
                         answer("example_flag", 4.0, "Risky", True, [own])]}  # fmt: skip
 
 
@@ -711,11 +716,13 @@ def test_real_export_with_complete_results(tmp_path):
     )
     assert m["ExampleFlagNotOffered"] == "yes" and m["ExampleFlagOfficialNote"] == "not offered"
     assert m["ExampleMainMargin"] == "7" and m["ExampleMainOfficialMinimum"] == "6"
-    assert m["ExampleMainNSentences"] == "2" and m["ExampleMainRangeOne"] == ""
+    assert m["ExampleMainNSentences"] == "4" and m["ExampleMainRangeOne"] == ""
     assert (
         m["ExampleMainSentenceTwo"] == "Few of the IR35 arrivals are late\\_ok \\& 50\\% on time."
     )
     assert m["ExampleMainRangeTwo"] == "3--9\\%" and m["ExampleMainTruthTwo"] == "1"
+    # UC-083: the app's range format (one decimal below 1 %), with a TeX dash
+    assert (m["ExampleMainRangeThree"], m["ExampleMainRangeFour"]) == ("0.7--0.9\\%", "0.4--2\\%")
     assert m["ExampleFlagSentenceTwo"] == "" and m["ExampleFlagRangeTwo"] == ""
     # generated tables
     tables = out.parent / "tables"

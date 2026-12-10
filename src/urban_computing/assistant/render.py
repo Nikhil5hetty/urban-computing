@@ -75,13 +75,28 @@ def _question_line(ans: Answer) -> str:
 EVIDENCE_NOTE = "Sentences are shown only if the data backs them (H1.1 evidence check)."
 
 
+def percent_bound(share: float) -> str:
+    """One bound of an evidence range: share in [0, 1] -> percent text without the sign.
+
+    One decimal below 1 % ("0.7"), otherwise an integer ("3", "12"). The test is on the
+    value rounded to one decimal, so 0.996 % gives "1", not "1.0" (UC-083)."""
+    value = 100 * share
+    return f"{value:.1f}" if round(value, 1) < 1 else f"{value:.0f}"
+
+
+def percent_range(lo: float, hi: float, dash: str = "–") -> str:
+    """Evidence range in percent without the sign, e.g. "0.7–0.9", "3–9", "0.4–2"
+    (`percent_bound` for each bound). The app passes "–", the paper macros "--" (UC-083)."""
+    return f"{percent_bound(lo)}{dash}{percent_bound(hi)}"
+
+
 def evidence_text(evidence) -> str | None:
-    """'holds over 95 % range 3–9 %' for an Evidence (level and interval in percent)."""
+    """'holds over 95 % range 3–9 %' for an Evidence (level in percent, interval by
+    `percent_range`: "0.7–0.9 %" when both bounds are below 1 %)."""
     if evidence is None:
         return None
     return (
-        f"holds over {100 * evidence.level:.0f} % range "
-        f"{100 * evidence.lo:.0f}–{100 * evidence.hi:.0f} %"
+        f"holds over {100 * evidence.level:.0f} % range {percent_range(evidence.lo, evidence.hi)} %"
     )
 
 

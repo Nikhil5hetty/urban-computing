@@ -727,7 +727,10 @@ def example_ids(path: Path = EXAMPLES_FILE) -> list[str]:
 
 def _example_macros(sink: _Sink, results: Mapping[str, Any], tables_dir: Path | None,
                     examples_file: Path) -> None:  # fmt: skip
-    """`\\ExampleMainBadge`, `\\ExampleMainSentenceOne`, ... from example_answers.json."""
+    """`\\ExampleMainBadge`, `\\ExampleMainSentenceOne`, ... from example_answers.json.
+    Ranges use the app's formatter (`render.percent_range`, UC-083): "0.7--0.9\\%"."""
+    from urban_computing.assistant.render import percent_range
+
     path = None if tables_dir is None else tables_dir / EXAMPLE_ANSWERS
     example = json.loads(path.read_text(encoding="utf-8")) if path and path.exists() else None
     sample = bool((results.get("meta") or {}).get("sample"))
@@ -763,7 +766,7 @@ def _example_macros(sink: _Sink, results: Mapping[str, Any], tables_dir: Path | 
             sink.put(f"{base}Truth{slot}", "" if ok and truth is None else
                      fmt(_number(truth) if ok else None), hint)  # fmt: skip
             sink.put(f"{base}Range{slot}", MISSING if not ok else "" if not ev else
-                     f"{100 * ev['lo']:.0f}--{100 * ev['hi']:.0f}\\%", hint)  # fmt: skip
+                     f"{percent_range(ev['lo'], ev['hi'], '--')}\\%", hint)  # fmt: skip
 
 
 def result_tables(

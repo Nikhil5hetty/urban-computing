@@ -5,7 +5,18 @@ from __future__ import annotations
 import json
 
 from urban_computing.assistant.contract import Answer, Question
-from urban_computing.assistant.render import evidence_text
+
+
+def _prompt_evidence(evidence) -> str:
+    """The evidence range as the Batch G prompts showed it: "holds over 95 % range 3–9 %",
+    level and both bounds rounded to integer percent. Frozen, so the revised prompts stay
+    byte-identical to the ones Batch G answered; the app's display format
+    (`render.evidence_text`, one decimal below 1 %, UC-083) is not used here."""
+    return (
+        f"holds over {100 * evidence.level:.0f} % range "
+        f"{100 * evidence.lo:.0f}–{100 * evidence.hi:.0f} %"
+    )
+
 
 STUDY_CONDITIONS = ("stats_only", "fuzzy_grounded")
 CONDITIONS = (*STUDY_CONDITIONS, "query_tool")
@@ -86,7 +97,7 @@ def render_prompt(
         lines.extend(
             f"- {e.sentence} (truth {e.truth}, n={e.n})"
             if e.evidence is None  # Batch C: Qc-selected sentences, no evidence range
-            else f"- {e.sentence} (truth {e.truth}, n={e.n}, {evidence_text(e.evidence)})"
+            else f"- {e.sentence} (truth {e.truth}, n={e.n}, {_prompt_evidence(e.evidence)})"
             for e in answer.explanations
         )
         if answer.provenance.fallback:
