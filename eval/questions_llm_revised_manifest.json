@@ -1,9 +1,7 @@
 {
-  "seed": 20261126,
-  "n_requested": 120,
-  "n_sampled": 120,
+  "n_official": 450,
   "n_examples": 2,
-  "n_questions": 122,
+  "n_questions": 452,
   "examples": [
     "example_main",
     "example_flag"
@@ -12,92 +10,77 @@
     {
       "hub": "Bern",
       "buffer_min": 0.0,
-      "n_available": 30,
-      "n": 8
+      "n": 30
     },
     {
       "hub": "Bern",
       "buffer_min": 1.0,
-      "n_available": 30,
-      "n": 8
+      "n": 30
     },
     {
       "hub": "Bern",
       "buffer_min": 2.0,
-      "n_available": 30,
-      "n": 8
+      "n": 30
     },
     {
       "hub": "Bern",
       "buffer_min": 3.0,
-      "n_available": 30,
-      "n": 8
+      "n": 30
     },
     {
       "hub": "Bern",
       "buffer_min": 5.0,
-      "n_available": 30,
-      "n": 8
+      "n": 30
     },
     {
       "hub": "Olten",
       "buffer_min": 0.0,
-      "n_available": 30,
-      "n": 8
+      "n": 30
     },
     {
       "hub": "Olten",
       "buffer_min": 1.0,
-      "n_available": 30,
-      "n": 8
+      "n": 30
     },
     {
       "hub": "Olten",
       "buffer_min": 2.0,
-      "n_available": 30,
-      "n": 8
+      "n": 30
     },
     {
       "hub": "Olten",
       "buffer_min": 3.0,
-      "n_available": 30,
-      "n": 8
+      "n": 30
     },
     {
       "hub": "Olten",
       "buffer_min": 5.0,
-      "n_available": 30,
-      "n": 8
+      "n": 30
     },
     {
       "hub": "Zürich HB",
       "buffer_min": 0.0,
-      "n_available": 30,
-      "n": 8
+      "n": 30
     },
     {
       "hub": "Zürich HB",
       "buffer_min": 1.0,
-      "n_available": 30,
-      "n": 8
+      "n": 30
     },
     {
       "hub": "Zürich HB",
       "buffer_min": 2.0,
-      "n_available": 30,
-      "n": 8
+      "n": 30
     },
     {
       "hub": "Zürich HB",
       "buffer_min": 3.0,
-      "n_available": 30,
-      "n": 8
+      "n": 30
     },
     {
       "hub": "Zürich HB",
       "buffer_min": 5.0,
-      "n_available": 30,
-      "n": 8
+      "n": 30
     }
   ],
   "sources": {

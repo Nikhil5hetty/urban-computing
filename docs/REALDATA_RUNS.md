@@ -135,29 +135,48 @@ Adds H3.1–H3.3 (`H31`–`H33`) and changes I4's scope (D-034). Same machine an
 G2 needs the GPU partition; G3–G5 run on CPU. Back up the batch F results first (**never
 inside `paper/`**).
 
+*First attempt, 10 Dec 2026 (stopped):* at `97ca04e` the revised question set had 122
+questions (120 sampled + 2 examples). G0 and G1 passed; G2 ran as job 24823008 (12 tasks
+exit 0, 1,464 rows, 0 `no_prompt`). G3–G5 (job 24828401) was **cancelled during `make eval`
+and no output was opened**: the question set was corrected to the full official set (D-034
+correction, UC-081). The 122 answered questions keep byte-identical records and stay done; the
+rerun of G2 only adds the other 330. `results/` may hold partial output of job 24828401:
+restore it from `results_batchF/` (G0) before G3.
+
 | ✓ | Step | Command | Ticket | Expected output | Summary |
 |---|---|---|---|---|---|
-| [ ] | G0 backup | `cp -r results results_batchF && cp paper/numbers.tex results_batchF/numbers.tex` | — | batch F results kept outside `paper/` | |
-| [ ] | G1 questions | `make questions-llm`, then `git status --short eval/` | UC-080 | `eval/questions_llm_revised.jsonl` + `_manifest.json` reproduced byte for byte (committed in UC-080; no data needed): 122 questions, 8 per hub × buffer + `example_main`, `example_flag` | |
-| [ ] | G2 LLM run | staging check below, then `sbatch slurm/run_llm_revised.sbatch` | UC-080 | `data/interim/llm_revised/**.jsonl`: 12 tasks exit 0; 12 files × 122 question IDs; count rows per `parse_status` (`json`, `invalid_json`, `free_text`, `empty`, `no_prompt` per condition) | |
-| [ ] | G3–G5 eval, examples, numbers | one Slurm job, in this order: `make eval`, `make example-answers`, `make paper-numbers` | UC-080 / UC-079 | `results.json` with `H31`–`H33`, I4 on the new scope; `results/tables/example_answers.json` matching these results; `paper/numbers.tex`, I6 pass. Since UC-079 `make paper-numbers` fails without real example answers that match the current results | |
+| [ ] | G0 backup | if `results_batchF/` does **not** exist: `cp -r results results_batchF && cp paper/numbers.tex results_batchF/numbers.tex`. If it exists (first attempt, 10 Dec), **never overwrite it**: keep it and restore `results/` from it before G3: `rm -rf results && cp -r results_batchF results && rm results/numbers.tex && cp results_batchF/numbers.tex paper/numbers.tex` | — | batch F results kept outside `paper/`; `results/` = batch F again (no partial output of job 24828401) | |
+| [ ] | G1 questions | `make questions-llm`, then `git status --short eval/` | UC-080 / UC-081 | `eval/questions_llm_revised.jsonl` + `_manifest.json` reproduced byte for byte (committed in UC-081; no data needed): 452 questions = all 450 of `eval/questions_official.jsonl` + `example_main`, `example_flag` | |
+| [ ] | G2 LLM run | staging check below, then `sbatch --partition=gpu-invest --qos=job_gpu_preemptable --requeue --array=0-11%4 slurm/run_llm_revised.sbatch` | UC-080 / UC-081 | `data/interim/llm_revised/**.jsonl`: 12 tasks exit 0; 12 files × 452 question IDs (the 122 of the first attempt are kept, 330 added); count rows per `parse_status` (`json`, `invalid_json`, `free_text`, `empty`, `no_prompt` per condition) | |
+| [ ] | G3–G5 eval, examples, numbers | `sbatch slurm/realdata_G.sbatch`: one Slurm job, in this order: `make eval`, `make example-answers`, `make paper-numbers` (first attempt: job 24828401, cancelled during `make eval`, no output opened) | UC-080 / UC-079 | `results.json` with `H31`–`H33`, I4 on the new scope; `results/tables/example_answers.json` matching these results; `paper/numbers.tex`, I6 pass. Since UC-079 `make paper-numbers` fails without real example answers that match the current results | |
 | [ ] | G6 unchanged check | script below | UC-080 | H1a–H3c, H11, H21, H22, I1–I3, I5 and all their ablation rows equal batch F; I4 changes (new scope, D-034); H31–H33 and their ablation rows are new | |
 | [ ] | G7 report | `results/tables/example_answers.json`; script below | UC-080 | the example answers (badge, official-view verdict, "not offered" flag, every sentence with its range) for `example_main` and `example_flag`, and the chatbot answers of both at temperature 0 (both conditions); H31–H33 point, CI / p, verdict, `n_no_prompt`, excluded questions | |
 | [ ] | G8 screenshots | as D4 (real data) | UC-078 / UC-080 | `paper/figures/app_*.png` (Nikhil): the 7-min example for `app_answer.png` / `app_official.png`, the 4-min one where the flag is shown, the chatbot view with the Batch G label | |
 
-G2, before `sbatch` (stop and stage the model if this fails; do not submit):
+G2, before `sbatch` (stop and stage the model if this fails; do not submit). The check asks
+for the same files the staging in docs/llm.md downloads (`allow_patterns`); without them it
+also asks for LICENSE, `.gitattributes` and evaluation files that are never staged and fails
+although the model is complete (found on the first attempt, 10 Dec):
 
 ```sh
 export HF_HOME="$PWD/data/interim/hf-cache"
-uv run --locked --extra llm python - <<'PY'
+uv run --locked --offline --extra llm python - <<'PY'
 import yaml
 from huggingface_hub import snapshot_download
 from urban_computing.llm.runner import STUDY_CONFIG, model_revision
 s = yaml.safe_load(STUDY_CONFIG.read_text(encoding="utf-8"))["llm"]
-path = snapshot_download(s["model_id"], revision=model_revision(s), local_files_only=True)
+path = snapshot_download(s["model_id"], revision=model_revision(s), local_files_only=True,
+                         allow_patterns=["*.json", "*.jinja", "*.safetensors"])
 print("staged:", path)
 PY
 ```
+
+G2 runs on the preemptable QoS (`gpu-invest`, `job_gpu_preemptable`, `--requeue`,
+`--array=0-11%4`), as Batch C did: on the first attempt the free pool (`job_gratis`, the
+default of `slurm/run_llm_revised.sbatch`, at most 2 tasks at a time) was blocked on
+`QOSGrpGRES` with 414 jobs pending (job 24822960, cancelled before any task started). Same
+GPU type (RTX 4090); a preempted task is requeued and resumes per question. If a task fails or
+is not requeued, resubmit only its indices (`--array=<i,…>`).
 
 If it raises (not in the cache), run the staging commands of docs/llm.md ("Run the study")
 first, then repeat the check. After the array: per-file row counts and `parse_status`:

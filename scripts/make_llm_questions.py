@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""Build the revised language-model question set (D-034, UC-080), without any data.
+"""Build the revised language-model question set (D-034, UC-080/UC-081), without any data.
 
     make questions-llm      # eval/questions_llm_revised.jsonl + _manifest.json
 
-`llm.n_questions` questions drawn with the study seed from eval/questions_official.jsonl,
-stratified by hub and buffer above the official minimum (the buffer of each question comes
-from eval/questions_official_manifest.json), plus the example questions of
-eval/examples.jsonl unchanged. Deterministic: the same inputs give the same bytes.
+All questions of eval/questions_official.jsonl in file order, plus the example questions of
+eval/examples.jsonl unchanged (D-034 correction of 10 Dec 2026: parity with Batch C, which
+answered all of eval/questions.jsonl). The manifest adds descriptive counts per hub x buffer
+above the official minimum (from eval/questions_official_manifest.json). Deterministic: the
+same inputs give the same bytes.
 """
 
 from __future__ import annotations
@@ -53,10 +54,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     official = _read(args.official, config)
     buffers = buffers_from_manifest(official, json.loads(args.manifest.read_text("utf-8")))
-    questions, manifest = llm_questions(
-        official, buffers, _read(examples_path, config), int(config["llm"]["n_questions"]),
-        int(config["study"]["seed"]),
-    )  # fmt: skip
+    questions, manifest = llm_questions(official, _read(examples_path, config), buffers)
     manifest["sources"] = {
         str(args.official): _sha256(args.official),
         str(args.manifest): _sha256(args.manifest),

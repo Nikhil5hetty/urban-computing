@@ -3,7 +3,7 @@ id: UC-081
 title: "Revised LLM question set = the full official set plus the examples (D-034 correction)"
 epic: llm
 milestone: M4
-status: in-progress
+status: done
 owner: nikhil
 estimate_h: 2
 depends_on: [UC-080]           # hard: revised LLM run, questions-llm, Batch G runbook
@@ -28,11 +28,11 @@ computed (job 24828401 cancelled during `make eval`, no output opened). The 122 
 already answered by the first Batch G attempt stay valid: the runner resumes per question.
 
 ## Acceptance criteria
-- [ ] `make questions-llm` writes all 450 official questions in file order plus the two
+- [x] `make questions-llm` writes all 450 official questions in file order plus the two
       examples (452), deterministic; committed file and manifest regenerated.
-- [ ] A stored Batch G row of the 122-question set counts as completed under the 452-question
+- [x] A stored Batch G row of the 122-question set counts as completed under the 452-question
       set, and the 122 question records are byte-identical in the new file (test).
-- [ ] `llm.n_questions` removed; D-034 records a dated correction (item 4 kept, marked
+- [x] `llm.n_questions` removed; D-034 records a dated correction (item 4 kept, marked
       superseded); methods, llm.md and REALDATA_RUNS Batch G updated; `slurm/realdata_G.sbatch`
       committed.
-- [ ] `make check` and `make eval-sample` green.
+- [x] `make check` and `make eval-sample` green.
