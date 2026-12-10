@@ -1,0 +1,5458 @@
+{
+  "seed": 20261126,
+  "n_questions": 450,
+  "n_borderline": 272,
+  "connection_counts": {
+    "input": 1235858,
+    "measured": 896795,
+    "retained": 896795
+  },
+  "candidate_segments": {
+    "input": 2431,
+    "eligible": 2319,
+    "excluded": {
+      "missing_route": 0,
+      "insufficient_connections": 112,
+      "no_official_cohort": 0
+    }
+  },
+  "strata_counts": [
+    {
+      "hub": "Bern",
+      "time_band": "early",
+      "weekday_group": "all",
+      "buffer_min": 0,
+      "margin_min": 6.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "early",
+      "weekday_group": "all",
+      "buffer_min": 1,
+      "margin_min": 7.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "early",
+      "weekday_group": "all",
+      "buffer_min": 2,
+      "margin_min": 8.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "early",
+      "weekday_group": "all",
+      "buffer_min": 3,
+      "margin_min": 9.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "early",
+      "weekday_group": "all",
+      "buffer_min": 5,
+      "margin_min": 11.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "early",
+      "weekday_group": "friday",
+      "buffer_min": 0,
+      "margin_min": 6.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "early",
+      "weekday_group": "friday",
+      "buffer_min": 1,
+      "margin_min": 7.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "early",
+      "weekday_group": "friday",
+      "buffer_min": 2,
+      "margin_min": 8.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "early",
+      "weekday_group": "friday",
+      "buffer_min": 3,
+      "margin_min": 9.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "early",
+      "weekday_group": "friday",
+      "buffer_min": 5,
+      "margin_min": 11.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "early",
+      "weekday_group": "monday",
+      "buffer_min": 0,
+      "margin_min": 6.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "early",
+      "weekday_group": "monday",
+      "buffer_min": 1,
+      "margin_min": 7.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "early",
+      "weekday_group": "monday",
+      "buffer_min": 2,
+      "margin_min": 8.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "early",
+      "weekday_group": "monday",
+      "buffer_min": 3,
+      "margin_min": 9.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "early",
+      "weekday_group": "monday",
+      "buffer_min": 5,
+      "margin_min": 11.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "early",
+      "weekday_group": "weekday",
+      "buffer_min": 0,
+      "margin_min": 6.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "early",
+      "weekday_group": "weekday",
+      "buffer_min": 1,
+      "margin_min": 7.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "early",
+      "weekday_group": "weekday",
+      "buffer_min": 2,
+      "margin_min": 8.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "early",
+      "weekday_group": "weekday",
+      "buffer_min": 3,
+      "margin_min": 9.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "early",
+      "weekday_group": "weekday",
+      "buffer_min": 5,
+      "margin_min": 11.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "early",
+      "weekday_group": "weekend",
+      "buffer_min": 0,
+      "margin_min": 6.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "early",
+      "weekday_group": "weekend",
+      "buffer_min": 1,
+      "margin_min": 7.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "early",
+      "weekday_group": "weekend",
+      "buffer_min": 2,
+      "margin_min": 8.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "early",
+      "weekday_group": "weekend",
+      "buffer_min": 3,
+      "margin_min": 9.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "early",
+      "weekday_group": "weekend",
+      "buffer_min": 5,
+      "margin_min": 11.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "evening",
+      "weekday_group": "all",
+      "buffer_min": 0,
+      "margin_min": 6.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "evening",
+      "weekday_group": "all",
+      "buffer_min": 1,
+      "margin_min": 7.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "evening",
+      "weekday_group": "all",
+      "buffer_min": 2,
+      "margin_min": 8.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "evening",
+      "weekday_group": "all",
+      "buffer_min": 3,
+      "margin_min": 9.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "evening",
+      "weekday_group": "all",
+      "buffer_min": 5,
+      "margin_min": 11.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "evening",
+      "weekday_group": "friday",
+      "buffer_min": 0,
+      "margin_min": 6.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "evening",
+      "weekday_group": "friday",
+      "buffer_min": 1,
+      "margin_min": 7.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "evening",
+      "weekday_group": "friday",
+      "buffer_min": 2,
+      "margin_min": 8.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "evening",
+      "weekday_group": "friday",
+      "buffer_min": 3,
+      "margin_min": 9.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "evening",
+      "weekday_group": "friday",
+      "buffer_min": 5,
+      "margin_min": 11.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "evening",
+      "weekday_group": "monday",
+      "buffer_min": 0,
+      "margin_min": 6.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "evening",
+      "weekday_group": "monday",
+      "buffer_min": 1,
+      "margin_min": 7.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "evening",
+      "weekday_group": "monday",
+      "buffer_min": 2,
+      "margin_min": 8.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "evening",
+      "weekday_group": "monday",
+      "buffer_min": 3,
+      "margin_min": 9.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "evening",
+      "weekday_group": "monday",
+      "buffer_min": 5,
+      "margin_min": 11.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "evening",
+      "weekday_group": "weekday",
+      "buffer_min": 0,
+      "margin_min": 6.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "evening",
+      "weekday_group": "weekday",
+      "buffer_min": 1,
+      "margin_min": 7.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "evening",
+      "weekday_group": "weekday",
+      "buffer_min": 2,
+      "margin_min": 8.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "evening",
+      "weekday_group": "weekday",
+      "buffer_min": 3,
+      "margin_min": 9.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "evening",
+      "weekday_group": "weekday",
+      "buffer_min": 5,
+      "margin_min": 11.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "evening",
+      "weekday_group": "weekend",
+      "buffer_min": 0,
+      "margin_min": 6.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "evening",
+      "weekday_group": "weekend",
+      "buffer_min": 1,
+      "margin_min": 7.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "evening",
+      "weekday_group": "weekend",
+      "buffer_min": 2,
+      "margin_min": 8.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "evening",
+      "weekday_group": "weekend",
+      "buffer_min": 3,
+      "margin_min": 9.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "evening",
+      "weekday_group": "weekend",
+      "buffer_min": 5,
+      "margin_min": 11.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "evening_peak",
+      "weekday_group": "all",
+      "buffer_min": 0,
+      "margin_min": 6.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "evening_peak",
+      "weekday_group": "all",
+      "buffer_min": 1,
+      "margin_min": 7.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "evening_peak",
+      "weekday_group": "all",
+      "buffer_min": 2,
+      "margin_min": 8.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "evening_peak",
+      "weekday_group": "all",
+      "buffer_min": 3,
+      "margin_min": 9.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "evening_peak",
+      "weekday_group": "all",
+      "buffer_min": 5,
+      "margin_min": 11.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "evening_peak",
+      "weekday_group": "friday",
+      "buffer_min": 0,
+      "margin_min": 6.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "evening_peak",
+      "weekday_group": "friday",
+      "buffer_min": 1,
+      "margin_min": 7.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "evening_peak",
+      "weekday_group": "friday",
+      "buffer_min": 2,
+      "margin_min": 8.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "evening_peak",
+      "weekday_group": "friday",
+      "buffer_min": 3,
+      "margin_min": 9.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "evening_peak",
+      "weekday_group": "friday",
+      "buffer_min": 5,
+      "margin_min": 11.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "evening_peak",
+      "weekday_group": "monday",
+      "buffer_min": 0,
+      "margin_min": 6.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "evening_peak",
+      "weekday_group": "monday",
+      "buffer_min": 1,
+      "margin_min": 7.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "evening_peak",
+      "weekday_group": "monday",
+      "buffer_min": 2,
+      "margin_min": 8.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "evening_peak",
+      "weekday_group": "monday",
+      "buffer_min": 3,
+      "margin_min": 9.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "evening_peak",
+      "weekday_group": "monday",
+      "buffer_min": 5,
+      "margin_min": 11.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "evening_peak",
+      "weekday_group": "weekday",
+      "buffer_min": 0,
+      "margin_min": 6.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "evening_peak",
+      "weekday_group": "weekday",
+      "buffer_min": 1,
+      "margin_min": 7.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "evening_peak",
+      "weekday_group": "weekday",
+      "buffer_min": 2,
+      "margin_min": 8.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "evening_peak",
+      "weekday_group": "weekday",
+      "buffer_min": 3,
+      "margin_min": 9.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "evening_peak",
+      "weekday_group": "weekday",
+      "buffer_min": 5,
+      "margin_min": 11.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "evening_peak",
+      "weekday_group": "weekend",
+      "buffer_min": 0,
+      "margin_min": 6.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "evening_peak",
+      "weekday_group": "weekend",
+      "buffer_min": 1,
+      "margin_min": 7.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "evening_peak",
+      "weekday_group": "weekend",
+      "buffer_min": 2,
+      "margin_min": 8.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "evening_peak",
+      "weekday_group": "weekend",
+      "buffer_min": 3,
+      "margin_min": 9.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "evening_peak",
+      "weekday_group": "weekend",
+      "buffer_min": 5,
+      "margin_min": 11.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "midday",
+      "weekday_group": "all",
+      "buffer_min": 0,
+      "margin_min": 6.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "midday",
+      "weekday_group": "all",
+      "buffer_min": 1,
+      "margin_min": 7.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "midday",
+      "weekday_group": "all",
+      "buffer_min": 2,
+      "margin_min": 8.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "midday",
+      "weekday_group": "all",
+      "buffer_min": 3,
+      "margin_min": 9.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "midday",
+      "weekday_group": "all",
+      "buffer_min": 5,
+      "margin_min": 11.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "midday",
+      "weekday_group": "friday",
+      "buffer_min": 0,
+      "margin_min": 6.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "midday",
+      "weekday_group": "friday",
+      "buffer_min": 1,
+      "margin_min": 7.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "midday",
+      "weekday_group": "friday",
+      "buffer_min": 2,
+      "margin_min": 8.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "midday",
+      "weekday_group": "friday",
+      "buffer_min": 3,
+      "margin_min": 9.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "midday",
+      "weekday_group": "friday",
+      "buffer_min": 5,
+      "margin_min": 11.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "midday",
+      "weekday_group": "monday",
+      "buffer_min": 0,
+      "margin_min": 6.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "midday",
+      "weekday_group": "monday",
+      "buffer_min": 1,
+      "margin_min": 7.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "midday",
+      "weekday_group": "monday",
+      "buffer_min": 2,
+      "margin_min": 8.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "midday",
+      "weekday_group": "monday",
+      "buffer_min": 3,
+      "margin_min": 9.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "midday",
+      "weekday_group": "monday",
+      "buffer_min": 5,
+      "margin_min": 11.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "midday",
+      "weekday_group": "weekday",
+      "buffer_min": 0,
+      "margin_min": 6.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "midday",
+      "weekday_group": "weekday",
+      "buffer_min": 1,
+      "margin_min": 7.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "midday",
+      "weekday_group": "weekday",
+      "buffer_min": 2,
+      "margin_min": 8.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "midday",
+      "weekday_group": "weekday",
+      "buffer_min": 3,
+      "margin_min": 9.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "midday",
+      "weekday_group": "weekday",
+      "buffer_min": 5,
+      "margin_min": 11.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "midday",
+      "weekday_group": "weekend",
+      "buffer_min": 0,
+      "margin_min": 6.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "midday",
+      "weekday_group": "weekend",
+      "buffer_min": 1,
+      "margin_min": 7.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "midday",
+      "weekday_group": "weekend",
+      "buffer_min": 2,
+      "margin_min": 8.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "midday",
+      "weekday_group": "weekend",
+      "buffer_min": 3,
+      "margin_min": 9.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "midday",
+      "weekday_group": "weekend",
+      "buffer_min": 5,
+      "margin_min": 11.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "morning_peak",
+      "weekday_group": "all",
+      "buffer_min": 0,
+      "margin_min": 6.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "morning_peak",
+      "weekday_group": "all",
+      "buffer_min": 1,
+      "margin_min": 7.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "morning_peak",
+      "weekday_group": "all",
+      "buffer_min": 2,
+      "margin_min": 8.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "morning_peak",
+      "weekday_group": "all",
+      "buffer_min": 3,
+      "margin_min": 9.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "morning_peak",
+      "weekday_group": "all",
+      "buffer_min": 5,
+      "margin_min": 11.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "morning_peak",
+      "weekday_group": "friday",
+      "buffer_min": 0,
+      "margin_min": 6.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "morning_peak",
+      "weekday_group": "friday",
+      "buffer_min": 1,
+      "margin_min": 7.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "morning_peak",
+      "weekday_group": "friday",
+      "buffer_min": 2,
+      "margin_min": 8.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "morning_peak",
+      "weekday_group": "friday",
+      "buffer_min": 3,
+      "margin_min": 9.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "morning_peak",
+      "weekday_group": "friday",
+      "buffer_min": 5,
+      "margin_min": 11.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "morning_peak",
+      "weekday_group": "monday",
+      "buffer_min": 0,
+      "margin_min": 6.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "morning_peak",
+      "weekday_group": "monday",
+      "buffer_min": 1,
+      "margin_min": 7.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "morning_peak",
+      "weekday_group": "monday",
+      "buffer_min": 2,
+      "margin_min": 8.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "morning_peak",
+      "weekday_group": "monday",
+      "buffer_min": 3,
+      "margin_min": 9.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "morning_peak",
+      "weekday_group": "monday",
+      "buffer_min": 5,
+      "margin_min": 11.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "morning_peak",
+      "weekday_group": "weekday",
+      "buffer_min": 0,
+      "margin_min": 6.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "morning_peak",
+      "weekday_group": "weekday",
+      "buffer_min": 1,
+      "margin_min": 7.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "morning_peak",
+      "weekday_group": "weekday",
+      "buffer_min": 2,
+      "margin_min": 8.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "morning_peak",
+      "weekday_group": "weekday",
+      "buffer_min": 3,
+      "margin_min": 9.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "morning_peak",
+      "weekday_group": "weekday",
+      "buffer_min": 5,
+      "margin_min": 11.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "morning_peak",
+      "weekday_group": "weekend",
+      "buffer_min": 0,
+      "margin_min": 6.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "morning_peak",
+      "weekday_group": "weekend",
+      "buffer_min": 1,
+      "margin_min": 7.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "morning_peak",
+      "weekday_group": "weekend",
+      "buffer_min": 2,
+      "margin_min": 8.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "morning_peak",
+      "weekday_group": "weekend",
+      "buffer_min": 3,
+      "margin_min": 9.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "morning_peak",
+      "weekday_group": "weekend",
+      "buffer_min": 5,
+      "margin_min": 11.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "night",
+      "weekday_group": "all",
+      "buffer_min": 0,
+      "margin_min": 6.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "night",
+      "weekday_group": "all",
+      "buffer_min": 1,
+      "margin_min": 7.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "night",
+      "weekday_group": "all",
+      "buffer_min": 2,
+      "margin_min": 8.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "night",
+      "weekday_group": "all",
+      "buffer_min": 3,
+      "margin_min": 9.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "night",
+      "weekday_group": "all",
+      "buffer_min": 5,
+      "margin_min": 11.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "night",
+      "weekday_group": "friday",
+      "buffer_min": 0,
+      "margin_min": 6.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "night",
+      "weekday_group": "friday",
+      "buffer_min": 1,
+      "margin_min": 7.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "night",
+      "weekday_group": "friday",
+      "buffer_min": 2,
+      "margin_min": 8.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "night",
+      "weekday_group": "friday",
+      "buffer_min": 3,
+      "margin_min": 9.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "night",
+      "weekday_group": "friday",
+      "buffer_min": 5,
+      "margin_min": 11.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "night",
+      "weekday_group": "monday",
+      "buffer_min": 0,
+      "margin_min": 6.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "night",
+      "weekday_group": "monday",
+      "buffer_min": 1,
+      "margin_min": 7.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "night",
+      "weekday_group": "monday",
+      "buffer_min": 2,
+      "margin_min": 8.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "night",
+      "weekday_group": "monday",
+      "buffer_min": 3,
+      "margin_min": 9.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "night",
+      "weekday_group": "monday",
+      "buffer_min": 5,
+      "margin_min": 11.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "night",
+      "weekday_group": "weekday",
+      "buffer_min": 0,
+      "margin_min": 6.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "night",
+      "weekday_group": "weekday",
+      "buffer_min": 1,
+      "margin_min": 7.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "night",
+      "weekday_group": "weekday",
+      "buffer_min": 2,
+      "margin_min": 8.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "night",
+      "weekday_group": "weekday",
+      "buffer_min": 3,
+      "margin_min": 9.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "night",
+      "weekday_group": "weekday",
+      "buffer_min": 5,
+      "margin_min": 11.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "night",
+      "weekday_group": "weekend",
+      "buffer_min": 0,
+      "margin_min": 6.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "night",
+      "weekday_group": "weekend",
+      "buffer_min": 1,
+      "margin_min": 7.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "night",
+      "weekday_group": "weekend",
+      "buffer_min": 2,
+      "margin_min": 8.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "night",
+      "weekday_group": "weekend",
+      "buffer_min": 3,
+      "margin_min": 9.0,
+      "n": 1
+    },
+    {
+      "hub": "Bern",
+      "time_band": "night",
+      "weekday_group": "weekend",
+      "buffer_min": 5,
+      "margin_min": 11.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "early",
+      "weekday_group": "all",
+      "buffer_min": 0,
+      "margin_min": 5.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "early",
+      "weekday_group": "all",
+      "buffer_min": 1,
+      "margin_min": 6.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "early",
+      "weekday_group": "all",
+      "buffer_min": 2,
+      "margin_min": 7.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "early",
+      "weekday_group": "all",
+      "buffer_min": 3,
+      "margin_min": 8.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "early",
+      "weekday_group": "all",
+      "buffer_min": 5,
+      "margin_min": 10.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "early",
+      "weekday_group": "friday",
+      "buffer_min": 0,
+      "margin_min": 5.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "early",
+      "weekday_group": "friday",
+      "buffer_min": 1,
+      "margin_min": 6.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "early",
+      "weekday_group": "friday",
+      "buffer_min": 2,
+      "margin_min": 7.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "early",
+      "weekday_group": "friday",
+      "buffer_min": 3,
+      "margin_min": 8.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "early",
+      "weekday_group": "friday",
+      "buffer_min": 5,
+      "margin_min": 10.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "early",
+      "weekday_group": "monday",
+      "buffer_min": 0,
+      "margin_min": 5.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "early",
+      "weekday_group": "monday",
+      "buffer_min": 1,
+      "margin_min": 6.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "early",
+      "weekday_group": "monday",
+      "buffer_min": 2,
+      "margin_min": 7.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "early",
+      "weekday_group": "monday",
+      "buffer_min": 3,
+      "margin_min": 8.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "early",
+      "weekday_group": "monday",
+      "buffer_min": 5,
+      "margin_min": 10.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "early",
+      "weekday_group": "weekday",
+      "buffer_min": 0,
+      "margin_min": 5.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "early",
+      "weekday_group": "weekday",
+      "buffer_min": 1,
+      "margin_min": 6.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "early",
+      "weekday_group": "weekday",
+      "buffer_min": 2,
+      "margin_min": 7.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "early",
+      "weekday_group": "weekday",
+      "buffer_min": 3,
+      "margin_min": 8.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "early",
+      "weekday_group": "weekday",
+      "buffer_min": 5,
+      "margin_min": 10.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "early",
+      "weekday_group": "weekend",
+      "buffer_min": 0,
+      "margin_min": 5.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "early",
+      "weekday_group": "weekend",
+      "buffer_min": 1,
+      "margin_min": 6.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "early",
+      "weekday_group": "weekend",
+      "buffer_min": 2,
+      "margin_min": 7.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "early",
+      "weekday_group": "weekend",
+      "buffer_min": 3,
+      "margin_min": 8.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "early",
+      "weekday_group": "weekend",
+      "buffer_min": 5,
+      "margin_min": 10.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "evening",
+      "weekday_group": "all",
+      "buffer_min": 0,
+      "margin_min": 5.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "evening",
+      "weekday_group": "all",
+      "buffer_min": 1,
+      "margin_min": 6.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "evening",
+      "weekday_group": "all",
+      "buffer_min": 2,
+      "margin_min": 7.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "evening",
+      "weekday_group": "all",
+      "buffer_min": 3,
+      "margin_min": 8.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "evening",
+      "weekday_group": "all",
+      "buffer_min": 5,
+      "margin_min": 10.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "evening",
+      "weekday_group": "friday",
+      "buffer_min": 0,
+      "margin_min": 5.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "evening",
+      "weekday_group": "friday",
+      "buffer_min": 1,
+      "margin_min": 6.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "evening",
+      "weekday_group": "friday",
+      "buffer_min": 2,
+      "margin_min": 7.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "evening",
+      "weekday_group": "friday",
+      "buffer_min": 3,
+      "margin_min": 8.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "evening",
+      "weekday_group": "friday",
+      "buffer_min": 5,
+      "margin_min": 10.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "evening",
+      "weekday_group": "monday",
+      "buffer_min": 0,
+      "margin_min": 5.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "evening",
+      "weekday_group": "monday",
+      "buffer_min": 1,
+      "margin_min": 6.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "evening",
+      "weekday_group": "monday",
+      "buffer_min": 2,
+      "margin_min": 7.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "evening",
+      "weekday_group": "monday",
+      "buffer_min": 3,
+      "margin_min": 8.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "evening",
+      "weekday_group": "monday",
+      "buffer_min": 5,
+      "margin_min": 10.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "evening",
+      "weekday_group": "weekday",
+      "buffer_min": 0,
+      "margin_min": 5.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "evening",
+      "weekday_group": "weekday",
+      "buffer_min": 1,
+      "margin_min": 6.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "evening",
+      "weekday_group": "weekday",
+      "buffer_min": 2,
+      "margin_min": 7.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "evening",
+      "weekday_group": "weekday",
+      "buffer_min": 3,
+      "margin_min": 8.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "evening",
+      "weekday_group": "weekday",
+      "buffer_min": 5,
+      "margin_min": 10.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "evening",
+      "weekday_group": "weekend",
+      "buffer_min": 0,
+      "margin_min": 5.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "evening",
+      "weekday_group": "weekend",
+      "buffer_min": 1,
+      "margin_min": 6.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "evening",
+      "weekday_group": "weekend",
+      "buffer_min": 2,
+      "margin_min": 7.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "evening",
+      "weekday_group": "weekend",
+      "buffer_min": 3,
+      "margin_min": 8.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "evening",
+      "weekday_group": "weekend",
+      "buffer_min": 5,
+      "margin_min": 10.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "evening_peak",
+      "weekday_group": "all",
+      "buffer_min": 0,
+      "margin_min": 5.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "evening_peak",
+      "weekday_group": "all",
+      "buffer_min": 1,
+      "margin_min": 6.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "evening_peak",
+      "weekday_group": "all",
+      "buffer_min": 2,
+      "margin_min": 7.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "evening_peak",
+      "weekday_group": "all",
+      "buffer_min": 3,
+      "margin_min": 8.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "evening_peak",
+      "weekday_group": "all",
+      "buffer_min": 5,
+      "margin_min": 10.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "evening_peak",
+      "weekday_group": "friday",
+      "buffer_min": 0,
+      "margin_min": 5.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "evening_peak",
+      "weekday_group": "friday",
+      "buffer_min": 1,
+      "margin_min": 6.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "evening_peak",
+      "weekday_group": "friday",
+      "buffer_min": 2,
+      "margin_min": 7.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "evening_peak",
+      "weekday_group": "friday",
+      "buffer_min": 3,
+      "margin_min": 8.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "evening_peak",
+      "weekday_group": "friday",
+      "buffer_min": 5,
+      "margin_min": 10.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "evening_peak",
+      "weekday_group": "monday",
+      "buffer_min": 0,
+      "margin_min": 5.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "evening_peak",
+      "weekday_group": "monday",
+      "buffer_min": 1,
+      "margin_min": 6.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "evening_peak",
+      "weekday_group": "monday",
+      "buffer_min": 2,
+      "margin_min": 7.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "evening_peak",
+      "weekday_group": "monday",
+      "buffer_min": 3,
+      "margin_min": 8.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "evening_peak",
+      "weekday_group": "monday",
+      "buffer_min": 5,
+      "margin_min": 10.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "evening_peak",
+      "weekday_group": "weekday",
+      "buffer_min": 0,
+      "margin_min": 5.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "evening_peak",
+      "weekday_group": "weekday",
+      "buffer_min": 1,
+      "margin_min": 6.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "evening_peak",
+      "weekday_group": "weekday",
+      "buffer_min": 2,
+      "margin_min": 7.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "evening_peak",
+      "weekday_group": "weekday",
+      "buffer_min": 3,
+      "margin_min": 8.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "evening_peak",
+      "weekday_group": "weekday",
+      "buffer_min": 5,
+      "margin_min": 10.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "evening_peak",
+      "weekday_group": "weekend",
+      "buffer_min": 0,
+      "margin_min": 5.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "evening_peak",
+      "weekday_group": "weekend",
+      "buffer_min": 1,
+      "margin_min": 6.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "evening_peak",
+      "weekday_group": "weekend",
+      "buffer_min": 2,
+      "margin_min": 7.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "evening_peak",
+      "weekday_group": "weekend",
+      "buffer_min": 3,
+      "margin_min": 8.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "evening_peak",
+      "weekday_group": "weekend",
+      "buffer_min": 5,
+      "margin_min": 10.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "midday",
+      "weekday_group": "all",
+      "buffer_min": 0,
+      "margin_min": 5.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "midday",
+      "weekday_group": "all",
+      "buffer_min": 1,
+      "margin_min": 6.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "midday",
+      "weekday_group": "all",
+      "buffer_min": 2,
+      "margin_min": 7.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "midday",
+      "weekday_group": "all",
+      "buffer_min": 3,
+      "margin_min": 8.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "midday",
+      "weekday_group": "all",
+      "buffer_min": 5,
+      "margin_min": 10.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "midday",
+      "weekday_group": "friday",
+      "buffer_min": 0,
+      "margin_min": 5.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "midday",
+      "weekday_group": "friday",
+      "buffer_min": 1,
+      "margin_min": 6.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "midday",
+      "weekday_group": "friday",
+      "buffer_min": 2,
+      "margin_min": 7.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "midday",
+      "weekday_group": "friday",
+      "buffer_min": 3,
+      "margin_min": 8.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "midday",
+      "weekday_group": "friday",
+      "buffer_min": 5,
+      "margin_min": 10.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "midday",
+      "weekday_group": "monday",
+      "buffer_min": 0,
+      "margin_min": 5.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "midday",
+      "weekday_group": "monday",
+      "buffer_min": 1,
+      "margin_min": 6.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "midday",
+      "weekday_group": "monday",
+      "buffer_min": 2,
+      "margin_min": 7.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "midday",
+      "weekday_group": "monday",
+      "buffer_min": 3,
+      "margin_min": 8.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "midday",
+      "weekday_group": "monday",
+      "buffer_min": 5,
+      "margin_min": 10.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "midday",
+      "weekday_group": "weekday",
+      "buffer_min": 0,
+      "margin_min": 5.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "midday",
+      "weekday_group": "weekday",
+      "buffer_min": 1,
+      "margin_min": 6.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "midday",
+      "weekday_group": "weekday",
+      "buffer_min": 2,
+      "margin_min": 7.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "midday",
+      "weekday_group": "weekday",
+      "buffer_min": 3,
+      "margin_min": 8.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "midday",
+      "weekday_group": "weekday",
+      "buffer_min": 5,
+      "margin_min": 10.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "midday",
+      "weekday_group": "weekend",
+      "buffer_min": 0,
+      "margin_min": 5.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "midday",
+      "weekday_group": "weekend",
+      "buffer_min": 1,
+      "margin_min": 6.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "midday",
+      "weekday_group": "weekend",
+      "buffer_min": 2,
+      "margin_min": 7.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "midday",
+      "weekday_group": "weekend",
+      "buffer_min": 3,
+      "margin_min": 8.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "midday",
+      "weekday_group": "weekend",
+      "buffer_min": 5,
+      "margin_min": 10.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "morning_peak",
+      "weekday_group": "all",
+      "buffer_min": 0,
+      "margin_min": 5.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "morning_peak",
+      "weekday_group": "all",
+      "buffer_min": 1,
+      "margin_min": 6.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "morning_peak",
+      "weekday_group": "all",
+      "buffer_min": 2,
+      "margin_min": 7.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "morning_peak",
+      "weekday_group": "all",
+      "buffer_min": 3,
+      "margin_min": 8.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "morning_peak",
+      "weekday_group": "all",
+      "buffer_min": 5,
+      "margin_min": 10.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "morning_peak",
+      "weekday_group": "friday",
+      "buffer_min": 0,
+      "margin_min": 5.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "morning_peak",
+      "weekday_group": "friday",
+      "buffer_min": 1,
+      "margin_min": 6.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "morning_peak",
+      "weekday_group": "friday",
+      "buffer_min": 2,
+      "margin_min": 7.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "morning_peak",
+      "weekday_group": "friday",
+      "buffer_min": 3,
+      "margin_min": 8.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "morning_peak",
+      "weekday_group": "friday",
+      "buffer_min": 5,
+      "margin_min": 10.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "morning_peak",
+      "weekday_group": "monday",
+      "buffer_min": 0,
+      "margin_min": 5.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "morning_peak",
+      "weekday_group": "monday",
+      "buffer_min": 1,
+      "margin_min": 6.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "morning_peak",
+      "weekday_group": "monday",
+      "buffer_min": 2,
+      "margin_min": 7.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "morning_peak",
+      "weekday_group": "monday",
+      "buffer_min": 3,
+      "margin_min": 8.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "morning_peak",
+      "weekday_group": "monday",
+      "buffer_min": 5,
+      "margin_min": 10.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "morning_peak",
+      "weekday_group": "weekday",
+      "buffer_min": 0,
+      "margin_min": 5.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "morning_peak",
+      "weekday_group": "weekday",
+      "buffer_min": 1,
+      "margin_min": 6.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "morning_peak",
+      "weekday_group": "weekday",
+      "buffer_min": 2,
+      "margin_min": 7.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "morning_peak",
+      "weekday_group": "weekday",
+      "buffer_min": 3,
+      "margin_min": 8.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "morning_peak",
+      "weekday_group": "weekday",
+      "buffer_min": 5,
+      "margin_min": 10.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "morning_peak",
+      "weekday_group": "weekend",
+      "buffer_min": 0,
+      "margin_min": 5.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "morning_peak",
+      "weekday_group": "weekend",
+      "buffer_min": 1,
+      "margin_min": 6.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "morning_peak",
+      "weekday_group": "weekend",
+      "buffer_min": 2,
+      "margin_min": 7.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "morning_peak",
+      "weekday_group": "weekend",
+      "buffer_min": 3,
+      "margin_min": 8.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "morning_peak",
+      "weekday_group": "weekend",
+      "buffer_min": 5,
+      "margin_min": 10.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "night",
+      "weekday_group": "all",
+      "buffer_min": 0,
+      "margin_min": 5.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "night",
+      "weekday_group": "all",
+      "buffer_min": 1,
+      "margin_min": 6.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "night",
+      "weekday_group": "all",
+      "buffer_min": 2,
+      "margin_min": 7.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "night",
+      "weekday_group": "all",
+      "buffer_min": 3,
+      "margin_min": 8.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "night",
+      "weekday_group": "all",
+      "buffer_min": 5,
+      "margin_min": 10.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "night",
+      "weekday_group": "friday",
+      "buffer_min": 0,
+      "margin_min": 5.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "night",
+      "weekday_group": "friday",
+      "buffer_min": 1,
+      "margin_min": 6.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "night",
+      "weekday_group": "friday",
+      "buffer_min": 2,
+      "margin_min": 7.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "night",
+      "weekday_group": "friday",
+      "buffer_min": 3,
+      "margin_min": 8.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "night",
+      "weekday_group": "friday",
+      "buffer_min": 5,
+      "margin_min": 10.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "night",
+      "weekday_group": "monday",
+      "buffer_min": 0,
+      "margin_min": 5.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "night",
+      "weekday_group": "monday",
+      "buffer_min": 1,
+      "margin_min": 6.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "night",
+      "weekday_group": "monday",
+      "buffer_min": 2,
+      "margin_min": 7.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "night",
+      "weekday_group": "monday",
+      "buffer_min": 3,
+      "margin_min": 8.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "night",
+      "weekday_group": "monday",
+      "buffer_min": 5,
+      "margin_min": 10.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "night",
+      "weekday_group": "weekday",
+      "buffer_min": 0,
+      "margin_min": 5.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "night",
+      "weekday_group": "weekday",
+      "buffer_min": 1,
+      "margin_min": 6.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "night",
+      "weekday_group": "weekday",
+      "buffer_min": 2,
+      "margin_min": 7.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "night",
+      "weekday_group": "weekday",
+      "buffer_min": 3,
+      "margin_min": 8.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "night",
+      "weekday_group": "weekday",
+      "buffer_min": 5,
+      "margin_min": 10.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "night",
+      "weekday_group": "weekend",
+      "buffer_min": 0,
+      "margin_min": 5.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "night",
+      "weekday_group": "weekend",
+      "buffer_min": 1,
+      "margin_min": 6.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "night",
+      "weekday_group": "weekend",
+      "buffer_min": 2,
+      "margin_min": 7.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "night",
+      "weekday_group": "weekend",
+      "buffer_min": 3,
+      "margin_min": 8.0,
+      "n": 1
+    },
+    {
+      "hub": "Olten",
+      "time_band": "night",
+      "weekday_group": "weekend",
+      "buffer_min": 5,
+      "margin_min": 10.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "early",
+      "weekday_group": "all",
+      "buffer_min": 0,
+      "margin_min": 7.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "early",
+      "weekday_group": "all",
+      "buffer_min": 1,
+      "margin_min": 8.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "early",
+      "weekday_group": "all",
+      "buffer_min": 2,
+      "margin_min": 9.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "early",
+      "weekday_group": "all",
+      "buffer_min": 3,
+      "margin_min": 10.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "early",
+      "weekday_group": "all",
+      "buffer_min": 5,
+      "margin_min": 12.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "early",
+      "weekday_group": "friday",
+      "buffer_min": 0,
+      "margin_min": 7.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "early",
+      "weekday_group": "friday",
+      "buffer_min": 1,
+      "margin_min": 8.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "early",
+      "weekday_group": "friday",
+      "buffer_min": 2,
+      "margin_min": 9.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "early",
+      "weekday_group": "friday",
+      "buffer_min": 3,
+      "margin_min": 10.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "early",
+      "weekday_group": "friday",
+      "buffer_min": 5,
+      "margin_min": 12.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "early",
+      "weekday_group": "monday",
+      "buffer_min": 0,
+      "margin_min": 7.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "early",
+      "weekday_group": "monday",
+      "buffer_min": 1,
+      "margin_min": 8.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "early",
+      "weekday_group": "monday",
+      "buffer_min": 2,
+      "margin_min": 9.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "early",
+      "weekday_group": "monday",
+      "buffer_min": 3,
+      "margin_min": 10.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "early",
+      "weekday_group": "monday",
+      "buffer_min": 5,
+      "margin_min": 12.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "early",
+      "weekday_group": "weekday",
+      "buffer_min": 0,
+      "margin_min": 7.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "early",
+      "weekday_group": "weekday",
+      "buffer_min": 1,
+      "margin_min": 8.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "early",
+      "weekday_group": "weekday",
+      "buffer_min": 2,
+      "margin_min": 9.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "early",
+      "weekday_group": "weekday",
+      "buffer_min": 3,
+      "margin_min": 10.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "early",
+      "weekday_group": "weekday",
+      "buffer_min": 5,
+      "margin_min": 12.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "early",
+      "weekday_group": "weekend",
+      "buffer_min": 0,
+      "margin_min": 7.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "early",
+      "weekday_group": "weekend",
+      "buffer_min": 1,
+      "margin_min": 8.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "early",
+      "weekday_group": "weekend",
+      "buffer_min": 2,
+      "margin_min": 9.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "early",
+      "weekday_group": "weekend",
+      "buffer_min": 3,
+      "margin_min": 10.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "early",
+      "weekday_group": "weekend",
+      "buffer_min": 5,
+      "margin_min": 12.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "evening",
+      "weekday_group": "all",
+      "buffer_min": 0,
+      "margin_min": 7.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "evening",
+      "weekday_group": "all",
+      "buffer_min": 1,
+      "margin_min": 8.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "evening",
+      "weekday_group": "all",
+      "buffer_min": 2,
+      "margin_min": 9.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "evening",
+      "weekday_group": "all",
+      "buffer_min": 3,
+      "margin_min": 10.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "evening",
+      "weekday_group": "all",
+      "buffer_min": 5,
+      "margin_min": 12.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "evening",
+      "weekday_group": "friday",
+      "buffer_min": 0,
+      "margin_min": 7.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "evening",
+      "weekday_group": "friday",
+      "buffer_min": 1,
+      "margin_min": 8.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "evening",
+      "weekday_group": "friday",
+      "buffer_min": 2,
+      "margin_min": 9.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "evening",
+      "weekday_group": "friday",
+      "buffer_min": 3,
+      "margin_min": 10.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "evening",
+      "weekday_group": "friday",
+      "buffer_min": 5,
+      "margin_min": 12.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "evening",
+      "weekday_group": "monday",
+      "buffer_min": 0,
+      "margin_min": 7.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "evening",
+      "weekday_group": "monday",
+      "buffer_min": 1,
+      "margin_min": 8.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "evening",
+      "weekday_group": "monday",
+      "buffer_min": 2,
+      "margin_min": 9.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "evening",
+      "weekday_group": "monday",
+      "buffer_min": 3,
+      "margin_min": 10.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "evening",
+      "weekday_group": "monday",
+      "buffer_min": 5,
+      "margin_min": 12.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "evening",
+      "weekday_group": "weekday",
+      "buffer_min": 0,
+      "margin_min": 7.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "evening",
+      "weekday_group": "weekday",
+      "buffer_min": 1,
+      "margin_min": 8.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "evening",
+      "weekday_group": "weekday",
+      "buffer_min": 2,
+      "margin_min": 9.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "evening",
+      "weekday_group": "weekday",
+      "buffer_min": 3,
+      "margin_min": 10.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "evening",
+      "weekday_group": "weekday",
+      "buffer_min": 5,
+      "margin_min": 12.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "evening",
+      "weekday_group": "weekend",
+      "buffer_min": 0,
+      "margin_min": 7.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "evening",
+      "weekday_group": "weekend",
+      "buffer_min": 1,
+      "margin_min": 8.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "evening",
+      "weekday_group": "weekend",
+      "buffer_min": 2,
+      "margin_min": 9.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "evening",
+      "weekday_group": "weekend",
+      "buffer_min": 3,
+      "margin_min": 10.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "evening",
+      "weekday_group": "weekend",
+      "buffer_min": 5,
+      "margin_min": 12.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "evening_peak",
+      "weekday_group": "all",
+      "buffer_min": 0,
+      "margin_min": 7.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "evening_peak",
+      "weekday_group": "all",
+      "buffer_min": 1,
+      "margin_min": 8.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "evening_peak",
+      "weekday_group": "all",
+      "buffer_min": 2,
+      "margin_min": 9.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "evening_peak",
+      "weekday_group": "all",
+      "buffer_min": 3,
+      "margin_min": 10.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "evening_peak",
+      "weekday_group": "all",
+      "buffer_min": 5,
+      "margin_min": 12.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "evening_peak",
+      "weekday_group": "friday",
+      "buffer_min": 0,
+      "margin_min": 7.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "evening_peak",
+      "weekday_group": "friday",
+      "buffer_min": 1,
+      "margin_min": 8.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "evening_peak",
+      "weekday_group": "friday",
+      "buffer_min": 2,
+      "margin_min": 9.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "evening_peak",
+      "weekday_group": "friday",
+      "buffer_min": 3,
+      "margin_min": 10.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "evening_peak",
+      "weekday_group": "friday",
+      "buffer_min": 5,
+      "margin_min": 12.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "evening_peak",
+      "weekday_group": "monday",
+      "buffer_min": 0,
+      "margin_min": 7.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "evening_peak",
+      "weekday_group": "monday",
+      "buffer_min": 1,
+      "margin_min": 8.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "evening_peak",
+      "weekday_group": "monday",
+      "buffer_min": 2,
+      "margin_min": 9.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "evening_peak",
+      "weekday_group": "monday",
+      "buffer_min": 3,
+      "margin_min": 10.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "evening_peak",
+      "weekday_group": "monday",
+      "buffer_min": 5,
+      "margin_min": 12.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "evening_peak",
+      "weekday_group": "weekday",
+      "buffer_min": 0,
+      "margin_min": 7.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "evening_peak",
+      "weekday_group": "weekday",
+      "buffer_min": 1,
+      "margin_min": 8.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "evening_peak",
+      "weekday_group": "weekday",
+      "buffer_min": 2,
+      "margin_min": 9.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "evening_peak",
+      "weekday_group": "weekday",
+      "buffer_min": 3,
+      "margin_min": 10.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "evening_peak",
+      "weekday_group": "weekday",
+      "buffer_min": 5,
+      "margin_min": 12.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "evening_peak",
+      "weekday_group": "weekend",
+      "buffer_min": 0,
+      "margin_min": 7.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "evening_peak",
+      "weekday_group": "weekend",
+      "buffer_min": 1,
+      "margin_min": 8.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "evening_peak",
+      "weekday_group": "weekend",
+      "buffer_min": 2,
+      "margin_min": 9.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "evening_peak",
+      "weekday_group": "weekend",
+      "buffer_min": 3,
+      "margin_min": 10.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "evening_peak",
+      "weekday_group": "weekend",
+      "buffer_min": 5,
+      "margin_min": 12.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "midday",
+      "weekday_group": "all",
+      "buffer_min": 0,
+      "margin_min": 7.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "midday",
+      "weekday_group": "all",
+      "buffer_min": 1,
+      "margin_min": 8.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "midday",
+      "weekday_group": "all",
+      "buffer_min": 2,
+      "margin_min": 9.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "midday",
+      "weekday_group": "all",
+      "buffer_min": 3,
+      "margin_min": 10.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "midday",
+      "weekday_group": "all",
+      "buffer_min": 5,
+      "margin_min": 12.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "midday",
+      "weekday_group": "friday",
+      "buffer_min": 0,
+      "margin_min": 7.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "midday",
+      "weekday_group": "friday",
+      "buffer_min": 1,
+      "margin_min": 8.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "midday",
+      "weekday_group": "friday",
+      "buffer_min": 2,
+      "margin_min": 9.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "midday",
+      "weekday_group": "friday",
+      "buffer_min": 3,
+      "margin_min": 10.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "midday",
+      "weekday_group": "friday",
+      "buffer_min": 5,
+      "margin_min": 12.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "midday",
+      "weekday_group": "monday",
+      "buffer_min": 0,
+      "margin_min": 7.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "midday",
+      "weekday_group": "monday",
+      "buffer_min": 1,
+      "margin_min": 8.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "midday",
+      "weekday_group": "monday",
+      "buffer_min": 2,
+      "margin_min": 9.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "midday",
+      "weekday_group": "monday",
+      "buffer_min": 3,
+      "margin_min": 10.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "midday",
+      "weekday_group": "monday",
+      "buffer_min": 5,
+      "margin_min": 12.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "midday",
+      "weekday_group": "weekday",
+      "buffer_min": 0,
+      "margin_min": 7.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "midday",
+      "weekday_group": "weekday",
+      "buffer_min": 1,
+      "margin_min": 8.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "midday",
+      "weekday_group": "weekday",
+      "buffer_min": 2,
+      "margin_min": 9.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "midday",
+      "weekday_group": "weekday",
+      "buffer_min": 3,
+      "margin_min": 10.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "midday",
+      "weekday_group": "weekday",
+      "buffer_min": 5,
+      "margin_min": 12.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "midday",
+      "weekday_group": "weekend",
+      "buffer_min": 0,
+      "margin_min": 7.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "midday",
+      "weekday_group": "weekend",
+      "buffer_min": 1,
+      "margin_min": 8.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "midday",
+      "weekday_group": "weekend",
+      "buffer_min": 2,
+      "margin_min": 9.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "midday",
+      "weekday_group": "weekend",
+      "buffer_min": 3,
+      "margin_min": 10.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "midday",
+      "weekday_group": "weekend",
+      "buffer_min": 5,
+      "margin_min": 12.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "morning_peak",
+      "weekday_group": "all",
+      "buffer_min": 0,
+      "margin_min": 7.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "morning_peak",
+      "weekday_group": "all",
+      "buffer_min": 1,
+      "margin_min": 8.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "morning_peak",
+      "weekday_group": "all",
+      "buffer_min": 2,
+      "margin_min": 9.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "morning_peak",
+      "weekday_group": "all",
+      "buffer_min": 3,
+      "margin_min": 10.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "morning_peak",
+      "weekday_group": "all",
+      "buffer_min": 5,
+      "margin_min": 12.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "morning_peak",
+      "weekday_group": "friday",
+      "buffer_min": 0,
+      "margin_min": 7.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "morning_peak",
+      "weekday_group": "friday",
+      "buffer_min": 1,
+      "margin_min": 8.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "morning_peak",
+      "weekday_group": "friday",
+      "buffer_min": 2,
+      "margin_min": 9.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "morning_peak",
+      "weekday_group": "friday",
+      "buffer_min": 3,
+      "margin_min": 10.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "morning_peak",
+      "weekday_group": "friday",
+      "buffer_min": 5,
+      "margin_min": 12.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "morning_peak",
+      "weekday_group": "monday",
+      "buffer_min": 0,
+      "margin_min": 7.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "morning_peak",
+      "weekday_group": "monday",
+      "buffer_min": 1,
+      "margin_min": 8.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "morning_peak",
+      "weekday_group": "monday",
+      "buffer_min": 2,
+      "margin_min": 9.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "morning_peak",
+      "weekday_group": "monday",
+      "buffer_min": 3,
+      "margin_min": 10.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "morning_peak",
+      "weekday_group": "monday",
+      "buffer_min": 5,
+      "margin_min": 12.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "morning_peak",
+      "weekday_group": "weekday",
+      "buffer_min": 0,
+      "margin_min": 7.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "morning_peak",
+      "weekday_group": "weekday",
+      "buffer_min": 1,
+      "margin_min": 8.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "morning_peak",
+      "weekday_group": "weekday",
+      "buffer_min": 2,
+      "margin_min": 9.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "morning_peak",
+      "weekday_group": "weekday",
+      "buffer_min": 3,
+      "margin_min": 10.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "morning_peak",
+      "weekday_group": "weekday",
+      "buffer_min": 5,
+      "margin_min": 12.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "morning_peak",
+      "weekday_group": "weekend",
+      "buffer_min": 0,
+      "margin_min": 7.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "morning_peak",
+      "weekday_group": "weekend",
+      "buffer_min": 1,
+      "margin_min": 8.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "morning_peak",
+      "weekday_group": "weekend",
+      "buffer_min": 2,
+      "margin_min": 9.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "morning_peak",
+      "weekday_group": "weekend",
+      "buffer_min": 3,
+      "margin_min": 10.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "morning_peak",
+      "weekday_group": "weekend",
+      "buffer_min": 5,
+      "margin_min": 12.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "night",
+      "weekday_group": "all",
+      "buffer_min": 0,
+      "margin_min": 7.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "night",
+      "weekday_group": "all",
+      "buffer_min": 1,
+      "margin_min": 8.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "night",
+      "weekday_group": "all",
+      "buffer_min": 2,
+      "margin_min": 9.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "night",
+      "weekday_group": "all",
+      "buffer_min": 3,
+      "margin_min": 10.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "night",
+      "weekday_group": "all",
+      "buffer_min": 5,
+      "margin_min": 12.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "night",
+      "weekday_group": "friday",
+      "buffer_min": 0,
+      "margin_min": 7.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "night",
+      "weekday_group": "friday",
+      "buffer_min": 1,
+      "margin_min": 8.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "night",
+      "weekday_group": "friday",
+      "buffer_min": 2,
+      "margin_min": 9.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "night",
+      "weekday_group": "friday",
+      "buffer_min": 3,
+      "margin_min": 10.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "night",
+      "weekday_group": "friday",
+      "buffer_min": 5,
+      "margin_min": 12.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "night",
+      "weekday_group": "monday",
+      "buffer_min": 0,
+      "margin_min": 7.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "night",
+      "weekday_group": "monday",
+      "buffer_min": 1,
+      "margin_min": 8.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "night",
+      "weekday_group": "monday",
+      "buffer_min": 2,
+      "margin_min": 9.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "night",
+      "weekday_group": "monday",
+      "buffer_min": 3,
+      "margin_min": 10.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "night",
+      "weekday_group": "monday",
+      "buffer_min": 5,
+      "margin_min": 12.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "night",
+      "weekday_group": "weekday",
+      "buffer_min": 0,
+      "margin_min": 7.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "night",
+      "weekday_group": "weekday",
+      "buffer_min": 1,
+      "margin_min": 8.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "night",
+      "weekday_group": "weekday",
+      "buffer_min": 2,
+      "margin_min": 9.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "night",
+      "weekday_group": "weekday",
+      "buffer_min": 3,
+      "margin_min": 10.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "night",
+      "weekday_group": "weekday",
+      "buffer_min": 5,
+      "margin_min": 12.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "night",
+      "weekday_group": "weekend",
+      "buffer_min": 0,
+      "margin_min": 7.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "night",
+      "weekday_group": "weekend",
+      "buffer_min": 1,
+      "margin_min": 8.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "night",
+      "weekday_group": "weekend",
+      "buffer_min": 2,
+      "margin_min": 9.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "night",
+      "weekday_group": "weekend",
+      "buffer_min": 3,
+      "margin_min": 10.0,
+      "n": 1
+    },
+    {
+      "hub": "Zürich HB",
+      "time_band": "night",
+      "weekday_group": "weekend",
+      "buffer_min": 5,
+      "margin_min": 12.0,
+      "n": 1
+    }
+  ],
+  "segments": {
+    "q0001": {
+      "n": 108,
+      "borderline": false
+    },
+    "q0002": {
+      "n": 62,
+      "borderline": true
+    },
+    "q0003": {
+      "n": 862,
+      "borderline": true
+    },
+    "q0004": {
+      "n": 207,
+      "borderline": false
+    },
+    "q0005": {
+      "n": 21,
+      "borderline": false
+    },
+    "q0006": {
+      "n": 26,
+      "borderline": true
+    },
+    "q0007": {
+      "n": 105,
+      "borderline": true
+    },
+    "q0008": {
+      "n": 1386,
+      "borderline": true
+    },
+    "q0009": {
+      "n": 46,
+      "borderline": true
+    },
+    "q0010": {
+      "n": 776,
+      "borderline": false
+    },
+    "q0011": {
+      "n": 153,
+      "borderline": true
+    },
+    "q0012": {
+      "n": 1452,
+      "borderline": true
+    },
+    "q0013": {
+      "n": 168,
+      "borderline": false
+    },
+    "q0014": {
+      "n": 76,
+      "borderline": true
+    },
+    "q0015": {
+      "n": 329,
+      "borderline": true
+    },
+    "q0016": {
+      "n": 22,
+      "borderline": false
+    },
+    "q0017": {
+      "n": 55,
+      "borderline": true
+    },
+    "q0018": {
+      "n": 437,
+      "borderline": false
+    },
+    "q0019": {
+      "n": 438,
+      "borderline": true
+    },
+    "q0020": {
+      "n": 180,
+      "borderline": false
+    },
+    "q0021": {
+      "n": 208,
+      "borderline": true
+    },
+    "q0022": {
+      "n": 1023,
+      "borderline": false
+    },
+    "q0023": {
+      "n": 156,
+      "borderline": true
+    },
+    "q0024": {
+      "n": 2317,
+      "borderline": true
+    },
+    "q0025": {
+      "n": 399,
+      "borderline": false
+    },
+    "q0026": {
+      "n": 1762,
+      "borderline": false
+    },
+    "q0027": {
+      "n": 36,
+      "borderline": false
+    },
+    "q0028": {
+      "n": 1844,
+      "borderline": true
+    },
+    "q0029": {
+      "n": 1935,
+      "borderline": true
+    },
+    "q0030": {
+      "n": 146,
+      "borderline": false
+    },
+    "q0031": {
+      "n": 668,
+      "borderline": true
+    },
+    "q0032": {
+      "n": 194,
+      "borderline": true
+    },
+    "q0033": {
+      "n": 519,
+      "borderline": false
+    },
+    "q0034": {
+      "n": 9007,
+      "borderline": true
+    },
+    "q0035": {
+      "n": 1122,
+      "borderline": false
+    },
+    "q0036": {
+      "n": 389,
+      "borderline": true
+    },
+    "q0037": {
+      "n": 108,
+      "borderline": true
+    },
+    "q0038": {
+      "n": 34,
+      "borderline": false
+    },
+    "q0039": {
+      "n": 324,
+      "borderline": false
+    },
+    "q0040": {
+      "n": 433,
+      "borderline": false
+    },
+    "q0041": {
+      "n": 2014,
+      "borderline": false
+    },
+    "q0042": {
+      "n": 296,
+      "borderline": true
+    },
+    "q0043": {
+      "n": 53,
+      "borderline": true
+    },
+    "q0044": {
+      "n": 731,
+      "borderline": true
+    },
+    "q0045": {
+      "n": 36,
+      "borderline": false
+    },
+    "q0046": {
+      "n": 89,
+      "borderline": false
+    },
+    "q0047": {
+      "n": 613,
+      "borderline": true
+    },
+    "q0048": {
+      "n": 660,
+      "borderline": false
+    },
+    "q0049": {
+      "n": 1789,
+      "borderline": true
+    },
+    "q0050": {
+      "n": 1296,
+      "borderline": false
+    },
+    "q0051": {
+      "n": 30,
+      "borderline": false
+    },
+    "q0052": {
+      "n": 42,
+      "borderline": false
+    },
+    "q0053": {
+      "n": 1935,
+      "borderline": true
+    },
+    "q0054": {
+      "n": 839,
+      "borderline": true
+    },
+    "q0055": {
+      "n": 2197,
+      "borderline": true
+    },
+    "q0056": {
+      "n": 180,
+      "borderline": false
+    },
+    "q0057": {
+      "n": 28,
+      "borderline": false
+    },
+    "q0058": {
+      "n": 4903,
+      "borderline": true
+    },
+    "q0059": {
+      "n": 34,
+      "borderline": false
+    },
+    "q0060": {
+      "n": 873,
+      "borderline": false
+    },
+    "q0061": {
+      "n": 117,
+      "borderline": false
+    },
+    "q0062": {
+      "n": 377,
+      "borderline": false
+    },
+    "q0063": {
+      "n": 2217,
+      "borderline": true
+    },
+    "q0064": {
+      "n": 140,
+      "borderline": false
+    },
+    "q0065": {
+      "n": 257,
+      "borderline": true
+    },
+    "q0066": {
+      "n": 36,
+      "borderline": false
+    },
+    "q0067": {
+      "n": 303,
+      "borderline": true
+    },
+    "q0068": {
+      "n": 106,
+      "borderline": true
+    },
+    "q0069": {
+      "n": 296,
+      "borderline": false
+    },
+    "q0070": {
+      "n": 4371,
+      "borderline": true
+    },
+    "q0071": {
+      "n": 350,
+      "borderline": false
+    },
+    "q0072": {
+      "n": 245,
+      "borderline": false
+    },
+    "q0073": {
+      "n": 250,
+      "borderline": false
+    },
+    "q0074": {
+      "n": 8861,
+      "borderline": true
+    },
+    "q0075": {
+      "n": 452,
+      "borderline": true
+    },
+    "q0076": {
+      "n": 286,
+      "borderline": false
+    },
+    "q0077": {
+      "n": 20,
+      "borderline": false
+    },
+    "q0078": {
+      "n": 146,
+      "borderline": true
+    },
+    "q0079": {
+      "n": 1079,
+      "borderline": true
+    },
+    "q0080": {
+      "n": 359,
+      "borderline": true
+    },
+    "q0081": {
+      "n": 196,
+      "borderline": true
+    },
+    "q0082": {
+      "n": 305,
+      "borderline": false
+    },
+    "q0083": {
+      "n": 68,
+      "borderline": false
+    },
+    "q0084": {
+      "n": 1841,
+      "borderline": false
+    },
+    "q0085": {
+      "n": 186,
+      "borderline": false
+    },
+    "q0086": {
+      "n": 2564,
+      "borderline": true
+    },
+    "q0087": {
+      "n": 117,
+      "borderline": true
+    },
+    "q0088": {
+      "n": 182,
+      "borderline": false
+    },
+    "q0089": {
+      "n": 804,
+      "borderline": true
+    },
+    "q0090": {
+      "n": 51,
+      "borderline": false
+    },
+    "q0091": {
+      "n": 44,
+      "borderline": false
+    },
+    "q0092": {
+      "n": 32,
+      "borderline": true
+    },
+    "q0093": {
+      "n": 724,
+      "borderline": true
+    },
+    "q0094": {
+      "n": 649,
+      "borderline": true
+    },
+    "q0095": {
+      "n": 49,
+      "borderline": true
+    },
+    "q0096": {
+      "n": 60,
+      "borderline": true
+    },
+    "q0097": {
+      "n": 778,
+      "borderline": true
+    },
+    "q0098": {
+      "n": 231,
+      "borderline": true
+    },
+    "q0099": {
+      "n": 198,
+      "borderline": false
+    },
+    "q0100": {
+      "n": 207,
+      "borderline": true
+    },
+    "q0101": {
+      "n": 960,
+      "borderline": true
+    },
+    "q0102": {
+      "n": 174,
+      "borderline": false
+    },
+    "q0103": {
+      "n": 480,
+      "borderline": true
+    },
+    "q0104": {
+      "n": 90,
+      "borderline": true
+    },
+    "q0105": {
+      "n": 616,
+      "borderline": true
+    },
+    "q0106": {
+      "n": 1964,
+      "borderline": false
+    },
+    "q0107": {
+      "n": 213,
+      "borderline": false
+    },
+    "q0108": {
+      "n": 696,
+      "borderline": true
+    },
+    "q0109": {
+      "n": 39,
+      "borderline": true
+    },
+    "q0110": {
+      "n": 143,
+      "borderline": false
+    },
+    "q0111": {
+      "n": 52,
+      "borderline": true
+    },
+    "q0112": {
+      "n": 131,
+      "borderline": false
+    },
+    "q0113": {
+      "n": 96,
+      "borderline": false
+    },
+    "q0114": {
+      "n": 1073,
+      "borderline": false
+    },
+    "q0115": {
+      "n": 514,
+      "borderline": false
+    },
+    "q0116": {
+      "n": 178,
+      "borderline": true
+    },
+    "q0117": {
+      "n": 155,
+      "borderline": false
+    },
+    "q0118": {
+      "n": 383,
+      "borderline": true
+    },
+    "q0119": {
+      "n": 21,
+      "borderline": false
+    },
+    "q0120": {
+      "n": 180,
+      "borderline": true
+    },
+    "q0121": {
+      "n": 46,
+      "borderline": true
+    },
+    "q0122": {
+      "n": 633,
+      "borderline": true
+    },
+    "q0123": {
+      "n": 96,
+      "borderline": true
+    },
+    "q0124": {
+      "n": 4010,
+      "borderline": false
+    },
+    "q0125": {
+      "n": 72,
+      "borderline": true
+    },
+    "q0126": {
+      "n": 46,
+      "borderline": false
+    },
+    "q0127": {
+      "n": 1769,
+      "borderline": true
+    },
+    "q0128": {
+      "n": 159,
+      "borderline": false
+    },
+    "q0129": {
+      "n": 1872,
+      "borderline": true
+    },
+    "q0130": {
+      "n": 348,
+      "borderline": true
+    },
+    "q0131": {
+      "n": 276,
+      "borderline": true
+    },
+    "q0132": {
+      "n": 4314,
+      "borderline": true
+    },
+    "q0133": {
+      "n": 3267,
+      "borderline": false
+    },
+    "q0134": {
+      "n": 42,
+      "borderline": true
+    },
+    "q0135": {
+      "n": 119,
+      "borderline": true
+    },
+    "q0136": {
+      "n": 1235,
+      "borderline": true
+    },
+    "q0137": {
+      "n": 36,
+      "borderline": true
+    },
+    "q0138": {
+      "n": 151,
+      "borderline": true
+    },
+    "q0139": {
+      "n": 410,
+      "borderline": false
+    },
+    "q0140": {
+      "n": 27,
+      "borderline": false
+    },
+    "q0141": {
+      "n": 1071,
+      "borderline": true
+    },
+    "q0142": {
+      "n": 2154,
+      "borderline": true
+    },
+    "q0143": {
+      "n": 651,
+      "borderline": true
+    },
+    "q0144": {
+      "n": 199,
+      "borderline": true
+    },
+    "q0145": {
+      "n": 125,
+      "borderline": true
+    },
+    "q0146": {
+      "n": 132,
+      "borderline": false
+    },
+    "q0147": {
+      "n": 1150,
+      "borderline": false
+    },
+    "q0148": {
+      "n": 153,
+      "borderline": false
+    },
+    "q0149": {
+      "n": 207,
+      "borderline": true
+    },
+    "q0150": {
+      "n": 903,
+      "borderline": true
+    },
+    "q0151": {
+      "n": 594,
+      "borderline": false
+    },
+    "q0152": {
+      "n": 676,
+      "borderline": true
+    },
+    "q0153": {
+      "n": 256,
+      "borderline": true
+    },
+    "q0154": {
+      "n": 76,
+      "borderline": true
+    },
+    "q0155": {
+      "n": 41,
+      "borderline": false
+    },
+    "q0156": {
+      "n": 2029,
+      "borderline": true
+    },
+    "q0157": {
+      "n": 120,
+      "borderline": false
+    },
+    "q0158": {
+      "n": 136,
+      "borderline": false
+    },
+    "q0159": {
+      "n": 41,
+      "borderline": true
+    },
+    "q0160": {
+      "n": 405,
+      "borderline": true
+    },
+    "q0161": {
+      "n": 526,
+      "borderline": false
+    },
+    "q0162": {
+      "n": 1447,
+      "borderline": true
+    },
+    "q0163": {
+      "n": 20,
+      "borderline": false
+    },
+    "q0164": {
+      "n": 202,
+      "borderline": true
+    },
+    "q0165": {
+      "n": 823,
+      "borderline": false
+    },
+    "q0166": {
+      "n": 41,
+      "borderline": false
+    },
+    "q0167": {
+      "n": 68,
+      "borderline": true
+    },
+    "q0168": {
+      "n": 224,
+      "borderline": false
+    },
+    "q0169": {
+      "n": 228,
+      "borderline": false
+    },
+    "q0170": {
+      "n": 231,
+      "borderline": true
+    },
+    "q0171": {
+      "n": 2669,
+      "borderline": true
+    },
+    "q0172": {
+      "n": 1038,
+      "borderline": true
+    },
+    "q0173": {
+      "n": 746,
+      "borderline": false
+    },
+    "q0174": {
+      "n": 24,
+      "borderline": true
+    },
+    "q0175": {
+      "n": 214,
+      "borderline": false
+    },
+    "q0176": {
+      "n": 91,
+      "borderline": false
+    },
+    "q0177": {
+      "n": 789,
+      "borderline": false
+    },
+    "q0178": {
+      "n": 28,
+      "borderline": false
+    },
+    "q0179": {
+      "n": 186,
+      "borderline": true
+    },
+    "q0180": {
+      "n": 34,
+      "borderline": false
+    },
+    "q0181": {
+      "n": 534,
+      "borderline": true
+    },
+    "q0182": {
+      "n": 872,
+      "borderline": true
+    },
+    "q0183": {
+      "n": 269,
+      "borderline": true
+    },
+    "q0184": {
+      "n": 606,
+      "borderline": true
+    },
+    "q0185": {
+      "n": 91,
+      "borderline": false
+    },
+    "q0186": {
+      "n": 36,
+      "borderline": true
+    },
+    "q0187": {
+      "n": 8359,
+      "borderline": false
+    },
+    "q0188": {
+      "n": 840,
+      "borderline": false
+    },
+    "q0189": {
+      "n": 295,
+      "borderline": true
+    },
+    "q0190": {
+      "n": 154,
+      "borderline": true
+    },
+    "q0191": {
+      "n": 327,
+      "borderline": true
+    },
+    "q0192": {
+      "n": 1109,
+      "borderline": false
+    },
+    "q0193": {
+      "n": 99,
+      "borderline": false
+    },
+    "q0194": {
+      "n": 2553,
+      "borderline": false
+    },
+    "q0195": {
+      "n": 217,
+      "borderline": true
+    },
+    "q0196": {
+      "n": 133,
+      "borderline": false
+    },
+    "q0197": {
+      "n": 413,
+      "borderline": false
+    },
+    "q0198": {
+      "n": 77,
+      "borderline": true
+    },
+    "q0199": {
+      "n": 606,
+      "borderline": true
+    },
+    "q0200": {
+      "n": 918,
+      "borderline": false
+    },
+    "q0201": {
+      "n": 39,
+      "borderline": false
+    },
+    "q0202": {
+      "n": 379,
+      "borderline": false
+    },
+    "q0203": {
+      "n": 1019,
+      "borderline": false
+    },
+    "q0204": {
+      "n": 216,
+      "borderline": true
+    },
+    "q0205": {
+      "n": 44,
+      "borderline": true
+    },
+    "q0206": {
+      "n": 180,
+      "borderline": false
+    },
+    "q0207": {
+      "n": 163,
+      "borderline": false
+    },
+    "q0208": {
+      "n": 27,
+      "borderline": false
+    },
+    "q0209": {
+      "n": 1342,
+      "borderline": true
+    },
+    "q0210": {
+      "n": 302,
+      "borderline": true
+    },
+    "q0211": {
+      "n": 360,
+      "borderline": true
+    },
+    "q0212": {
+      "n": 7786,
+      "borderline": false
+    },
+    "q0213": {
+      "n": 661,
+      "borderline": true
+    },
+    "q0214": {
+      "n": 24,
+      "borderline": true
+    },
+    "q0215": {
+      "n": 821,
+      "borderline": false
+    },
+    "q0216": {
+      "n": 1863,
+      "borderline": true
+    },
+    "q0217": {
+      "n": 226,
+      "borderline": false
+    },
+    "q0218": {
+      "n": 423,
+      "borderline": true
+    },
+    "q0219": {
+      "n": 1346,
+      "borderline": true
+    },
+    "q0220": {
+      "n": 3414,
+      "borderline": false
+    },
+    "q0221": {
+      "n": 2724,
+      "borderline": true
+    },
+    "q0222": {
+      "n": 36,
+      "borderline": true
+    },
+    "q0223": {
+      "n": 1340,
+      "borderline": true
+    },
+    "q0224": {
+      "n": 133,
+      "borderline": true
+    },
+    "q0225": {
+      "n": 155,
+      "borderline": false
+    },
+    "q0226": {
+      "n": 38,
+      "borderline": false
+    },
+    "q0227": {
+      "n": 38,
+      "borderline": true
+    },
+    "q0228": {
+      "n": 789,
+      "borderline": true
+    },
+    "q0229": {
+      "n": 201,
+      "borderline": false
+    },
+    "q0230": {
+      "n": 610,
+      "borderline": true
+    },
+    "q0231": {
+      "n": 438,
+      "borderline": true
+    },
+    "q0232": {
+      "n": 40,
+      "borderline": true
+    },
+    "q0233": {
+      "n": 20,
+      "borderline": false
+    },
+    "q0234": {
+      "n": 1724,
+      "borderline": true
+    },
+    "q0235": {
+      "n": 90,
+      "borderline": false
+    },
+    "q0236": {
+      "n": 228,
+      "borderline": false
+    },
+    "q0237": {
+      "n": 2616,
+      "borderline": true
+    },
+    "q0238": {
+      "n": 2820,
+      "borderline": true
+    },
+    "q0239": {
+      "n": 504,
+      "borderline": false
+    },
+    "q0240": {
+      "n": 452,
+      "borderline": true
+    },
+    "q0241": {
+      "n": 160,
+      "borderline": true
+    },
+    "q0242": {
+      "n": 311,
+      "borderline": true
+    },
+    "q0243": {
+      "n": 54,
+      "borderline": false
+    },
+    "q0244": {
+      "n": 288,
+      "borderline": true
+    },
+    "q0245": {
+      "n": 216,
+      "borderline": true
+    },
+    "q0246": {
+      "n": 12839,
+      "borderline": true
+    },
+    "q0247": {
+      "n": 32,
+      "borderline": false
+    },
+    "q0248": {
+      "n": 500,
+      "borderline": true
+    },
+    "q0249": {
+      "n": 675,
+      "borderline": true
+    },
+    "q0250": {
+      "n": 99,
+      "borderline": true
+    },
+    "q0251": {
+      "n": 148,
+      "borderline": true
+    },
+    "q0252": {
+      "n": 1153,
+      "borderline": true
+    },
+    "q0253": {
+      "n": 1621,
+      "borderline": false
+    },
+    "q0254": {
+      "n": 211,
+      "borderline": true
+    },
+    "q0255": {
+      "n": 68,
+      "borderline": true
+    },
+    "q0256": {
+      "n": 664,
+      "borderline": true
+    },
+    "q0257": {
+      "n": 33,
+      "borderline": true
+    },
+    "q0258": {
+      "n": 228,
+      "borderline": false
+    },
+    "q0259": {
+      "n": 7930,
+      "borderline": true
+    },
+    "q0260": {
+      "n": 142,
+      "borderline": true
+    },
+    "q0261": {
+      "n": 93,
+      "borderline": false
+    },
+    "q0262": {
+      "n": 107,
+      "borderline": true
+    },
+    "q0263": {
+      "n": 996,
+      "borderline": false
+    },
+    "q0264": {
+      "n": 183,
+      "borderline": true
+    },
+    "q0265": {
+      "n": 68,
+      "borderline": true
+    },
+    "q0266": {
+      "n": 45,
+      "borderline": true
+    },
+    "q0267": {
+      "n": 15212,
+      "borderline": true
+    },
+    "q0268": {
+      "n": 544,
+      "borderline": true
+    },
+    "q0269": {
+      "n": 157,
+      "borderline": true
+    },
+    "q0270": {
+      "n": 31,
+      "borderline": false
+    },
+    "q0271": {
+      "n": 945,
+      "borderline": true
+    },
+    "q0272": {
+      "n": 226,
+      "borderline": true
+    },
+    "q0273": {
+      "n": 645,
+      "borderline": false
+    },
+    "q0274": {
+      "n": 70,
+      "borderline": true
+    },
+    "q0275": {
+      "n": 206,
+      "borderline": true
+    },
+    "q0276": {
+      "n": 4414,
+      "borderline": true
+    },
+    "q0277": {
+      "n": 49,
+      "borderline": true
+    },
+    "q0278": {
+      "n": 20,
+      "borderline": false
+    },
+    "q0279": {
+      "n": 76412,
+      "borderline": true
+    },
+    "q0280": {
+      "n": 3064,
+      "borderline": false
+    },
+    "q0281": {
+      "n": 454,
+      "borderline": false
+    },
+    "q0282": {
+      "n": 1287,
+      "borderline": false
+    },
+    "q0283": {
+      "n": 4020,
+      "borderline": false
+    },
+    "q0284": {
+      "n": 40,
+      "borderline": false
+    },
+    "q0285": {
+      "n": 68,
+      "borderline": true
+    },
+    "q0286": {
+      "n": 46,
+      "borderline": true
+    },
+    "q0287": {
+      "n": 2113,
+      "borderline": true
+    },
+    "q0288": {
+      "n": 966,
+      "borderline": true
+    },
+    "q0289": {
+      "n": 141,
+      "borderline": false
+    },
+    "q0290": {
+      "n": 332,
+      "borderline": false
+    },
+    "q0291": {
+      "n": 298,
+      "borderline": true
+    },
+    "q0292": {
+      "n": 1461,
+      "borderline": false
+    },
+    "q0293": {
+      "n": 96,
+      "borderline": false
+    },
+    "q0294": {
+      "n": 1809,
+      "borderline": true
+    },
+    "q0295": {
+      "n": 943,
+      "borderline": true
+    },
+    "q0296": {
+      "n": 774,
+      "borderline": true
+    },
+    "q0297": {
+      "n": 167,
+      "borderline": true
+    },
+    "q0298": {
+      "n": 271,
+      "borderline": false
+    },
+    "q0299": {
+      "n": 49,
+      "borderline": true
+    },
+    "q0300": {
+      "n": 192,
+      "borderline": false
+    },
+    "q0301": {
+      "n": 519,
+      "borderline": true
+    },
+    "q0302": {
+      "n": 1069,
+      "borderline": true
+    },
+    "q0303": {
+      "n": 207,
+      "borderline": true
+    },
+    "q0304": {
+      "n": 30,
+      "borderline": false
+    },
+    "q0305": {
+      "n": 24,
+      "borderline": false
+    },
+    "q0306": {
+      "n": 270,
+      "borderline": true
+    },
+    "q0307": {
+      "n": 34,
+      "borderline": true
+    },
+    "q0308": {
+      "n": 352,
+      "borderline": true
+    },
+    "q0309": {
+      "n": 96,
+      "borderline": true
+    },
+    "q0310": {
+      "n": 294,
+      "borderline": true
+    },
+    "q0311": {
+      "n": 247,
+      "borderline": true
+    },
+    "q0312": {
+      "n": 1321,
+      "borderline": true
+    },
+    "q0313": {
+      "n": 839,
+      "borderline": true
+    },
+    "q0314": {
+      "n": 157,
+      "borderline": true
+    },
+    "q0315": {
+      "n": 279,
+      "borderline": false
+    },
+    "q0316": {
+      "n": 86,
+      "borderline": true
+    },
+    "q0317": {
+      "n": 74,
+      "borderline": true
+    },
+    "q0318": {
+      "n": 86,
+      "borderline": false
+    },
+    "q0319": {
+      "n": 1293,
+      "borderline": true
+    },
+    "q0320": {
+      "n": 405,
+      "borderline": true
+    },
+    "q0321": {
+      "n": 5154,
+      "borderline": true
+    },
+    "q0322": {
+      "n": 1212,
+      "borderline": true
+    },
+    "q0323": {
+      "n": 1303,
+      "borderline": true
+    },
+    "q0324": {
+      "n": 77,
+      "borderline": true
+    },
+    "q0325": {
+      "n": 31,
+      "borderline": false
+    },
+    "q0326": {
+      "n": 506,
+      "borderline": false
+    },
+    "q0327": {
+      "n": 169,
+      "borderline": false
+    },
+    "q0328": {
+      "n": 39738,
+      "borderline": true
+    },
+    "q0329": {
+      "n": 2163,
+      "borderline": true
+    },
+    "q0330": {
+      "n": 587,
+      "borderline": true
+    },
+    "q0331": {
+      "n": 104,
+      "borderline": true
+    },
+    "q0332": {
+      "n": 38,
+      "borderline": false
+    },
+    "q0333": {
+      "n": 315,
+      "borderline": true
+    },
+    "q0334": {
+      "n": 155,
+      "borderline": true
+    },
+    "q0335": {
+      "n": 544,
+      "borderline": false
+    },
+    "q0336": {
+      "n": 334,
+      "borderline": false
+    },
+    "q0337": {
+      "n": 22,
+      "borderline": true
+    },
+    "q0338": {
+      "n": 341,
+      "borderline": false
+    },
+    "q0339": {
+      "n": 45,
+      "borderline": true
+    },
+    "q0340": {
+      "n": 1339,
+      "borderline": true
+    },
+    "q0341": {
+      "n": 1264,
+      "borderline": true
+    },
+    "q0342": {
+      "n": 68,
+      "borderline": false
+    },
+    "q0343": {
+      "n": 45,
+      "borderline": true
+    },
+    "q0344": {
+      "n": 89,
+      "borderline": false
+    },
+    "q0345": {
+      "n": 1925,
+      "borderline": true
+    },
+    "q0346": {
+      "n": 1131,
+      "borderline": true
+    },
+    "q0347": {
+      "n": 76,
+      "borderline": true
+    },
+    "q0348": {
+      "n": 2699,
+      "borderline": true
+    },
+    "q0349": {
+      "n": 286,
+      "borderline": false
+    },
+    "q0350": {
+      "n": 54,
+      "borderline": true
+    },
+    "q0351": {
+      "n": 44,
+      "borderline": false
+    },
+    "q0352": {
+      "n": 1990,
+      "borderline": false
+    },
+    "q0353": {
+      "n": 27,
+      "borderline": false
+    },
+    "q0354": {
+      "n": 207,
+      "borderline": true
+    },
+    "q0355": {
+      "n": 328,
+      "borderline": false
+    },
+    "q0356": {
+      "n": 90,
+      "borderline": false
+    },
+    "q0357": {
+      "n": 1020,
+      "borderline": false
+    },
+    "q0358": {
+      "n": 249,
+      "borderline": true
+    },
+    "q0359": {
+      "n": 77,
+      "borderline": true
+    },
+    "q0360": {
+      "n": 156,
+      "borderline": true
+    },
+    "q0361": {
+      "n": 97,
+      "borderline": false
+    },
+    "q0362": {
+      "n": 20,
+      "borderline": true
+    },
+    "q0363": {
+      "n": 202,
+      "borderline": true
+    },
+    "q0364": {
+      "n": 206,
+      "borderline": false
+    },
+    "q0365": {
+      "n": 1149,
+      "borderline": true
+    },
+    "q0366": {
+      "n": 206,
+      "borderline": false
+    },
+    "q0367": {
+      "n": 898,
+      "borderline": true
+    },
+    "q0368": {
+      "n": 26,
+      "borderline": true
+    },
+    "q0369": {
+      "n": 112,
+      "borderline": true
+    },
+    "q0370": {
+      "n": 773,
+      "borderline": false
+    },
+    "q0371": {
+      "n": 252,
+      "borderline": false
+    },
+    "q0372": {
+      "n": 101,
+      "borderline": true
+    },
+    "q0373": {
+      "n": 40,
+      "borderline": false
+    },
+    "q0374": {
+      "n": 45,
+      "borderline": false
+    },
+    "q0375": {
+      "n": 313,
+      "borderline": true
+    },
+    "q0376": {
+      "n": 2560,
+      "borderline": true
+    },
+    "q0377": {
+      "n": 17156,
+      "borderline": true
+    },
+    "q0378": {
+      "n": 181,
+      "borderline": true
+    },
+    "q0379": {
+      "n": 215,
+      "borderline": true
+    },
+    "q0380": {
+      "n": 206,
+      "borderline": true
+    },
+    "q0381": {
+      "n": 427,
+      "borderline": true
+    },
+    "q0382": {
+      "n": 774,
+      "borderline": true
+    },
+    "q0383": {
+      "n": 176,
+      "borderline": false
+    },
+    "q0384": {
+      "n": 214,
+      "borderline": false
+    },
+    "q0385": {
+      "n": 4010,
+      "borderline": false
+    },
+    "q0386": {
+      "n": 422,
+      "borderline": false
+    },
+    "q0387": {
+      "n": 66,
+      "borderline": true
+    },
+    "q0388": {
+      "n": 96,
+      "borderline": false
+    },
+    "q0389": {
+      "n": 2699,
+      "borderline": true
+    },
+    "q0390": {
+      "n": 1041,
+      "borderline": true
+    },
+    "q0391": {
+      "n": 290,
+      "borderline": true
+    },
+    "q0392": {
+      "n": 1593,
+      "borderline": true
+    },
+    "q0393": {
+      "n": 366,
+      "borderline": true
+    },
+    "q0394": {
+      "n": 293,
+      "borderline": true
+    },
+    "q0395": {
+      "n": 832,
+      "borderline": true
+    },
+    "q0396": {
+      "n": 4788,
+      "borderline": true
+    },
+    "q0397": {
+      "n": 3406,
+      "borderline": true
+    },
+    "q0398": {
+      "n": 76,
+      "borderline": true
+    },
+    "q0399": {
+      "n": 532,
+      "borderline": true
+    },
+    "q0400": {
+      "n": 4528,
+      "borderline": false
+    },
+    "q0401": {
+      "n": 33,
+      "borderline": true
+    },
+    "q0402": {
+      "n": 106,
+      "borderline": true
+    },
+    "q0403": {
+      "n": 203,
+      "borderline": true
+    },
+    "q0404": {
+      "n": 137,
+      "borderline": false
+    },
+    "q0405": {
+      "n": 22,
+      "borderline": false
+    },
+    "q0406": {
+      "n": 136,
+      "borderline": true
+    },
+    "q0407": {
+      "n": 120,
+      "borderline": false
+    },
+    "q0408": {
+      "n": 34,
+      "borderline": false
+    },
+    "q0409": {
+      "n": 114,
+      "borderline": true
+    },
+    "q0410": {
+      "n": 45,
+      "borderline": true
+    },
+    "q0411": {
+      "n": 176,
+      "borderline": false
+    },
+    "q0412": {
+      "n": 48227,
+      "borderline": true
+    },
+    "q0413": {
+      "n": 233,
+      "borderline": false
+    },
+    "q0414": {
+      "n": 610,
+      "borderline": false
+    },
+    "q0415": {
+      "n": 304,
+      "borderline": true
+    },
+    "q0416": {
+      "n": 9079,
+      "borderline": false
+    },
+    "q0417": {
+      "n": 435,
+      "borderline": true
+    },
+    "q0418": {
+      "n": 117,
+      "borderline": true
+    },
+    "q0419": {
+      "n": 192,
+      "borderline": true
+    },
+    "q0420": {
+      "n": 134,
+      "borderline": false
+    },
+    "q0421": {
+      "n": 1079,
+      "borderline": true
+    },
+    "q0422": {
+      "n": 520,
+      "borderline": true
+    },
+    "q0423": {
+      "n": 177,
+      "borderline": true
+    },
+    "q0424": {
+      "n": 561,
+      "borderline": true
+    },
+    "q0425": {
+      "n": 840,
+      "borderline": true
+    },
+    "q0426": {
+      "n": 132,
+      "borderline": true
+    },
+    "q0427": {
+      "n": 120,
+      "borderline": false
+    },
+    "q0428": {
+      "n": 103,
+      "borderline": false
+    },
+    "q0429": {
+      "n": 171,
+      "borderline": true
+    },
+    "q0430": {
+      "n": 839,
+      "borderline": true
+    },
+    "q0431": {
+      "n": 1109,
+      "borderline": true
+    },
+    "q0432": {
+      "n": 165,
+      "borderline": true
+    },
+    "q0433": {
+      "n": 288,
+      "borderline": true
+    },
+    "q0434": {
+      "n": 872,
+      "borderline": false
+    },
+    "q0435": {
+      "n": 288,
+      "borderline": true
+    },
+    "q0436": {
+      "n": 268,
+      "borderline": false
+    },
+    "q0437": {
+      "n": 180,
+      "borderline": false
+    },
+    "q0438": {
+      "n": 2322,
+      "borderline": true
+    },
+    "q0439": {
+      "n": 97,
+      "borderline": true
+    },
+    "q0440": {
+      "n": 373,
+      "borderline": false
+    },
+    "q0441": {
+      "n": 2669,
+      "borderline": true
+    },
+    "q0442": {
+      "n": 100,
+      "borderline": true
+    },
+    "q0443": {
+      "n": 38,
+      "borderline": false
+    },
+    "q0444": {
+      "n": 46,
+      "borderline": true
+    },
+    "q0445": {
+      "n": 227,
+      "borderline": false
+    },
+    "q0446": {
+      "n": 5497,
+      "borderline": true
+    },
+    "q0447": {
+      "n": 542,
+      "borderline": true
+    },
+    "q0448": {
+      "n": 136,
+      "borderline": true
+    },
+    "q0449": {
+      "n": 1994,
+      "borderline": true
+    },
+    "q0450": {
+      "n": 1629,
+      "borderline": true
+    }
+  },
+  "versions": {
+    "numpy": "2.4.6",
+    "pandas": "3.1.1"
+  },
+  "arrival_counts": {
+    "input": 3877630,
+    "at_hubs": 90650,
+    "in_time_bands": 90650,
+    "uncancelled": 85735,
+    "measured": 85720
+  },
+  "transfer_rule": "official",
+  "margins_by_hub": {
+    "Zürich HB": {
+      "0": 7.0,
+      "1": 8.0,
+      "2": 9.0,
+      "3": 10.0,
+      "5": 12.0
+    },
+    "Bern": {
+      "0": 6.0,
+      "1": 7.0,
+      "2": 8.0,
+      "3": 9.0,
+      "5": 11.0
+    },
+    "Olten": {
+      "0": 5.0,
+      "1": 6.0,
+      "2": 7.0,
+      "3": 8.0,
+      "5": 10.0
+    }
+  }
+}

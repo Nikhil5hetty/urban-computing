@@ -143,17 +143,42 @@ def test_h21_h22_and_tables_on_the_fixture(tmp_path):
     )
 
 
-def test_question_file_is_used_when_present(tmp_path):
-    config = copy.deepcopy(CONFIG)
-    path = tmp_path / "official.jsonl"
-    config["evaluation"]["questions_official_file"] = str(path)
+def _write_questions(path: Path, margins) -> list:
     q = factories.sample_question(hub="Zürich HB", arr_line="IC1", dep_line=None,
                                   time_band="morning_peak", weekday_group="all")  # fmt: skip
-    path.write_text(
-        "\n".join(q.model_copy(update={"margin_min": m}).model_dump_json() for m in (7.0, 8.0))
-        + "\n",
-        encoding="utf-8",
-    )
+    qs = [q.model_copy(update={"margin_min": m}) for m in margins]
+    path.write_text("\n".join(x.model_dump_json() for x in qs) + "\n", encoding="utf-8")
+    return qs
+
+
+def test_sample_mode_never_reads_the_real_question_file(tmp_path):
+    # The committed eval/questions_official.jsonl (batch F, real cells) and any explicitly set
+    # questions_official_file are ignored in sample mode: the cells are derived from the fixture.
+    assert (ROOT / srq2_official.QUESTIONS_FILE).exists()
+    config = copy.deepcopy(CONFIG)
+    config["evaluation"]["questions_official_file"] = str(tmp_path / "real.jsonl")
+    _write_questions(tmp_path / "real.jsonl", (7.0, 8.0))
+    for cfg in (CONFIG, config):
+        d = srq2_official.h21(_ctx(tmp_path / "run", cfg)).details
+        assert d["n_cells"] == 10 and d["n_compared"] == 10  # derived: 2 fixture cells x 5
+
+
+def test_real_mode_reads_the_question_file(tmp_path):
+    config = copy.deepcopy(CONFIG)
+    config["evaluation"]["questions_official_file"] = str(tmp_path / "real.jsonl")
+    qs = _write_questions(tmp_path / "real.jsonl", (7.0, 8.0))
+    ctx = _ctx(tmp_path / "run", config, sample=False)
+    assert srq2_official._read_questions(ctx, None, config) == qs
+    config["evaluation"]["questions_official_file"] = str(tmp_path / "missing.jsonl")
+    with pytest.raises(FileNotFoundError, match="make questions-official"):
+        srq2_official._read_questions(_ctx(tmp_path / "run", config, sample=False), None, config)
+
+
+def test_sample_specific_question_file_is_used_when_set(tmp_path):
+    config = copy.deepcopy(CONFIG)
+    path = tmp_path / "official.jsonl"
+    config["evaluation"]["questions_official_sample_file"] = str(path)
+    _write_questions(path, (7.0, 8.0))
     result = srq2_official.h21(_ctx(tmp_path / "run", config))
     assert result.details["n_questions"] == 2 and result.details["n_cells"] == 2
 

@@ -159,17 +159,26 @@ def _sample_questions(annotated: pd.DataFrame, config: dict) -> list[Question]:
     return out
 
 
+def _load_questions(path: Path, config: dict) -> list[Question]:
+    lines = path.read_text(encoding="utf-8").splitlines()
+    context = {"study_config": config}
+    return [Question.model_validate_json(x, context=context) for x in lines if x.strip()]
+
+
 def _read_questions(ctx: Context, annotated: pd.DataFrame, config: dict) -> list[Question] | None:
-    path = Path(ctx.config["evaluation"].get("questions_official_file", QUESTIONS_FILE))
-    if path.exists():
-        lines = path.read_text(encoding="utf-8").splitlines()
-        return [
-            Question.model_validate_json(x, context={"study_config": ctx.config})
-            for x in lines
-            if x.strip()
-        ]
+    """H2.1 cells. Real mode: `evaluation.questions_official_file` (default
+    eval/questions_official.jsonl, the committed real question set). Sample mode never reads
+    that file: it uses `evaluation.questions_official_sample_file` if the config sets one,
+    else cells derived from the fixture (`_sample_questions`)."""
+    evaluation = ctx.config["evaluation"]
     if ctx.sample:
+        sample_file = evaluation.get("questions_official_sample_file")
+        if sample_file:
+            return _load_questions(Path(sample_file), ctx.config)
         return _sample_questions(annotated, config)
+    path = Path(evaluation.get("questions_official_file", QUESTIONS_FILE))
+    if path.exists():
+        return _load_questions(path, ctx.config)
     raise FileNotFoundError(f"H21 requires {path}. Generate it with `make questions-official`.")
 
 
