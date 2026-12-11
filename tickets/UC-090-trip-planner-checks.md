@@ -3,7 +3,7 @@ id: UC-090
 title: "Exact trip as a journey planner: search, change verdict, late-feeder evidence (backend, D-036)"
 epic: assistant
 milestone: M4
-status: todo
+status: in-progress
 owner: agent
 estimate_h: 4
 depends_on: [UC-087, UC-088]   # hard: finder / replay / plan B, trip answer
