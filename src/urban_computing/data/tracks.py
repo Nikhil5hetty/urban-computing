@@ -37,6 +37,8 @@ from pathlib import Path
 
 import pandas as pd
 
+from urban_computing.data.track_schema import HUB_TRACKS
+from urban_computing.data.track_schema import HUB_TRACKS_KEY as _HUB_TRACKS_KEY
 from urban_computing.data.transfer_times import (
     LayoutError,
     _blank,
@@ -52,22 +54,11 @@ from urban_computing.data.transfer_times import (
 
 GLEISE_MEMBER = "GLEISE_LV95"
 
-# Output schema of data/processed/hub_tracks.parquet (pandas dtypes; "date" = datetime.date
-# objects written as Parquet date32). One row per (hub, operating_day, journey_id, hrdf_time).
-HUB_TRACKS_SCHEMA: dict[str, str] = {
-    "hub": "str",
-    "operating_day": "date",
-    "journey_id": "str",
-    "trip_no": "str",
-    "admin": "str",
-    "hrdf_time": "str",  # "HHMM" or None
-    "track": "str",
-    "sectors": "str",  # or None
-    "platform_sloid": "str",  # or None
-    "lv95_e": "float64",  # metres (LV95 east), or NaN
-    "lv95_n": "float64",  # metres (LV95 north), or NaN
-}
-HUB_TRACKS_KEY = ["hub", "operating_day", "journey_id", "hrdf_time"]
+# Output schema of data/processed/hub_tracks.parquet: the interface of UC-085 / D-035
+# (`data/track_schema.py`, "float" = float64 with NaN for missing). One row per
+# (hub, operating_day, journey_id, hrdf_time).
+HUB_TRACKS_SCHEMA: dict[str, str] = HUB_TRACKS
+HUB_TRACKS_KEY: list[str] = list(_HUB_TRACKS_KEY)
 RESOLVE_COUNTS = (
     "journeys_no_gleise_row",  # matched journey, no assignment row on its day
     "journeys_timed_and_untimed",  # rows with and without the time column on one day

@@ -223,7 +223,7 @@ def test_write_hub_tracks_schema_and_determinism(tmp_path):
         values = frame[column].dropna()
         if kind == "date":
             assert all(isinstance(v, date) for v in values), column
-        elif kind == "float64":
+        elif kind in ("float", "float64"):
             assert frame[column].dtype == "float64", column
         else:
             assert all(isinstance(v, str) for v in values), column

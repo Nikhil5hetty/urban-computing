@@ -6,7 +6,7 @@ milestone: M4
 status: done
 owner: nikhil
 estimate_h: 3
-depends_on: []                 # uses only merged code (UC-076 HRDF readers, hub_journeys)
+depends_on: [UC-085]           # hard: the HUB_TRACKS schema in data/track_schema.py (D-035)
 soft_depends_on: []
 agent: none                    # one interactive session, decided by Nikhil on 11 Dec 2026
 touches: [Makefile, docs/data.md, docs/REALDATA_RUNS.md, scripts/build_hub_tracks.py,
