@@ -290,7 +290,11 @@ def _assert_detail(at, fakes) -> None:
     assert vm["arrival"]["text"] in md and vm["arrival"]["note"] in md
     assert vm["why"][0]["sentence"] in md
     assert "Measured share, based on 20 observations." in [c.value for c in at.caption]
-    assert at.expander[0].label == "Day by day"
+    assert [e.label for e in at.expander] == ["How is this verdict computed?", "Day by day"]
+    math_ = vm["verdict_math"]  # UC-093: share, memberships, rule and the fuzzy-words link
+    assert math_["share_text"] in md and math_["note"] in md
+    assert "Safe ← verdict" in md and "membership 1.00" in md
+    assert "?view=words&amp;p_miss=0.0000" in md or "?view=words&p_miss=0.0000" in md
     days = at.dataframe[0].value
     assert list(days.columns) == list(tv.DAY_COLUMNS.values())
     assert days.iloc[0]["Status"] == "change made"

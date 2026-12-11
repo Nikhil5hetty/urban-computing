@@ -272,6 +272,10 @@ def test_arrival_rule_from_config(sc):
     ir16 = _by_line(_search(sc, config=cfg))["IR16"]
     assert ir16.verdict == decide(ir16.answer.p_late, decision_sets(cfg))
     assert verify_trip_answer(ir16.answer, VOCAB, cfg) == []
+    math_ = detail_view_model(_query(), ir16)["verdict_math"]  # UC-093: decided on p_late
+    assert (math_["input"], math_["value"]) == ("p_late", ir16.answer.p_late)
+    labels = {"safe": "Safe", "at_risk": "At risk", "risky": "Risky"}
+    assert [r["label"] for r in math_["rows"] if r["chosen"]] == [labels[ir16.verdict]]
     # the change answer is not faithful under the other rule's explanation order
     change = _by_line(_search(sc))["IR16"]
     assert verify_trip_answer(change.answer, VOCAB, cfg)
@@ -497,6 +501,22 @@ def test_detail_view_model(sc):
     )
     assert set(vm["days"][0]) == {"day", "status", "slack", "delay", "caught"}
     assert vm["footer"] == samples.FOOTER
+    math_ = vm["verdict_math"]  # UC-093: p_miss = 1/11 = 0.09 -> safe 0.18, at risk 0.82
+    assert (math_["input"], math_["value"]) == ("p_miss", ir16.p_miss)
+    assert math_["share_text"].startswith(
+        "Share of the 11 counted weekdays on which you missed the change: p_miss = 0.09 "
+        "(missed on 1 of 11;"
+    )
+    sets = decision_sets(CONFIG)
+    assert [(r["label"], r["share"], r["chosen"]) for r in math_["rows"]] == [
+        (lab, pytest.approx(float(sets[w](np.asarray(ir16.p_miss)))), w == "at_risk")
+        for w, lab in (("safe", "Safe"), ("at_risk", "At risk"), ("risky", "Risky"))
+    ]
+    assert [r["count_text"] for r in math_["rows"]] == [
+        "membership 0.18", "membership 0.82", "membership 0.00"
+    ]  # fmt: skip
+    best = max(math_["rows"], key=lambda r: r["share"])
+    assert best["chosen"] and best["label"] == vm["verdict"]["label"]
 
 
 def test_detail_view_model_without_verdict_and_direct(sc):
@@ -504,6 +524,7 @@ def test_detail_view_model_without_verdict_and_direct(sc):
     ir16 = _by_line(_search(sc, q))["IR16"]
     vm = detail_view_model(q, ir16)
     assert vm["verdict"] is None and vm["why"] == [] and vm["days"] == []
+    assert vm["verdict_math"] is None
     assert vm["no_verdict_reason"] == "only 2 Saturdays of history (minimum 10)"
     assert vm["arrival"] is None and vm["feeder"]["subtitle"] == "2 weekend days, October 2026"
     re_ = _by_line(_search(sc))["RE"]
@@ -565,6 +586,10 @@ def _allowed(query: PlannerQuery, checks: list[ConnectionCheck]) -> set[str]:
             allowed |= {str(len(ans.counted_days())), str(len(ans.days))}
             made = [d for d in ans.counted_days() if d.status == "made"]
             allowed |= {str(k) for k in range(len(made) + 1)}  # arrival-box day counts
+            sets = decision_sets(CONFIG)  # verdict math: memberships of the decided share
+            for x in (c.p_miss, ans.p_late):
+                if x is not None:
+                    allowed |= {f"{float(sets[w](np.asarray(x))):.2f}" for w in sets}
             for e in ans.explanations:
                 if e.evidence is not None:
                     allowed |= {percent_bound(e.evidence.lo), percent_bound(e.evidence.hi),

@@ -32,12 +32,13 @@ import re
 from datetime import date
 from functools import lru_cache
 
+import numpy as np
 import pandas as pd
 from pydantic import BaseModel, Field, field_validator
 
 from urban_computing.assistant import itinerary as itin
 from urban_computing.assistant.contract import _default_study_config
-from urban_computing.assistant.engine import VOCAB_PATH, NoDataError
+from urban_computing.assistant.engine import CAUTION, VOCAB_PATH, NoDataError, decision_sets
 from urban_computing.assistant.render import DECISION_COLOR, DECISION_LABEL
 from urban_computing.assistant.trip_answer import LATE, trip_answer, trip_view_model
 from urban_computing.assistant.trip_contract import (
@@ -848,6 +849,55 @@ def _arrival_block(check: ConnectionCheck) -> dict | None:
     return {"title": f"Arrival in {last.to_stop}", "text": text, "note": note}
 
 
+VERDICT_RULE_TEXT = (
+    "Each verdict word is a fuzzy set over this share. The verdict is the word with the "
+    "highest membership; a tie goes to the more cautious word."
+)
+TONE_OF = {"safe": "good", "at_risk": "warn", "risky": "bad"}
+
+
+def _verdict_math(check: ConnectionCheck) -> dict | None:
+    """How the verdict word follows from the share (docs/methods.md §5, §5.5): the share
+    the rule decides on (p_miss under the change rule, p_late under the arrival rule), and
+    the membership of that share in each decision set (config/vocabulary.yaml
+    decision_sets). None without a verdict. Keys: title, share_text, rows [{label,
+    count_text, share, tone, chosen}] (share = membership in [0, 1]), note, input, value."""
+    ans = check.answer
+    if check.verdict is None or ans is None:
+        return None
+    arrival = bool(ans.explanations) and ans.explanations[0].summarizer == LATE
+    value = ans.p_late if arrival else check.p_miss
+    if value is None:
+        return None
+    sets = decision_sets(_default_study_config())
+    n = check.change_days
+    unit = _counted_unit(check, n)
+    if arrival:
+        share_text = (
+            f"Share of the {n} counted {unit} on which you reached "
+            f"{check.itinerary.legs[-1].to_stop} late: p_late = {value:.2f}."
+        )
+    else:
+        share_text = (
+            f"Share of the {n} counted {unit} on which you missed the change: p_miss = "
+            f"{value:.2f} (missed on {check.change_missed} of {n}; a change missed by only "
+            "a few seconds counts partly)."
+        )
+    rows = []
+    for w in CAUTION:
+        mu = float(np.asarray(sets[w](np.asarray(value, dtype=np.float64))))
+        rows.append({"label": DECISION_LABEL[w], "count_text": f"membership {mu:.2f}",
+                     "share": mu, "tone": TONE_OF[w], "chosen": w == check.verdict})  # fmt: skip
+    return {
+        "title": "How is this verdict computed?",
+        "share_text": share_text,
+        "rows": rows,
+        "note": VERDICT_RULE_TEXT,
+        "input": "p_late" if arrival else "p_miss",
+        "value": float(value),
+    }
+
+
 def _day_rows(check: ConnectionCheck, trip_days: list[dict]) -> list[dict]:
     """Day table: the answer's days plus the cancelled days marked 'cancelled (not
     counted)' (D-037), by date. Keys day, status, slack, delay, caught."""
@@ -877,8 +927,11 @@ def detail_view_model(query: PlannerQuery, check: ConnectionCheck) -> dict:
     what_if: {title, subtitle, rows: [{label, count_text, share}], note} | None,
     arrival: {title, text, note} | None,
     why: list of explanation entries (render.answer_view_model style),
-    days: list of {day, status, slack, delay, caught}, footer.
-    share is in [0, 1]. Every number shown is a field of the ConnectionCheck."""
+    days: list of {day, status, slack, delay, caught}, footer,
+    verdict_math: {title, share_text, rows: [{label, count_text, share, tone, chosen}],
+      note, input, value} | None (UC-093: memberships of the share in the decision sets).
+    share is in [0, 1]. Every number shown is a field of the ConnectionCheck (or the
+    membership of one in a decision set)."""
     it = check.itinerary
     first, last = it.legs[0], it.legs[-1]
     question = (
@@ -905,4 +958,5 @@ def detail_view_model(query: PlannerQuery, check: ConnectionCheck) -> dict:
         "why": [] if trip is None else trip["explanations"],
         "days": [] if trip is None else _day_rows(check, trip["days"]),
         "footer": _footer([check]),
+        "verdict_math": _verdict_math(check),
     }
