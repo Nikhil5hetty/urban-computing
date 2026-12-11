@@ -15,13 +15,14 @@ import pytest
 import yaml
 
 from tests import factories
-from urban_computing.assistant.engine import COUNT, NoDataError
+from urban_computing.assistant.engine import COUNT, NoDataError, decide, decision_sets
 from urban_computing.assistant.render import percent_bound
 from urban_computing.assistant.trip_answer import (
     LATE,
     MISSED,
     trip_answer,
     trip_view_model,
+    verdict_rule,
     verify_trip_answer,
 )
 from urban_computing.assistant.trip_contract import (
@@ -35,7 +36,10 @@ from urban_computing.assistant.trip_contract import (
 from urban_computing.fuzzy.vocabulary import load_vocabulary
 
 ROOT = Path(__file__).resolve().parents[1]
-CONFIG = yaml.safe_load((ROOT / "config" / "study.yaml").read_text())
+STUDY = yaml.safe_load((ROOT / "config" / "study.yaml").read_text())
+# The UC-088 tests pin the arrival rule (D-035 (7)); the change rule (D-036) is tested below.
+CONFIG = {**STUDY, "exact_trip": {**STUDY["exact_trip"], "verdict": "arrival"}}
+CHANGE = {**STUDY, "exact_trip": {**STUDY["exact_trip"], "verdict": "change"}}
 VOCAB = load_vocabulary(ROOT / "config" / "vocabulary.yaml")
 MON, TUE, WED, THU, FRI, _SAT, CHANGED = factories.TRIP_DAYS
 
@@ -479,3 +483,76 @@ def test_methods_documents_exact_trip_rule():
     text = (ROOT / "docs" / "methods.md").read_text(encoding="utf-8")
     assert "Exact trip (app only, D-035)" in text
     assert "decide(p_late)" in text
+
+
+# ---------------------------------------------------------------------------- change rule (UC-090)
+
+
+def test_change_rule_decides_on_p_miss_and_explains_the_change_first():
+    """D-036: `exact_trip.verdict: change` -> decide(p_miss); the same days under the
+    arrival rule are risky (p_late = 2/6), under the change rule at risk (p_miss = 1/6)."""
+    q = factories.trip_question(my_change_min=4)
+    ans = trip_answer(q, IC1_IT, ic1_days_own4(), VOCAB, CHANGE, PLAN_B, TRACKS)
+    assert ans.p_miss == pytest.approx(1 / 6) and ans.p_late == pytest.approx(2 / 6)
+    assert ans.decision == "at_risk" == decide(ans.p_miss, decision_sets(CHANGE))
+    assert ic1_own4().decision == "risky"
+    assert [e.summarizer for e in ans.explanations] == [MISSED, LATE]
+    assert verify_trip_answer(ans, VOCAB, CHANGE) == []
+    assert verify_trip_answer(ans, VOCAB, CONFIG)  # the arrival rule recomputes otherwise
+    bad = ans.model_copy(update={"decision": "risky"})
+    assert any("from p_miss" in m for m in verify_trip_answer(bad, VOCAB, CHANGE))
+
+
+def test_change_rule_quantified_order_and_randomised_faithfulness():
+    days = [
+        _plan_b_day(d, 4.0, 1.0, 29.0) if i == 7 else _made(d, 4.0, 5.0, 0.0)
+        for i, d in enumerate(weekdays(30))
+    ]
+    ans = trip_answer(factories.trip_question(my_change_min=4), IC1_IT, days, VOCAB, CHANGE)
+    assert [e.summarizer for e in ans.explanations] == [MISSED, MISSED, LATE, LATE]
+    rng = np.random.default_rng(CONFIG["study"]["seed"])
+    for _ in range(25):
+        days = []
+        for d in weekdays(int(rng.integers(1, 40))):
+            slack = float(rng.normal(1.0, 2.0))
+            delay = float(rng.normal(2.0, 4.0))
+            days.append(_plan_b_day(d, 4.0, 4.0 + slack, delay + 20.0) if slack < 0
+                        else _made(d, 4.0, 4.0 + slack, delay))  # fmt: skip
+        ans = trip_answer(factories.trip_question(my_change_min=4), IC1_IT, days, VOCAB, CHANGE)
+        assert ans.decision == decide(ans.p_miss, decision_sets(CHANGE))
+        assert verify_trip_answer(ans, VOCAB, CHANGE) == []
+
+
+def test_change_rule_direct_trip_is_judged_on_cancellations():
+    legs = [IC1]
+    it = Itinerary(key=itinerary_key(legs), legs=legs, planned_arrival="08:28", n_days=3)
+    q = factories.trip_question(origin="Bern", change_at=None)
+    days = [
+        DayReplay(operating_day=MON, status="made", caught=IC1, arrival_delay_min=1.0),
+        DayReplay(operating_day=TUE, status="missed_no_plan_b", cancelled=True),
+        DayReplay(operating_day=WED, status="made", caught=IC1, arrival_delay_min=6.0),
+    ]
+    ans = trip_answer(q, it, days, VOCAB, CHANGE)
+    assert ans.p_miss is None  # no change; the decision uses the cancelled share 1/3
+    assert ans.decision == decide(1 / 3, decision_sets(CHANGE)) == "risky"
+    assert ans.explanations[0].sentence == "The IC1 was cancelled on 1 of 3 weekdays."
+    assert verify_trip_answer(ans, VOCAB, CHANGE) == []
+    ran = trip_answer(q, it, [days[0], days[2]], VOCAB, CHANGE)
+    assert ran.decision == "safe"
+    assert ran.explanations[0].sentence == "The IC1 ran on all 2 weekdays."
+    arrival_rule = trip_answer(q, it, [days[0], days[2]], VOCAB, CONFIG)
+    assert all(e.summarizer != "leg_cancelled" for e in arrival_rule.explanations)
+
+
+def test_verdict_rule_from_config():
+    assert verdict_rule(CHANGE) == "change" and verdict_rule(CONFIG) == "arrival"
+    assert verdict_rule(STUDY) == STUDY["exact_trip"]["verdict"] == "change"  # D-036
+    assert verdict_rule({}) == "change"
+    with pytest.raises(ValueError, match="exact_trip.verdict"):
+        verdict_rule({"exact_trip": {"verdict": "both"}})
+
+
+def test_methods_documents_the_journey_planner():
+    text = (ROOT / "docs" / "methods.md").read_text(encoding="utf-8")
+    assert "Exact trip as a journey planner (D-036)" in text
+    assert "decide(p_miss)" in text and "min_days" in text

@@ -9,9 +9,13 @@ Engine pieces reused (docs/methods.md §5, §5.4): mu_missed of `connection_slac
 decision sets and `engine.decide`, the core quantifiers, and the H1.1 evidence check
 (`fuzzy/evidence.py`, clusters = operating days).
 
-Verdict (D-035 (7), decided by the PM on 11 Dec 2026): arrival-based, decision =
-decide(p_late). p_miss never sets the verdict but is always explained, so a change that is
-often missed but cheap to miss (the next train arrives only a few minutes later) can be safe.
+Verdict rule from `config["exact_trip"]["verdict"]` (UC-090):
+- `change` (D-036, the app's rule): decision = decide(p_miss), the verdict is about the
+  change; a direct trip is judged on the share of cancelled days. "Why" puts the change
+  first, the arrival follows as information.
+- `arrival` (D-035 (7)): decision = decide(p_late). p_miss never sets the verdict but is
+  always explained, so a change that is often missed but cheap to miss (the next train
+  arrives only a few minutes later) can be safe.
 """
 
 from __future__ import annotations
@@ -61,6 +65,8 @@ TRIP_ARRIVAL = "trip_arrival"  # restriction: the counted days with a measured a
 TRIP_CHANGE = "trip_change"  # restriction: the counted days (change at the hub)
 MISSED_STATUSES = ("missed_plan_b", "missed_no_plan_b")
 SKIPPED_STATUSES = ("not_planned", "timetable_changed", "no_data")
+VERDICT_RULES = ("change", "arrival")  # config exact_trip.verdict (D-036 / D-035 (7))
+DEFAULT_VERDICT = "change"  # D-036: the app's rule when the config names none
 
 _DAYS = {"weekday": "weekdays", "monday": "Mondays", "friday": "Fridays",
          "weekend": "weekend days", "all": "days"}  # fmt: skip
@@ -98,6 +104,33 @@ class _Stats:
     n_late: int
     k_late_full: int  # arrival delay >= full lateness (late fully true)
     k_late_part: int  # arrival delay strictly between the late rise's ends
+
+
+def verdict_rule(config: dict) -> str:
+    """The exact-trip verdict rule of the study config: `exact_trip.verdict`, "change"
+    (D-036) or "arrival" (D-035 (7)); "change" if the config names none. Raises ValueError
+    for another value."""
+    rule = str(((config or {}).get("exact_trip") or {}).get("verdict") or DEFAULT_VERDICT)
+    if rule not in VERDICT_RULES:
+        raise ValueError(f"exact_trip.verdict must be one of {VERDICT_RULES}, got {rule!r}")
+    return rule
+
+
+def cancelled_share(s: _Stats) -> float:
+    """Direct trip: share of counted days with a cancelled train, in [0, 1] (the fuzzy
+    proportion of a crisp 0/1 membership)."""
+    return s.k_cancelled / s.n if s.n else 0.0
+
+
+def _decision_input(s: _Stats, rule: str) -> tuple[float, str]:
+    """(share the decision is taken on, its name): p_miss (change rule, two legs), the
+    cancelled share (change rule, direct trip) or p_late (arrival rule)."""
+    if rule == "arrival":
+        return s.p_late, "p_late"
+    if s.direct:
+        return cancelled_share(s), "the cancelled share"
+    assert s.p_miss is not None
+    return s.p_miss, "p_miss"
 
 
 def _late_bounds(vocab: Vocabulary) -> tuple[float, float]:
@@ -257,7 +290,15 @@ def change_count_sentence(
 
 
 def cancelled_count_sentence(question: TripQuestion, line: str, s: _Stats) -> str:
-    """Direct trip: 'The IC1 was cancelled on 1 of 6 weekdays.'"""
+    """Direct trip: 'The IC1 was cancelled on 1 of 6 weekdays.', or without a cancelled
+    day (shown only under the change rule) 'The IC1 ran on all 6 weekdays.'"""
+    if s.k_cancelled == 0:
+        span = (
+            f"all {s.n} {_days_word(question, s.n)}"
+            if s.n > 1
+            else (f"1 of 1 {_days_word(question, 1)}")
+        )
+        return f"The {line} ran on {span}."
     return f"The {line} was cancelled on {s.k_cancelled} of {s.n} {_days_word(question, s.n)}."
 
 
@@ -326,9 +367,31 @@ def _explanations(
     vocab: Vocabulary,
     config: dict,
 ) -> list[Explanation]:
-    """'Why': arrival (the verdict's input) first, then the change. Per input the best
-    core-quantifier sentence if it passes the evidence check, then the count sentence
-    (always). A direct trip has no change sentences, only a count of cancelled days."""
+    """'Why': the verdict's input first. Arrival rule: arrival, then the change. Change
+    rule: the change (direct trip: the cancelled count, always), then the arrival as
+    information. Per input the best core-quantifier sentence if it passes the evidence
+    check, then the count sentence (always). Under the arrival rule a direct trip has no
+    change sentences, only a count of cancelled days if one was cancelled."""
+    arrival = _arrival_explanations(question, itinerary, s, vocab, config)
+    change = _change_explanations(question, itinerary, s, vocab, config)
+    if verdict_rule(config) == "change":
+        if s.direct:
+            line = itinerary.legs[0].line
+            cancelled = _count(cancelled_count_sentence(question, line, s), CANCELLED,
+                               TRIP_CHANGE, s.n)  # fmt: skip
+            return [cancelled, *arrival]
+        return [*change, *arrival]
+    return [*arrival, *change]
+
+
+def _arrival_explanations(
+    question: TripQuestion,
+    itinerary: Itinerary,
+    s: _Stats,
+    vocab: Vocabulary,
+    config: dict,
+) -> list[Explanation]:
+    """Arrival sentences: the quantified one if it passes, then the count (always)."""
     dest = itinerary.legs[-1].to_stop
     out: list[Explanation] = []
     q_late = _quantified(
@@ -345,6 +408,20 @@ def _explanations(
         out.append(q_late)
     out.append(_count(arrival_count_sentence(question, dest, s, vocab), LATE, TRIP_ARRIVAL,
                       s.n_late))  # fmt: skip
+    return out
+
+
+def _change_explanations(
+    question: TripQuestion,
+    itinerary: Itinerary,
+    s: _Stats,
+    vocab: Vocabulary,
+    config: dict,
+) -> list[Explanation]:
+    """Change sentences (quantified if it passes, then the count); a direct trip: the
+    cancelled count if a counted day was cancelled, else nothing."""
+    dest = itinerary.legs[-1].to_stop
+    out: list[Explanation] = []
     if s.direct:
         if s.k_cancelled:
             line = itinerary.legs[0].line
@@ -385,8 +462,10 @@ def trip_answer(
     """Verdict and explanation for one itinerary from its counted days.
 
     p_miss = fuzzy proportion of mu_missed(slack_min) (cancelled = 1); p_late = fuzzy
-    proportion of max(mu_late, mu_very_late)(arrival_delay_min); decision =
-    decide(p_late), arrival-based (D-035 (7)); p_miss is explained, not decisive.
+    proportion of max(mu_late, mu_very_late)(arrival_delay_min). Decision by the config's
+    `exact_trip.verdict` (`verdict_rule`): "change" (D-036) = decide(p_miss), a direct trip
+    decide(share of cancelled days); "arrival" (D-035 (7)) = decide(p_late), p_miss is
+    explained, not decisive.
     Explanations: the best core-quantifier sentence on each input with its truth and n,
     kept only if it passes the evidence check (clusters = days); a count sentence
     ("missed on 1 of 5 weekdays").
@@ -405,7 +484,7 @@ def trip_answer(
             f"itinerary changes at {itinerary.change_at!r}, the question at {question.change_at!r}"
         )
     s = _stats(itinerary, days, vocab)
-    decision = decide(s.p_late, decision_sets(config))
+    decision = decide(_decision_input(s, verdict_rule(config))[0], decision_sets(config))
     period = config["data"]["period"]
     return TripAnswer(
         question=question,
@@ -434,8 +513,9 @@ def _close(a: float | None, b: float | None, tol: float) -> bool:
 def verify_trip_answer(
     ans: TripAnswer, vocab: Vocabulary, config: dict, tol: float = 1e-9
 ) -> list[str]:
-    """Recompute p_miss, p_late, the decision and every explanation truth / n from
-    `ans.days` (faithfulness check, like invariant I4 for connections).
+    """Recompute p_miss, p_late, the decision (with the config's verdict rule, as
+    `trip_answer`) and every explanation truth / n from `ans.days` (faithfulness check,
+    like invariant I4 for connections).
 
     Inputs: a TripAnswer, vocabulary, study config, absolute tolerance. Output: list of
     mismatch messages, empty if the answer is faithful.
@@ -452,9 +532,10 @@ def verify_trip_answer(
         out.append(f"p_miss: stated {ans.p_miss}, recomputed {s.p_miss}")
     if not _close(ans.p_late, s.p_late, tol):
         out.append(f"p_late: stated {ans.p_late}, recomputed {s.p_late}")
-    decision = decide(s.p_late, decision_sets(config))
+    share, name = _decision_input(s, verdict_rule(config))
+    decision = decide(share, decision_sets(config))
     if decision != ans.decision:
-        out.append(f"decision: stated {ans.decision}, recomputed {decision} from p_late")
+        out.append(f"decision: stated {ans.decision}, recomputed {decision} from {name}")
     judged = "official" if ans.question.my_change_min is None else "own"
     if ans.judged_against != judged:
         out.append(f"judged_against: stated {ans.judged_against}, expected {judged}")

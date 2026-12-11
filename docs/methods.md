@@ -740,7 +740,9 @@ counted day → `NoDataError`.
 `engine.decide(p_late)` on the decision sets of §5 (ties → the more cautious word). p_miss
 never sets the verdict but is always explained, so a change that is often missed but cheap to
 miss (the next train still arrives on time) can be safe. Judged against the passenger's own
-change time if given (`judged_against = own`), else the official T_pair (§5.2).
+change time if given (`judged_against = own`), else the official T_pair (§5.2). This is the
+rule `exact_trip.verdict: arrival`; the app uses `change` (D-036, §5.5), which decides on
+p_miss and puts the change sentences first.
 
 **"Why" sentences**, in this order (arrival first, it carries the verdict):
 
@@ -779,6 +781,80 @@ change names the official minimum ("the official minimum transfer time is 6 min,
 leaves 5 min") and what the answer is judged against; skipped days as "{k} day(s) skipped:
 the timetable did not run the {lines} that day / on those days (planned)" (timetable
 change, no data likewise). Every number shown is a field of the TripAnswer.
+
+### 5.5 Exact trip as a journey planner (D-036)
+
+App only (UC-090, `assistant/planner.py`); not part of the paper, the hypotheses, the
+invariants or results/. It composes §5.3 and §5.4 (`find_itineraries`, `replay`, `plan_b`,
+`planned_tracks`, `trip_answer`) and adds no new vocabulary or threshold. Settings:
+`config/study.yaml exact_trip` (`verdict: change`, `min_days: 10`, `max_results: 6`).
+
+**Search.** The passenger gives From, To, travel date and "depart at". The day type of the
+travel date (Mon-Fri weekday, Sat/Sun weekend) picks the history: the October 2026 runs of
+that day type (the list is not yet the timetable of the travel date, D-036 (5), and says so).
+Candidates are the itineraries of `find_itineraries` departing the origin at or after
+"depart at" (to 23:59), direct and with one change at every study hub that is neither origin
+nor destination. Only offered itineraries (planned change ≥ T_pair, D-033) are kept; a
+not-offered pair is never listed. Sorted by planned departure, then planned arrival, then
+key; the first `max_results`. Before the calls the tables are narrowed to the arrivals at
+origin, destination and the hubs and to the connection rows at the hubs whose departing run
+reaches the destination; every row §5.3 uses for such a trip is kept.
+
+**Change pattern.** Itineraries with the same feeder (line, train number, planned hub
+arrival) and the same connecting train (line, train number, planned hub departure) are one
+connection (D-036 (3)): days on which only the destination arrival differed (construction
+timetable, e.g. IR16 2163 reaching Zürich HB at 09:09/09:10 on 12-16 Oct) count for the
+change. A direct trip's pattern is (line, train number, planned origin departure). The
+variant shown is the one with most days (ties: earlier departure / arrival). The days of the
+pattern are the per-day replays of all variants merged: per operating day the counted replay
+(made / missed_*) of whichever variant ran, else the shown variant's status. On a day of
+another variant the arrival delay is measured against that variant's planned arrival (the
+timetable of that day). change_days = counted days, change_made = made days, change_missed =
+missed_* days.
+
+**Verdict on the change** (`exact_trip.verdict: change`): `trip_answer` on the merged days;
+decision = `engine.decide(p_miss)` with p_miss of §5.4 (fuzzy share of μ_missed(slack),
+cancelled = 1); a direct trip = decide(share of counted days with a cancelled train).
+`exact_trip.verdict: arrival` keeps decide(p_late) of §5.4. Under the change rule "Why"
+lists the change sentences (§5.4 sentences 3, 4; a direct trip: "The {line} was cancelled on
+{c} of {n} {weekdays}." or "The {line} ran on all {n} {weekdays}.") before the arrival
+sentences (1, 2), which stay as information. `verify_trip_answer` recomputes the decision
+with the configured rule.
+
+**No verdict.** Fewer than `min_days` counted change days → verdict None, no answer, and
+the reason "only {n} {Saturdays | Sundays | weekend days | weekdays} of history (minimum
+10)" (Saturdays / Sundays when all counted days are that day, weekend days when mixed; "no
+… of history" for n = 0). The evidence below is still shown.
+
+**Late-feeder evidence** (next to the verdict, never in it), over the counted change days.
+spare = planned change − official minimum (required_min). Feeder delay = ARRIVALS
+`delay_min` of the feeder at the hub; departure delay = CONNECTIONS `dep_delay_min` of the
+feeder → connecting row.
+
+- Buckets of the feeder delay x: x ≤ min(2, spare) ("on time or up to 2 min late"),
+  2 < x ≤ spare (only if spare > 2), x > spare ("more than your {spare} spare min").
+  `late_days_made`: made days with x > spare, with both delays ("On 12 Oct your S52 was 6.5
+  min late, and you still made the change: the IR16 left Bern 19 min late.").
+- What-if: hypothetical feeder delays f ∈ {0, spare, spare+1, spare+2, spare+4, spare+6}
+  (whole minutes half up, ≥ 0, deduplicated); on each counted day with a known departure
+  delay d, made iff planned change + d − f ≥ the day's required minimum (T_pair). The view
+  merges the leading rows on which every day is made into "up to {f} min late".
+- Plan B (`plan_b`) and the destination arrival are shown as information: the arrival box
+  counts the made days of the shown timetable (caught train = leg 2 with the shown planned
+  arrival) with delay ≤ 3 min (where `late` starts, config/vocabulary.yaml) and lists the
+  others ("almost 5 min late" = 4.6-4.9, rounded half up).
+
+**Views.** `list_view_model` (cards: times, duration, lines regional / long, change text with
+official minimum and planned tracks, verdict and caption "made the change on {k} of {n}
+{weekdays}" / "missed on {k} of {n} {weekdays} ({line} cancelled)" / the no-verdict reason)
+and `detail_view_model` (headline, plan-B line, timeline with planned tracks, change box,
+feeder, what-if, arrival, "Why" and days of §5.4). Every number shown is a field of the
+ConnectionCheck or its answer, or a count / rounding of those fields (faithfulness test,
+tests/test_planner.py). Real data (Bern Bümpliz Nord → Zürich HB, Fri 11 Dec 2026, from
+07:15): S52→IR16 safe, change made on 20 of 20 weekdays (15 days 08:54 + 5 construction
+days); S52→IR35 safe, 20 of 20; S5→IC81 at risk, missed on 1 of 12 (IC81 cancelled 13 Oct);
+S52→IC1 (5 min < 6) not listed; what-if for S52→IR16: 20/20 up to 5 min late, 12/20 at 6,
+4/20 at 8, 2/20 at 10.
 
 ## 6. Claim checkers (UC-042)
 
