@@ -3,11 +3,11 @@ id: UC-087
 title: "Exact trip: trip finder, per-day replay and plan B (app only, D-035)"
 epic: assistant
 milestone: M4
-status: todo
+status: in-progress
 owner: agent
 estimate_h: 5
 depends_on: [UC-085]   # hard: trip_contract models, itinerary stubs, factory scenario
-soft_depends_on: []    # UC-086 (hub tracks) by content, see Notes
+soft_depends_on: [UC-086]  # hub tracks (data/track_schema.py, hub_tracks.parquet)
 agent: claude
 touches: [src/urban_computing/assistant/itinerary.py, tests/test_itinerary.py,
           docs/methods.md, tickets/UC-087-exact-trip-replay.md]
