@@ -3,7 +3,7 @@ id: UC-086
 title: "Planned tracks of hub journeys from HRDF GLEISE_LV95 (app \"Exact trip\", D-035)"
 epic: data
 milestone: M4
-status: in-progress
+status: done
 owner: nikhil
 estimate_h: 3
 depends_on: []                 # uses only merged code (UC-076 HRDF readers, hub_journeys)
@@ -32,18 +32,18 @@ The GLEISE layout was inferred from the file (11 Dec 2026); its field meanings a
 `TODO(verify)` against HAFAS Rohdatenformat 5.40.41 / SKI V 2.0.7 (docs/data.md §8).
 
 ## Acceptance criteria
-- [ ] `data/tracks.py` streams GLEISE once and keeps only the hub stops' lines; reads track,
+- [x] `data/tracks.py` streams GLEISE once and keeps only the hub stops' lines; reads track,
       sectors, platform SLOID and LV95 per (stop, reference); checks the inferred columns
       (`LayoutError`) (tests).
-- [ ] Day resolution with BITFELD (blank bit field = every day), rows with and without the
+- [x] Day resolution with BITFELD (blank bit field = every day), rows with and without the
       time column, journeys without a row on a day, unmatched journeys, references without a
       definition and ambiguous rows are handled and counted (tests).
-- [ ] The parquet has exactly the schema above, unique keys, deterministic bytes; the log has
+- [x] The parquet has exactly the schema above, unique keys, deterministic bytes; the log has
       rows, the per-hub share of matched journeys with a track, rows without definition and
       library versions (test).
-- [ ] `make data-hub-tracks` / `slurm/hub_tracks.sbatch` (batch H1 in docs/REALDATA_RUNS.md);
+- [x] `make data-hub-tracks` / `slurm/hub_tracks.sbatch` (batch H1 in docs/REALDATA_RUNS.md);
       the real run reproduces the Bern checks of 6 Oct 2026: S52 (016223 / 000033) track 13,
       sectors D-F; IC1 (000707 / 000011) track 8; IC81 (000809 / 000011) 0756 and 0802 track 2;
       IC81 without a track from 20 Oct.
-- [ ] docs/data.md §8 documents source, inferred layout and the TODO(verify) items.
-- [ ] `make check` green.
+- [x] docs/data.md §8 documents source, inferred layout and the TODO(verify) items.
+- [x] `make check` green.

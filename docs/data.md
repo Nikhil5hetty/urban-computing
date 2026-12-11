@@ -198,3 +198,35 @@ per hub per day. Confirm that the logged identifiers match the table above.
   Takt trips (repeated trips in one record) are counted and skipped; `BITFELD` has two padding
   bits before the first day (norm §5.2), checked when reading.
 
+
+## 8. Planned tracks of hub journeys (HRDF `GLEISE_LV95`), UC-086
+
+- Source: the same pinned HRDF release as §7, member `GLEISE_LV95` (36.3 M lines, 1.6 GB;
+  streamed once, only the lines of the three hub stops are kept). Used only by the app's
+  "Exact trip" view (D-035, proposed); no hypothesis reads it.
+- Layout **as inferred from the file on 11 Dec 2026**; the field meanings are
+  `TODO(verify)` against HAFAS Rohdatenformat 5.40.41 (file GLEISE) and SKI V 2.0.7, which
+  were not checked for this file. Columns 1-based, inclusive:
+  - assignment `8507000 000809 000011 #0000003 0756 292117`: 1-7 stop, 9-14 trip number,
+    16-21 administration, 23-30 track reference `#nnnnnnn` (local to the stop), 32-35 time
+    HHMM (optional; present when a trip has several rows at the stop, e.g. arrival 0756 /
+    departure 0802), 37-42 bit field (BITFELD; blank = every day, read like FPLAN `*A VE`);
+  - definition `8507000 #0000041 <kind> <value>`: 1-7 stop, 9-16 reference, 18 kind, 20ff
+    value. Kinds seen at the hubs: `G '13'` track, `A 'A-C'` sectors, `g A <sloid>` platform
+    SLOID (last token kept), `k <E> <N> <z>` LV95 east / north in metres (third value, 540 at
+    Bern, not used; meaning `TODO(verify)`).
+  The same trip has several assignment rows with different bit fields (the track changes by
+  date); a trip without a row on a day has no planned track that day (e.g. a planned
+  cancellation).
+- Day resolution: a matched journey of `hub_journeys.parquet` (§7) gets the rows of its
+  (hub stop, trip number, administration) whose bit field contains the operating day (offset
+  from the ECKDATEN start, `transfer_times.runs_on`). Rows are grouped by the time column; a
+  group whose references give different definitions is left out (`rows_ambiguous`), as is a
+  reference without a `G` line (`rows_without_definition`). Unmatched journeys get no track.
+- Output of `make data-hub-tracks` (batch H1): `data/processed/hub_tracks.parquet`, one row
+  per (hub, operating_day, journey_id, hrdf_time): hub (config name), operating_day (date),
+  journey_id, trip_no, admin, hrdf_time ("HHMM" or null), track, sectors, platform_sloid
+  (null if not defined), lv95_e, lv95_n (float, null if not defined). Schema in
+  `data/tracks.py: HUB_TRACKS_SCHEMA`. `hub_tracks_log.json`: rows, per hub the share of
+  matched hub journeys with a track, rows without definition, ambiguous rows, matched journeys
+  without a GLEISE row, line counts, library versions.
