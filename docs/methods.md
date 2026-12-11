@@ -37,6 +37,17 @@ minutes; < 0 means the transfer was not possible). Also a Ruspini partition (sum
 | tight | [−0.5, 0, 1, 2] | Fully tight for 0–1 min of slack. Design choice. |
 | comfortable | [1, 2, +∞, +∞] | Fully comfortable from 2 min of slack. Design choice. |
 
+**Connection slack with grace** (`connection_slack_grace_minutes`, post hoc, D-038, UC-095;
+§5.6). The same slack, judged with one minute of grace. Used only by the app's Exact trip
+and the slack-grace sensitivity analysis; every study result keeps the words above. Not in
+config/lexicon.yaml, so LLM claims (SRQ3) cannot use it. Ruspini partition.
+
+| Word | [a, b, c, d] | Justification |
+|---|---|---|
+| missed | [−∞, −∞, −3, −1] | Not missed up to 1 min short of the minimum, fully missed from 3 min short. Chosen by Nikhil (11 Dec 2026) after the data had been seen; design choice, shown with a sweep over the start (§5.6). |
+| tight | [−3, −1, 1, 2] | Fully tight from 1 min short to 1 min of slack. Design choice (partition). |
+| comfortable | [1, 2, +∞, +∞] | As above. |
+
 **Quantifiers** (proportions in [0, 1]). The core words few / about half / most (and
 β = 0.6 in `config/study.yaml`) follow Pincay et al. 2021 (D-008); the breakpoints are ours
 because that paper shows the curves only graphically (D-008).
@@ -728,7 +739,9 @@ counted day → `NoDataError`.
 
 **Inputs** (n = counted days; shares by the fuzzy proportion of §2):
 
-- p_miss = mean over the n days of μ_missed(slack_min) (`connection_slack_minutes:missed`);
+- p_miss = mean over the n days of μ_missed(slack_min) of the words named by
+  `exact_trip.slack_words` (D-038: `connection_slack_grace_minutes:missed`; without the key
+  the pre-registered `connection_slack_minutes:missed`);
   a cancelled leg, or a missed day without slack, is 1; a made day without slack is 0.
   None for a direct trip (no change).
 - p_late = mean over the n_late counted days with an arrival delay of
@@ -905,6 +918,56 @@ official 6 min on 17 of 20 weekdays; real change time ≥ 6 / 5–6 / 4–5 / 3�
 4 / 7 / 4 / 2 days; the IC1 arrived 0.0 to 4.5 min late (median 1.9), the S52 left 0.2 to
 1.4 min late; what-if 20 / 2 / 0 / 0 of 20 at 0 / 1 / 2 / 4 min late, against 5 days under
 1 min and 15 / 10 / 2 days at least 1 / 2 / 4 min late.
+
+**Grace (D-038, UC-095).** With `exact_trip.slack_words: connection_slack_grace_minutes`
+the verdict counts a day as missed only beyond 1 min short of the official minimum (fully
+from 3 min short). The counts shown stay crisp ("under the official 6 min on 17 of 20
+weekdays"); the count sentence adds the days beyond the grace ("…, 13 of them by more than
+1 minute"), the quantified sentence reads "On {Q} {weekdays} you are more than 1 minute
+short of the official change time at {hub}.", the verdict note names the grace, and the
+change-time card's tones follow the word (5–6 min good, 3–5 min partly, under 3 min bad).
+Real data: IC1 17:22 → S52 18:34 at Bern risky, p_miss 0.84 → 0.31 (still risky); IC1 18:22
+→ S52 19:34 risky → at risk; S52 → IR16 / IR35 / S5 → IC81 at Bern safe as before.
+
+### 5.6 Where does "missed" begin? Slack grace, post hoc (D-038, UC-095)
+
+Module `evaluation/slack_grace.py`, tables only, no hypothesis (the rule was chosen after the
+data had been seen). Inputs: CONNECTIONS annotated with the official minimum transfer time
+(`transfer.with_official`, §5.2), offered pairs only. Slack s = actual gap − T_pair
+(minutes); a cancelled departing train gives s = −∞ (missed under both words, the encoder's
+convention; the D-037 variant leaves those days out).
+
+- `slack_grace_shortfall`: days, cancelled, short (finite s < 0) and the share of short days
+  less than 0.5 / 1 / 2 / 3 min short; per hub and in total.
+- `slack_grace_verdicts`: change patterns = (hub, arriving line + train number, departing
+  line + train number, planned gap, weekday / weekend) with at least `exact_trip.min_days`
+  (10) days; p_miss = mean μ_missed(s); verdict = `engine.decide` with the decision sets
+  (§5); per word (pre-registered / grace), cancelled days missed / left out, hub.
+- `slack_grace_flips`: patterns by (pre-registered verdict, grace verdict).
+- `slack_grace_sweep`: "missed" = 0 at g min short and 1 at g + 2 min short (2 = the grace
+  word's ramp width), g ∈ {0, 0.5, …, 3}; g = 1 is the grace word.
+- `slack_grace_histogram`: change days by s in 0.5-min bins on [−10, 10) plus open ends.
+
+`make slack-grace` writes these CSVs without touching results.json; `make eval` writes them
+too. Paper: macros `\SlackGrace…`, `tables/slack_grace.tex` and
+`figures/slack_grace.pdf` (`scripts/plot_slack_grace.py`) via `make paper-numbers`.
+
+Real data (October 2026, local run 11 Dec 2026): 896,795 change days, 7.3 % short of the
+official minimum (65,055), of which 30 / 51 / 73 / 82 % by less than 0.5 / 1 / 2 / 3 min;
+5.8 % with a cancelled departing train. 34,588 patterns: pre-registered safe / at risk /
+risky 70 / 17 / 13 %, with grace 82 / 12 / 5.8 %; cancelled days left out 76 / 14 / 9.4 % →
+90 / 8.5 / 1.8 %. Flips: 1,700 risky → at risk, 960 risky → safe, 3,388 at risk → safe, 0
+stricter. Sweep: risky 8.9 % at g = 0, 5.8 % at g = 1, 4.8 % at g = 3.
+
+Who sets the boundary. The data contain the trains' times, not whether a passenger caught the
+train, so they cannot locate "missed"; fitting the word to the slack distribution (quantiles,
+clustering) would turn it into "worse than usual". As for every other word (§1), the
+boundary is a stated design choice, and the sweep shows how much the verdicts depend on it.
+SBB defines a connection as a planning guarantee of the minimum transfer time, not as a
+measurement rule; SBB reports a share of passengers who reached their connections (98.7 %
+in 2023 per SRF), passenger-weighted with an unpublished method. TODO(verify): primary
+source for both before citing them; whether official minimum transfer times contain a
+reserve is not documented in our sources.
 
 ## 6. Claim checkers (UC-042)
 

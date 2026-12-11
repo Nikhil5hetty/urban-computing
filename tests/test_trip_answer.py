@@ -18,8 +18,12 @@ from tests import factories
 from urban_computing.assistant.engine import COUNT, NoDataError, decide, decision_sets
 from urban_computing.assistant.render import percent_bound
 from urban_computing.assistant.trip_answer import (
+    GRACE_SLACK,
     LATE,
-    MISSED,
+    MISSED_OFFICIAL,
+    OFFICIAL_SLACK,
+    grace_of,
+    slack_words,
     trip_answer,
     trip_view_model,
     verdict_rule,
@@ -38,8 +42,12 @@ from urban_computing.fuzzy.vocabulary import load_vocabulary
 ROOT = Path(__file__).resolve().parents[1]
 STUDY = yaml.safe_load((ROOT / "config" / "study.yaml").read_text())
 # The UC-088 tests pin the arrival rule (D-035 (7)); the change rule (D-036) is tested below.
-CONFIG = {**STUDY, "exact_trip": {**STUDY["exact_trip"], "verdict": "arrival"}}
-CHANGE = {**STUDY, "exact_trip": {**STUDY["exact_trip"], "verdict": "change"}}
+# Both pin the pre-registered slack words; the D-038 grace words (the app's setting) are
+# tested at the end (UC-095).
+OFFICIAL = {"slack_words": OFFICIAL_SLACK}
+CONFIG = {**STUDY, "exact_trip": {**STUDY["exact_trip"], "verdict": "arrival", **OFFICIAL}}
+CHANGE = {**STUDY, "exact_trip": {**STUDY["exact_trip"], "verdict": "change", **OFFICIAL}}
+GRACE = {**STUDY, "exact_trip": {**STUDY["exact_trip"], "verdict": "change"}}
 VOCAB = load_vocabulary(ROOT / "config" / "vocabulary.yaml")
 MON, TUE, WED, THU, FRI, _SAT, CHANGED = factories.TRIP_DAYS
 
@@ -166,7 +174,7 @@ def test_cheap_miss_is_safe_and_said_plainly():
     ans = trip_answer(factories.trip_question(my_change_min=4), IC1_IT, days, VOCAB, CONFIG)
     assert ans.p_miss == pytest.approx(3 / 20) and ans.p_miss > 0
     assert ans.p_late == 0.0 and ans.decision == "safe"
-    count = [e for e in ans.explanations if e.summarizer == MISSED][-1]
+    count = [e for e in ans.explanations if e.summarizer == MISSED_OFFICIAL][-1]
     assert count.sentence == (
         "On 3 of 20 weekdays you had less than your 4 minutes at Bern. If you then miss the "
         "IC1, the next train gets you there at most about 2 min later."
@@ -207,7 +215,7 @@ def test_partial_memberships_and_cancellations():
         "You reached Zürich HB 5 or more minutes late on 1 of 2 weekdays (3 to 5 minutes late "
         "on 1 more); 2 weekdays with no measured arrival are left out."
     )
-    change = [e for e in ans.explanations if e.summarizer == MISSED][-1]
+    change = [e for e in ans.explanations if e.summarizer == MISSED_OFFICIAL][-1]
     assert change.sentence == (
         "On 1 of 4 weekdays you had less than the official 6 minutes at Bern, and on 1 more "
         "a train was cancelled. No later train was found on those days."
@@ -287,7 +295,12 @@ def test_quantifier_sentences_pass_the_evidence_check_with_enough_days():
             CONFIG["mining"]["evidence_ci_level"],
         )
     # Order: arrival quantifier, arrival count, change quantifier, change count
-    assert [e.summarizer for e in ans.explanations] == [LATE, LATE, MISSED, MISSED]
+    assert [e.summarizer for e in ans.explanations] == [
+        LATE,
+        LATE,
+        MISSED_OFFICIAL,
+        MISSED_OFFICIAL,
+    ]
     assert ans.explanations[-1].sentence == (  # rare but not cheap: no "but"
         "On 1 of 30 weekdays you had less than your 4 minutes at Bern. If you then miss the "
         "IC1, the next train gets you there 29 min later."
@@ -498,7 +511,7 @@ def test_change_rule_decides_on_p_miss_and_explains_the_change_first():
     assert ans.p_miss == pytest.approx(1 / 6) and ans.p_late == pytest.approx(2 / 6)
     assert ans.decision == "at_risk" == decide(ans.p_miss, decision_sets(CHANGE))
     assert ic1_own4().decision == "risky"
-    assert [e.summarizer for e in ans.explanations] == [MISSED, LATE]
+    assert [e.summarizer for e in ans.explanations] == [MISSED_OFFICIAL, LATE]
     assert verify_trip_answer(ans, VOCAB, CHANGE) == []
     assert verify_trip_answer(ans, VOCAB, CONFIG)  # the arrival rule recomputes otherwise
     bad = ans.model_copy(update={"decision": "risky"})
@@ -511,7 +524,12 @@ def test_change_rule_quantified_order_and_randomised_faithfulness():
         for i, d in enumerate(weekdays(30))
     ]
     ans = trip_answer(factories.trip_question(my_change_min=4), IC1_IT, days, VOCAB, CHANGE)
-    assert [e.summarizer for e in ans.explanations] == [MISSED, MISSED, LATE, LATE]
+    assert [e.summarizer for e in ans.explanations] == [
+        MISSED_OFFICIAL,
+        MISSED_OFFICIAL,
+        LATE,
+        LATE,
+    ]
     rng = np.random.default_rng(CONFIG["study"]["seed"])
     for _ in range(25):
         days = []
@@ -558,3 +576,36 @@ def test_methods_documents_the_journey_planner():
     text = (ROOT / "docs" / "methods.md").read_text(encoding="utf-8")
     assert "Exact trip as a journey planner (D-036)" in text
     assert "decide(p_miss)" in text and "min_days" in text
+
+
+# ---------------------------------------------------------------------------- grace (UC-095)
+
+
+def test_the_app_judges_with_the_grace_words():
+    """D-038: study.yaml names the grace words; without the key the pre-registered ones."""
+    assert slack_words(STUDY) == GRACE_SLACK and slack_words({}) == OFFICIAL_SLACK
+    assert grace_of(VOCAB.summarizers[GRACE_SLACK]["missed"]) == (1.0, 3.0)
+    assert grace_of(VOCAB.summarizers[OFFICIAL_SLACK]["missed"]) == (0.0, 0.5)
+
+
+def test_grace_memberships_sentences_and_faithfulness():
+    """Required 6 min: slack -0.6 (not missed), -2 (half), -3.5 (missed), a cancelled
+    connecting train (missed); 16 days with 4 min to spare."""
+    days = [_made(d, 6.0, 10.0, 0.0, IR16) for d in weekdays(20)]
+    days[2] = _plan_b_day(days[2].operating_day, 6.0, 5.4, 4.0)  # -0.6
+    days[5] = _plan_b_day(days[5].operating_day, 6.0, 4.0, 4.0)  # -2
+    days[9] = _plan_b_day(days[9].operating_day, 6.0, 2.5, 12.0)  # -3.5
+    days[12] = DayReplay(operating_day=days[12].operating_day, status="missed_no_plan_b",
+                         cancelled=True, required_min=6.0)  # fmt: skip
+    q = factories.trip_question()
+    grace = trip_answer(q, IR16_IT, days, VOCAB, GRACE)
+    official = trip_answer(q, IR16_IT, days, VOCAB, CHANGE)
+    assert grace.p_miss == pytest.approx((0 + 0.5 + 1 + 1) / 20)
+    assert official.p_miss == pytest.approx(4 / 20)
+    count = [e for e in grace.explanations if e.summarizer == f"{GRACE_SLACK}:missed"][-1]
+    assert count.sentence.startswith(
+        "On 3 of 20 weekdays you had less than the official 6 minutes at Bern, 2 of them by "
+        "more than 1 minute, and on 1 more a train was cancelled."
+    )
+    assert verify_trip_answer(grace, VOCAB, GRACE) == []
+    assert verify_trip_answer(grace, VOCAB, CHANGE)  # other words: p_miss and sentences differ

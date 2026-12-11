@@ -63,6 +63,7 @@ assistant:
 exact_trip:
   verdict: change          # change = decide(p_miss) on the change (D-036); arrival = decide(p_late) (D-035 (7))
   min_days: 10             # no verdict below this many counted days of history
+  slack_words: connection_slack_grace_minutes  # "missed" with 1 min grace (D-038, post hoc); the study keeps connection_slack_minutes
   max_results: 6           # connection cards per search
 
 mining:

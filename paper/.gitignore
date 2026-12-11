@@ -9,6 +9,9 @@ tables/h21_buffers.tex
 tables/srq2_pairs.tex
 tables/baseline_pincay.tex
 figures/h21_buffer_flips.pdf
+# UC-095 slack grace (scripts/export_paper_numbers.py, plot_slack_grace.py)
+tables/slack_grace.tex
+figures/slack_grace.pdf
 # LaTeX build outputs
 *.aux
 *.bbl

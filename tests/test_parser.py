@@ -266,7 +266,9 @@ def test_lexicon_maps_only_to_vocabulary_and_study_keys():
     vocab = load_vocabulary(ROOT / "config" / "vocabulary.yaml")
     study = yaml.safe_load((ROOT / "config" / "study.yaml").read_text())
     quants = {w for words in vocab.quantifiers.values() for w in words}
-    summs = {f"{a}:{w}" for a, words in vocab.summarizers.items() for w in words}
+    # UC-095: the app-only grace words (D-038) are not claimable by the language model
+    summs = {f"{a}:{w}" for a, words in vocab.summarizers.items() for w in words
+             if a != "connection_slack_grace_minutes"}  # fmt: skip
     assert set(LEX["quantifiers"]) <= quants
     assert set(LEX["summarizers"]) == summs  # every vocabulary word can be parsed
     assert set(LEX["restrictions"]["time_band"]) == set(study["time_bands"])
