@@ -3,7 +3,7 @@ id: UC-091
 title: "Exact trip as a journey planner: responsive, mobile-friendly view (D-036)"
 epic: prototype
 milestone: M4
-status: todo
+status: in-progress
 owner: agent
 estimate_h: 4
 depends_on: [UC-089]          # hard: the existing Exact trip view and app data loading
