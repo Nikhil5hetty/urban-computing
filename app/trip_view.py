@@ -1,56 +1,73 @@
-"""The "Exact trip" view of the Streamlit prototype (UC-089, D-035). App only.
+"""The "Exact trip" view as a journey planner (UC-091, D-036). App only.
 
-A passenger names one exact trip with at most one change at a study hub, e.g.
-Bern Bümpliz Nord -> Bern -> Zürich HB on weekdays, leaving 07:00-08:00:
-step 1 lists the train combinations found in the data (`itinerary.find_itineraries`),
-step 2 answers for the one the passenger picks (`itinerary.replay` / `plan_b` /
-`planned_tracks`, `trip_answer.trip_answer`). Everything step 2 shows comes from
-`trip_answer.trip_view_model`; step 1 only formats the `Itinerary` fields. No number is
-computed here. Tracks are always the *planned* track (D-035).
+Screen 1: a search card (From, To, travel date, depart at) and the list of connections the
+timetable offers, one card per connection with its verdict on the change. Screen 2: "Will I
+make this connection?" for the picked card: verdict, journey timeline with the change box,
+the feeder's delays at the hub, the late-feeder what-if, the arrival, the Why sentences and
+the day table.
 
-Query parameters preset the trip (all optional), e.g.
-    ?view=trip&from=Bern Bümpliz Nord&to=Zürich HB&change=Bern&day=weekday
-     &dep_from=07:00&dep_to=08:00&my_change=4&trip=<itinerary key>
+Everything shown comes from the planner's view models (`planner.list_view_model`,
+`planner.detail_view_model`; shapes in assistant/planner.py, samples in
+tests/planner_samples.py). This module only lays them out as HTML; it computes no number.
+The planner (UC-090) is called through its module (`planner.search`, ...), so tests replace
+it with `monkeypatch` (AGENTS.md §5.2).
 
-The finder and verdict modules are called through their modules (`itin.find_stop`, …), so
-tests can replace them with `monkeypatch` (AGENTS.md §5.2).
+Navigation state is in the query parameters, so a URL reopens the same screen:
+    ?view=trip&from=Bern Bümpliz Nord&to=Zürich HB&date=2026-12-11&time=07:15&pick=<card key>
+The widgets hold the edited, not yet searched values (st.session_state keys trip_from,
+trip_to, trip_date, trip_time); Search copies them into the query parameters, and the
+results always follow the query parameters. Earlier / Later shift `time` by one hour, a card
+button sets `pick`, the back link removes it.
+
+Layout is mobile first: plain HTML/CSS (flex-wrap, CSS grid, one column below 700 px), real
+Streamlit widgets laid out with st.columns (they stack on phones), touch targets >= 44 px.
+Own neutral palette, no operator branding (AGENTS.md §4.8).
 """
 
 from __future__ import annotations
 
-import math
-from collections.abc import Callable
-from datetime import time
+import html
+from datetime import date, datetime, time
+from zoneinfo import ZoneInfo
 
 import pandas as pd
 import streamlit as st
-from pydantic import ValidationError
 
-from app.data import AppData, app_config, stop_names
-from urban_computing.assistant import itinerary as itin
-from urban_computing.assistant import trip_answer as ta
-from urban_computing.assistant.trip_contract import NOT_OFFERED_MIN, Itinerary, TripQuestion
+from app.data import AppData, app_config
+from urban_computing.assistant import planner
 
-NO_CHANGE = "none"
+TZ = ZoneInfo("Europe/Zurich")
+CONTAINER = "trip_planner"  # st.container key -> CSS class st-key-trip_planner
+
+# ------------------------------------------------------------------ texts
+
+TITLE = "Will I make my connection?"
+INTRO = (
+    "Search like in a journey planner. The assistant checks the change on past runs of the "
+    "same trains."
+)
+NOT_READY_NOTE = (
+    "The connection search is not available in this version of the prototype yet (UC-090)."
+)
+SAMPLE_NOTE = (
+    "The synthetic sample data hold single arrivals at the hubs only (no runs over several "
+    "stops), so the journey planner finds no connection here. Run the app on the processed "
+    "data."
+)
+NO_OFFICIAL_NOTE = (
+    "The journey planner needs the official minimum transfer times; it does not answer "
+    "without them."
+)
 NO_HUB_TRIPS_NOTE = (
     "The timetable's hub trips (hrdf_hub_trips.parquet) are not built: a day counts as not "
     "planned only when a train of your trip has no row in the data that day."
 )
 NO_TRACKS_NOTE = "Planned tracks are not built (hub_tracks.parquet), so no track is shown."
-NO_OFFICIAL_NOTE = (
-    "The exact trip needs the official minimum transfer times; it does not answer without them."
-)
-NOT_READY_NOTE = (
-    "The exact-trip finder is not available in this version of the prototype yet (UC-087 / UC-088)."
-)
-SAMPLE_NOTE = (
-    "The synthetic sample data hold single arrivals at the hubs only (no runs over several "
-    "stops), so the exact trip finds no matching trip here. Run the app on the processed data."
-)
-SCOPE_NOTE = (
-    "One trip with at most one change at Zürich HB, Bern or Olten; rail only; October 2026. "
-    "You name the change station; there is no route search."
-)
+ENTER_STOPS_NOTE = "Enter a stop in From and in To, then press Search."
+PAST_DATE_NOTE = "The travel date in the link is in the past; showing connections for today."
+PICK_GONE_NOTE = "The connection in the link is not in this list; pick one below."
+EMPTY_NOTE = "No connection found for this search. Try another time or day."
+NO_VERDICT = "No verdict"
 DAY_COLUMNS = {
     "day": "Day",
     "status": "Status",
@@ -60,51 +77,406 @@ DAY_COLUMNS = {
 }
 
 
-# ------------------------------------------------------------------ pure render helpers
-
-
-def leg_text(it: Itinerary) -> str:
-    """'S52 07:20 → Bern 07:29 · IC1 07:34 → Zürich HB 08:28' (planned times)."""
-    return " · ".join(f"{g.line} {g.planned_dep} → {g.to_stop} {g.planned_arr}" for g in it.legs)
-
-
-def offered_flag(it: Itinerary) -> str | None:
-    """Flag for a change the timetable does not offer (D-033, D-035), else None:
-    'not offered by the timetable: below the official minimum of 6 min (you have 5 min)'."""
-    if it.offered or it.required_min is None or it.planned_change_min is None:
-        return None
-    if it.required_min >= NOT_OFFERED_MIN:
-        return "not offered by the timetable: this change is excluded"
+def search_caption(hubs: list[str]) -> str:
+    """Caption under the search card: what the list and the verdict are based on (D-036)."""
+    names = ", ".join(hubs[:-1]) + f" or {hubs[-1]}" if len(hubs) > 1 else "".join(hubs)
     return (
-        "not offered by the timetable: below the official minimum of "
-        f"{it.required_min:g} min (you have {it.planned_change_min:g} min)"
+        "Connections the timetable offers, as they ran on October 2026 days of the same kind; "
+        "verdict from past runs of the same trains on the same kind of day (weekday or "
+        f"weekend). Direct or one change at {names}; rail only; planned tracks."
     )
 
 
-def itinerary_label(it: Itinerary) -> str:
-    """One line for the picker: the legs plus the not-offered flag if any."""
-    flag = offered_flag(it)
-    return leg_text(it) + (f"  ({flag})" if flag else "")
+# ------------------------------------------------------------------ palette and CSS
+
+PALETTE = {
+    "ground": "#F4F4F1",
+    "card": "#FFFFFF",
+    "text": "#17181A",
+    "text2": "#4A4C50",
+    "text3": "#5C5F66",
+    "accent": "#1F4FA8",
+    "change": "#EEF3FB",
+}
+# verdict word -> (background, text); None = no verdict
+VERDICT_STYLE: dict[str | None, tuple[str, str]] = {
+    "safe": ("#E3F1E7", "#1A6B30"),
+    "at_risk": ("#FCEBD7", "#8A4B00"),
+    "risky": ("#F9E0E0", "#A11F1F"),
+    None: ("#ECECEA", "#3F4145"),
+}
+TONE_COLOR = {"good": "#2E7D4F", "warn": "#B26A00", "bad": "#A11F1F"}
+WHAT_IF_COLOR = "#1F4FA8"
+BAR_TRACK = "#ECECE8"
+
+FONTS = (
+    "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700"
+    "&family=Space+Grotesk:wght@500;600;700&display=swap"
+)
+_K = f".st-key-{CONTAINER}"
+CSS = f"""<style>
+@import url('{FONTS}');
+{_K} {{
+  background: #F4F4F1; border-radius: 18px; padding: 20px 20px 24px; max-width: 1000px;
+  margin: 0 auto; color: #17181A; box-sizing: border-box;
+  font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}}
+{_K} [data-testid="stWidgetLabel"] p, {_K} label {{ color: #17181A !important; font-weight: 500; }}
+{_K} [data-testid="stCaptionContainer"], {_K} [data-testid="stCaptionContainer"] * {{
+  color: #4A4C50 !important; opacity: 1 !important; }}
+{_K} [data-testid="stDateInput"] div, {_K} [data-testid="stTimeInput"] div,
+{_K} [data-testid="stTextInput"] div {{
+  background-color: #FFFFFF !important; color: #17181A !important; }}
+{_K} [data-testid="stMarkdownContainer"] {{ color: #17181A; }}
+{_K} .stButton button {{ min-height: 44px; border-radius: 10px; }}
+{_K} .stButton button p {{ font-weight: 600; font-size: 1rem; }}
+{_K} [data-testid="stBaseButton-secondary"] {{
+  background: #FFFFFF; border: 1.5px solid #C9CAC4;
+}}
+{_K} [data-testid="stBaseButton-secondary"], {_K} [data-testid="stBaseButton-secondary"] p {{
+  color: #17181A !important; }}
+{_K} [data-testid="stBaseButton-secondary"]:hover {{ border-color: #1F4FA8; }}
+{_K} [data-testid="stBaseButton-primary"] {{ background: #1F4FA8; border-color: #1F4FA8; }}
+{_K} [data-testid="stBaseButton-primary"], {_K} [data-testid="stBaseButton-primary"] p {{
+  color: #FFFFFF !important; }}
+{_K} [data-testid="stBaseButton-tertiary"] {{ padding-left: 0; }}
+{_K} [data-testid="stBaseButton-tertiary"], {_K} [data-testid="stBaseButton-tertiary"] p {{
+  color: #1F4FA8 !important; }}
+{_K} [data-baseweb="input"], {_K} [data-baseweb="base-input"], {_K} input {{
+  background-color: #FFFFFF !important; color: #17181A !important;
+  -webkit-text-fill-color: #17181A; border-color: #C9CAC4 !important; }}
+{_K} input {{ min-height: 44px; }}
+{_K} input::placeholder {{ color: #5C5F66 !important; -webkit-text-fill-color: #5C5F66; }}
+{_K} [data-baseweb="input"] svg {{ fill: #4A4C50; color: #4A4C50; }}
+.st-key-trip_nav [data-testid="stHorizontalBlock"] {{ flex-wrap: nowrap !important; }}
+.st-key-trip_nav [data-testid="stColumn"] {{
+  min-width: 0 !important; width: auto !important; flex: 1 1 0 !important; }}
+{_K} .st-key-trip_search, {_K} [class*="st-key-tripcard_"], {_K} .st-key-trip_why,
+{_K} [data-testid="stExpander"] {{
+  background: #FFFFFF; border-radius: 14px; border: 1px solid #E4E4DF;
+  box-shadow: 0 1px 2px rgba(23,24,26,.05), 0 4px 14px rgba(23,24,26,.05);
+}}
+{_K} .st-key-trip_search, {_K} [class*="st-key-tripcard_"], {_K} .st-key-trip_why {{
+  padding: 16px 18px;
+}}
+{_K} [data-testid="stExpander"] details {{ border: 0; }}
+{_K} [data-testid="stExpander"] summary {{ color: #17181A; min-height: 44px; }}
+.tp {{
+  font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color: #17181A; line-height: 1.45; overflow-wrap: anywhere;
+}}
+.tp * {{ box-sizing: border-box; }}
+.tp-h1, .tp-h2, .tp-h3, .tp-time {{ font-family: "Space Grotesk", Inter, sans-serif; }}
+.tp-h1 {{ font-size: 2.1rem; font-weight: 700; letter-spacing: -0.01em; line-height: 1.15; }}
+.tp-h2 {{ font-size: 1.35rem; font-weight: 600; line-height: 1.25; }}
+.tp-h3 {{ font-size: 1.05rem; font-weight: 600; line-height: 1.3; margin-bottom: 2px; }}
+.tp-sub {{ color: #4A4C50; font-size: .95rem; margin-top: 4px; }}
+.tp-note {{ color: #5C5F66; font-size: .85rem; margin-top: 10px; }}
+.tp-footer {{ color: #5C5F66; font-size: .8rem; border-top: 1px solid #DDDDD7;
+  padding-top: 12px; margin-top: 8px; }}
+.tp-sr {{ position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap; }}
+.tp-chip {{ display: inline-block; font-weight: 700; font-size: .8rem; line-height: 1;
+  padding: 4px 7px; border-radius: 6px; border: 1.5px solid #17181A; white-space: nowrap; }}
+.tp-chip-regional {{ background: #FFFFFF; color: #17181A; }}
+.tp-chip-long {{ background: #17181A; color: #FFFFFF; }}
+.tp-sep {{ color: #5C5F66; margin: 0 4px; }}
+.tp-verdict {{ display: inline-block; font-weight: 700; font-size: .9rem; line-height: 1.2;
+  padding: 6px 12px; border-radius: 999px; white-space: nowrap; }}
+.tp-verdict-big {{ font-size: 1.15rem; padding: 8px 16px; }}
+.tp-conn-top {{ display: flex; justify-content: space-between; align-items: flex-start;
+  gap: 8px 16px; flex-wrap: wrap; }}
+.tp-conn-times {{ display: flex; align-items: center; gap: 10px; flex: 1 1 240px;
+  max-width: 380px; min-width: 0; }}
+.tp-time {{ font-size: 1.65rem; font-weight: 600; font-variant-numeric: tabular-nums;
+  line-height: 1.1; }}
+.tp-time-line {{ flex: 1 1 auto; min-width: 20px; height: 2px; background: #17181A;
+  position: relative; }}
+.tp-conn-verdict {{ display: flex; flex-direction: column; align-items: flex-end; gap: 4px;
+  text-align: right; flex: 0 1 auto; max-width: 100%; }}
+.tp-vcap {{ color: #4A4C50; font-size: .85rem; }}
+.tp-conn-meta {{ display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px;
+  margin-top: 10px; }}
+.tp-dur {{ color: #17181A; font-size: .95rem; font-weight: 500; }}
+.tp-conn-change {{ color: #4A4C50; font-size: .9rem; margin-top: 6px; }}
+.tp-card {{ background: #FFFFFF; border-radius: 14px; border: 1px solid #E4E4DF;
+  box-shadow: 0 1px 2px rgba(23,24,26,.05), 0 4px 14px rgba(23,24,26,.05);
+  padding: 16px 18px; min-width: 0; }}
+.tp-detail {{ display: flex; flex-direction: column; gap: 16px; margin-bottom: 12px; }}
+.tp-verdict-row {{ display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }}
+.tp-vhead {{ font-size: 1.05rem; font-weight: 600; flex: 1 1 220px; min-width: 0; }}
+.tp-planb {{ margin-top: 12px; color: #17181A; font-size: .95rem; }}
+.tp-tag {{ display: inline-block; font-weight: 700; font-size: .75rem; letter-spacing: .02em;
+  text-transform: uppercase; color: #1F4FA8; margin-right: 6px; }}
+.tp-grid {{ display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px;
+  align-items: start; }}
+.tp-grid-one {{ grid-template-columns: minmax(0, 1fr); }}
+.tp-col {{ display: flex; flex-direction: column; gap: 16px; min-width: 0; }}
+.tp-tl {{ margin-top: 12px; }}
+.tp-tl-row {{ display: grid; grid-template-columns: 3.3rem 1.4rem minmax(0, 1fr);
+  column-gap: 8px; }}
+.tp-tl-time {{ font-weight: 600; font-variant-numeric: tabular-nums; padding-top: 1px; }}
+.tp-tl-rail {{ position: relative; }}
+.tp-tl-rail::before {{ content: ""; position: absolute; left: 50%; top: 0; bottom: 0;
+  border-left: 3px solid #17181A; transform: translateX(-50%); }}
+.tp-tl-start .tp-tl-rail::before {{ top: .7rem; }}
+.tp-tl-end .tp-tl-rail::before {{ bottom: auto; height: .7rem; }}
+.tp-tl-walk .tp-tl-rail::before {{ border-left: 3px dotted #8A8C91; }}
+.tp-dot {{ position: absolute; left: 50%; top: .3rem; width: .8rem; height: .8rem;
+  border-radius: 50%; background: #FFFFFF; border: 3px solid #17181A;
+  transform: translateX(-50%); }}
+.tp-tl-body {{ padding-bottom: 16px; min-width: 0; }}
+.tp-tl-end .tp-tl-body {{ padding-bottom: 0; }}
+.tp-tl-stop {{ font-weight: 600; }}
+.tp-tl-detail {{ color: #4A4C50; font-size: .9rem; margin-top: 3px; display: flex;
+  flex-wrap: wrap; align-items: center; gap: 6px; }}
+.tp-change {{ background: #EEF3FB; border-radius: 10px; padding: 10px 12px;
+  border-left: 4px solid #1F4FA8; }}
+.tp-change-title {{ font-weight: 700; color: #17181A; }}
+.tp-change-text {{ color: #17181A; font-size: .9rem; margin-top: 2px; }}
+.tp-bars {{ display: flex; flex-direction: column; gap: 12px; margin-top: 12px; }}
+.tp-bar-text {{ display: flex; justify-content: space-between; align-items: baseline;
+  gap: 4px 12px; flex-wrap: wrap; font-size: .9rem; }}
+.tp-count {{ font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }}
+.tp-bar-track {{ background: #ECECE8; border-radius: 6px; height: 10px; margin-top: 5px;
+  overflow: hidden; }}
+.tp-bar-fill {{ height: 10px; border-radius: 6px; }}
+@media (max-width: 700px) {{
+  {_K} {{ padding: 12px 10px 16px; border-radius: 14px; }}
+  {_K} .st-key-trip_search, {_K} [class*="st-key-tripcard_"], {_K} .st-key-trip_why {{
+    padding: 12px; }}
+  .tp-h1 {{ font-size: 1.55rem; }}
+  .tp-h2 {{ font-size: 1.15rem; }}
+  .tp-time {{ font-size: 1.35rem; }}
+  .tp-card {{ padding: 12px; }}
+  .tp-grid {{ grid-template-columns: minmax(0, 1fr); }}
+  .tp-conn-times {{ max-width: none; flex-basis: 100%; }}
+  .tp-conn-verdict {{ align-items: flex-start; text-align: left; flex-basis: 100%; }}
+  .tp-verdict-big {{ font-size: 1.05rem; }}
+}}
+</style>"""
 
 
-def itinerary_rows(its: list[Itinerary]) -> list[dict]:
-    """Step-1 table, one row per combination (planned times from the Itinerary fields).
+# ------------------------------------------------------------------ pure helpers
 
-    Output columns: Trains, Departs, Change (min), Arrives, Days observed, Note."""
-    rows = []
-    for it in its:
-        change = "direct" if it.planned_change_min is None else f"{it.planned_change_min:g}"
-        rows.append(
-            {
-                "Trains": " → ".join(g.line for g in it.legs),
-                "Departs": it.legs[0].planned_dep,
-                "Change (min)": change,
-                "Arrives": it.planned_arrival,
-                "Days observed": it.n_days,
-                "Note": offered_flag(it) or "",
-            }
+
+def now_rounded(now: datetime | None = None) -> time:
+    """The current Swiss local time rounded down to 5 minutes (the default "Depart at")."""
+    now = now or datetime.now(TZ)
+    return time(now.hour, now.minute - now.minute % 5)
+
+
+def today_ch() -> date:
+    """Today's date in Switzerland (the minimum travel date)."""
+    return datetime.now(TZ).date()
+
+
+def parse_hhmm(value: str | None) -> time | None:
+    """'07:15' -> time(7, 15); None for a missing or invalid value."""
+    try:
+        hour, minute = (value or "").split(":")
+        return time(int(hour), int(minute))
+    except ValueError:
+        return None
+
+
+def parse_date(value: str | None, today: date) -> tuple[date, bool]:
+    """ISO date of the query parameter, clamped to today. Output: (date, clamped), clamped
+    True if the link's date was in the past. Missing / invalid -> (today, False)."""
+    try:
+        day = date.fromisoformat(value or "")
+    except ValueError:
+        return today, False
+    return (today, True) if day < today else (day, False)
+
+
+def shift_time(hhmm: str | None, hours: int) -> str:
+    """'07:15' shifted by `hours` (Earlier / Later), clamped to 00:00..23:59 of the same day."""
+    t = parse_hhmm(hhmm) or time(0, 0)
+    minutes = min(max(t.hour * 60 + t.minute + 60 * hours, 0), 23 * 60 + 59)
+    return f"{minutes // 60:02d}:{minutes % 60:02d}"
+
+
+def _e(value) -> str:
+    """HTML-escaped text ('' for None)."""
+    return "" if value is None else html.escape(str(value), quote=True)
+
+
+def line_chip(line: dict) -> str:
+    """A line chip: long distance filled dark, regional outlined (shape, not hue, tells them
+    apart; the label is always shown)."""
+    long = line.get("kind") == "long"
+    kind, title = ("long", "long-distance train") if long else ("regional", "regional train")
+    return f'<span class="tp-chip tp-chip-{kind}" title="{title}">{_e(line["label"])}</span>'
+
+
+def line_chips(lines: list[dict]) -> str:
+    """Line chips joined by '›' (S52 › IR16)."""
+    sep = '<span class="tp-sep" aria-hidden="true">›</span>'
+    return sep.join(line_chip(g) for g in lines)
+
+
+def verdict_chip(verdict: dict | None, big: bool = False) -> str:
+    """The verdict chip ({word, label, color} or None = grey "No verdict"); colours by word
+    from VERDICT_STYLE, the label is always written."""
+    word = verdict.get("word") if verdict else None
+    label = verdict.get("label") if verdict else NO_VERDICT
+    bg, fg = VERDICT_STYLE.get(word, VERDICT_STYLE[None])
+    size = " tp-verdict-big" if big else ""
+    return f'<span class="tp-verdict{size}" style="background:{bg};color:{fg}">{_e(label)}</span>'
+
+
+def hero_html() -> str:
+    """Screen 1 heading."""
+    return (
+        f'<div class="tp"><div class="tp-h1" role="heading" aria-level="1">{_e(TITLE)}</div>'
+        f'<div class="tp-sub">{_e(INTRO)}</div></div>'
+    )
+
+
+def list_header_html(vm: dict) -> str:
+    """Results header: the list view model's header and day_note."""
+    return (
+        f'<div class="tp"><div class="tp-h2" role="heading" aria-level="2">{_e(vm["header"])}'
+        f'</div><div class="tp-sub">{_e(vm["day_note"])}</div></div>'
+    )
+
+
+def card_html(card: dict) -> str:
+    """One connection card (the HTML part; the pick button is a Streamlit widget below it).
+    Shows dep → arr, verdict chip and caption, line chips, duration · changes, change text."""
+    meta = " · ".join(_e(x) for x in (card.get("duration"), card.get("changes")) if x)
+    change = card.get("change_text")
+    change_html = f'<div class="tp-conn-change">{_e(change)}</div>' if change else ""
+    return (
+        '<div class="tp tp-conn"><div class="tp-conn-top">'
+        f'<div class="tp-conn-times"><span class="tp-time">{_e(card["dep"])}</span>'
+        '<span class="tp-time-line"><span class="tp-sr"> to </span></span>'
+        f'<span class="tp-time">{_e(card["arr"])}</span></div>'
+        f'<div class="tp-conn-verdict">{verdict_chip(card.get("verdict"))}'
+        f'<div class="tp-vcap">{_e(card.get("verdict_caption"))}</div></div></div>'
+        f'<div class="tp-conn-meta"><span>{line_chips(card.get("lines", []))}</span>'
+        f'<span class="tp-dur">{meta}</span></div>{change_html}</div>'
+    )
+
+
+def footer_html(text: str) -> str:
+    """The data / limits footer of the view model."""
+    return f'<div class="tp tp-footer">{_e(text)}</div>'
+
+
+def note_html(text: str) -> str:
+    """A plain note in the planner's style (e.g. the empty list note)."""
+    return f'<div class="tp tp-card">{_e(text)}</div>'
+
+
+def verdict_card_html(vm: dict) -> str:
+    """Verdict card: big chip, headline, and plan B line or the no-verdict reason."""
+    extra = ""
+    if vm.get("verdict") is None and vm.get("no_verdict_reason"):
+        extra = f'<div class="tp-planb">{_e(vm["no_verdict_reason"])}</div>'
+    elif vm.get("plan_b_line"):
+        extra = (
+            f'<div class="tp-planb"><span class="tp-tag">Plan B</span>{_e(vm["plan_b_line"])}</div>'
         )
-    return rows
+    return (
+        f'<section class="tp-card" aria-label="Verdict"><div class="tp-verdict-row">'
+        f"{verdict_chip(vm.get('verdict'), big=True)}"
+        f'<div class="tp-vhead">{_e(vm.get("verdict_headline"))}</div></div>{extra}</section>'
+    )
+
+
+def _timeline_row(kind: str, time_text: str, body: str, dot: bool = True) -> str:
+    dot_html = '<span class="tp-dot"></span>' if dot else ""
+    return (
+        f'<div class="tp-tl-row tp-tl-{kind}" role="listitem">'
+        f'<span class="tp-tl-time">{_e(time_text)}</span>'
+        f'<span class="tp-tl-rail" aria-hidden="true">{dot_html}</span>'
+        f'<div class="tp-tl-body">{body}</div></div>'
+    )
+
+
+def timeline_html(vm: dict) -> str:
+    """Journey timeline: time column, rail with dots, stop, line chip and detail; the change
+    box (light blue) right after the arrival at the change station; the track note below."""
+    rows = []
+    box = vm.get("change_box")
+    entries = vm.get("timeline", [])
+    after = next((i for i, t in enumerate(entries) if t.get("kind") == "arrive"), 0)
+    for i, t in enumerate(entries):
+        chip = line_chip(t["line"]) if t.get("line") else ""
+        detail = f"{chip}<span>{_e(t.get('detail'))}</span>" if chip or t.get("detail") else ""
+        body = f'<div class="tp-tl-stop">{_e(t["stop"])}</div>'
+        if detail:
+            body += f'<div class="tp-tl-detail">{detail}</div>'
+        rows.append(_timeline_row(t.get("kind", "depart"), t["time"], body))
+        if box and i == after:
+            change = (
+                f'<div class="tp-change"><div class="tp-change-title">{_e(box["title"])}</div>'
+                f'<div class="tp-change-text">{_e(box.get("text"))}</div></div>'
+            )
+            rows.append(_timeline_row("walk", "", change, dot=False))
+    note = f'<div class="tp-note">{_e(vm["track_note"])}</div>' if vm.get("track_note") else ""
+    return (
+        '<section class="tp-card" aria-label="Your journey">'
+        '<div class="tp-h3" role="heading" aria-level="2">Your journey</div>'
+        f'<div class="tp-tl" role="list">{"".join(rows)}</div>{note}</section>'
+    )
+
+
+def bars_html(block: dict, what_if: bool = False) -> str:
+    """Feeder card (bars coloured by tone) or what-if card (blue bars): title, subtitle,
+    one row per entry with label, count text and a bar of width `share`, note."""
+    rows = []
+    for r in block.get("rows", []):
+        color = WHAT_IF_COLOR if what_if else TONE_COLOR.get(r.get("tone"), "#5C5F66")
+        width = f"{100 * max(0.0, min(1.0, float(r['share']))):.1f}%"
+        rows.append(
+            f'<div class="tp-bar-row"><div class="tp-bar-text"><span>{_e(r["label"])}</span>'
+            f'<span class="tp-count">{_e(r["count_text"])}</span></div>'
+            f'<div class="tp-bar-track" aria-hidden="true"><div class="tp-bar-fill" '
+            f'style="width:{width};background:{color}"></div></div></div>'
+        )
+    note = f'<div class="tp-note">{_e(block["note"])}</div>' if block.get("note") else ""
+    sub = f'<div class="tp-sub">{_e(block["subtitle"])}</div>' if block.get("subtitle") else ""
+    return (
+        f'<section class="tp-card" aria-label="{_e(block["title"])}">'
+        f'<div class="tp-h3" role="heading" aria-level="2">{_e(block["title"])}</div>{sub}'
+        f'<div class="tp-bars">{"".join(rows)}</div>{note}</section>'
+    )
+
+
+def arrival_html(block: dict) -> str:
+    """Arrival card (information only)."""
+    note = f'<div class="tp-note">{_e(block["note"])}</div>' if block.get("note") else ""
+    return (
+        f'<section class="tp-card" aria-label="{_e(block["title"])}">'
+        f'<div class="tp-h3" role="heading" aria-level="2">{_e(block["title"])}</div>'
+        f'<div class="tp-sub">{_e(block.get("text"))}</div>{note}</section>'
+    )
+
+
+def detail_html(vm: dict) -> str:
+    """Screen 2 above the Why entries: title, subtitle, verdict card, and the two columns
+    (timeline | feeder, what-if, arrival), one column on narrow screens or if the right
+    column is empty (direct trip without arrival card)."""
+    right = []
+    if vm.get("feeder"):
+        right.append(bars_html(vm["feeder"]))
+    if vm.get("what_if"):
+        right.append(bars_html(vm["what_if"], what_if=True))
+    if vm.get("arrival"):
+        right.append(arrival_html(vm["arrival"]))
+    grid = "tp-grid" if right else "tp-grid tp-grid-one"
+    right_col = f'<div class="tp-col">{"".join(right)}</div>' if right else ""
+    return (
+        '<div class="tp tp-detail"><div>'
+        f'<div class="tp-h2" role="heading" aria-level="1">{_e(vm["title"])}</div>'
+        f'<div class="tp-sub">{_e(vm.get("subtitle"))}</div></div>'
+        f"{verdict_card_html(vm)}"
+        f'<div class="{grid}"><div class="tp-col">{timeline_html(vm)}</div>{right_col}</div>'
+        "</div>"
+    )
 
 
 def explanation_blocks(e: dict) -> list[tuple[str, str]]:
@@ -127,8 +499,8 @@ def day_table(days: list[dict]) -> pd.DataFrame:
 
 
 def has_multi_stop_runs(arrivals: pd.DataFrame) -> bool:
-    """True if some run (journey on one day) calls at two or more stops, which the exact
-    trip needs (the synthetic sample has single hub arrivals only)."""
+    """True if some run (journey on one day) calls at two or more stops, which the journey
+    planner needs (the synthetic sample has single hub arrivals only)."""
     if arrivals.empty:
         return False
     stops = arrivals.groupby(["operating_day", "journey_id"])["stop_name"].nunique()
@@ -145,201 +517,232 @@ def missing_table_notes(data: AppData) -> list[str]:
     return notes
 
 
-# ------------------------------------------------------------------ Streamlit
+def find_check(checks: list, cards: list[dict], key: str):
+    """The ConnectionCheck of the card with this key: by itinerary key, else by the card's
+    position (cards are one per check, in order). None if the key is not in the list."""
+    for c in checks:
+        if getattr(getattr(c, "itinerary", None), "key", None) == key:
+            return c
+    keys = [card["key"] for card in cards]
+    if key in keys and len(checks) == len(cards):
+        return checks[keys.index(key)]
+    return None
 
 
-def _param(name: str, default: str | None = None) -> str | None:
-    return st.query_params.get(name, default)
+# ------------------------------------------------------------------ state (query params)
 
 
-def _hhmm(value: str | None, default: time) -> time:
-    try:
-        hour, minute = (value or "").split(":")
-        return time(int(hour), int(minute))
-    except ValueError:
-        return default
+def _drop_param(name: str) -> None:
+    if name in st.query_params:
+        del st.query_params[name]
 
 
-def _stop_box(label: str, options: list[str], value: str, key: str) -> str:
-    opts = options if value in options or not value else [value, *options]
-    index = opts.index(value) if value in opts else None
-    chosen = st.selectbox(
-        label, opts, index=index, key=key, accept_new_options=True,
-        placeholder="Type a stop name",
-    )  # fmt: skip
-    return chosen or ""
+def _init_widgets(today: date) -> None:
+    """Widget values from the query parameters (or defaults) unless the session has them."""
+    ss, p = st.session_state, st.query_params
+    if "trip_from" not in ss:
+        ss["trip_from"] = p.get("from", "")
+    if "trip_to" not in ss:
+        ss["trip_to"] = p.get("to", "")
+    if "trip_date" not in ss or ss["trip_date"] is None or ss["trip_date"] < today:
+        ss["trip_date"] = parse_date(p.get("date"), today)[0]
+    if "trip_time" not in ss or ss["trip_time"] is None:
+        ss["trip_time"] = parse_hhmm(p.get("time")) or now_rounded()
 
 
-@st.cache_resource(show_spinner=False, max_entries=4)
-def _stops(_data: AppData, sample: bool) -> list[str]:
-    return stop_names(_data)
+def _swap() -> None:
+    ss = st.session_state
+    ss["trip_from"], ss["trip_to"] = ss.get("trip_to", ""), ss.get("trip_from", "")
 
 
-def _form(data: AppData, days: dict[str, str]) -> dict:
-    """Sidebar inputs of the exact trip (raw, unresolved)."""
-    hubs = list(data.config["connections"]["hubs"])
-    with st.sidebar:
-        st.header("Your trip")
-        names = _stops(data, data.sample)
-        origin = _stop_box("From", names, _param("from", "Bern Bümpliz Nord"), "trip_from")
-        dest = _stop_box("To", names, _param("to", "Zürich HB"), "trip_to")
-        changes = [*hubs, NO_CHANGE]
-        change = _param("change", "Bern")
-        change = st.selectbox(
-            "Change at", changes, index=changes.index(change) if change in changes else 0,
-            format_func=lambda h: "no change (direct train)" if h == NO_CHANGE else h,
-            key="trip_change",
-        )  # fmt: skip
-        keys = list(days)
-        day = _param("day", "weekday")
-        day = st.selectbox(
-            "Days", keys, index=keys.index(day) if day in keys else 0, format_func=days.get,
-            key="trip_day",
-        )  # fmt: skip
-        dep_from = st.time_input(
-            "Leave between", _hhmm(_param("dep_from"), time(7, 0)), step=300, key="trip_dep_from"
-        )
-        dep_to = st.time_input(
-            "and", _hhmm(_param("dep_to"), time(8, 0)), step=300, key="trip_dep_to"
-        )
-        try:
-            mine = float(_param("my_change") or "nan")
-        except ValueError:
-            mine = float("nan")
-        if not 0.5 <= mine <= 30.0:  # outside the input's range (or NaN): official minimum
-            mine = float("nan")
-        my_change = st.number_input(
-            "I need … min to change (empty: official minimum)", min_value=0.5, max_value=30.0,
-            value=None if math.isnan(mine) else mine, step=0.5, key="trip_my_change",
-        )  # fmt: skip
+def _submit() -> None:
+    ss = st.session_state
+    st.query_params["view"] = "trip"
+    st.query_params["from"] = (ss.get("trip_from") or "").strip()
+    st.query_params["to"] = (ss.get("trip_to") or "").strip()
+    st.query_params["date"] = ss["trip_date"].isoformat()
+    st.query_params["time"] = ss["trip_time"].strftime("%H:%M")
+    _drop_param("pick")
+
+
+def _shift(hours: int) -> None:
+    new = shift_time(st.query_params.get("time"), hours)
+    st.query_params["time"] = new
+    st.session_state["trip_time"] = parse_hhmm(new)
+    _drop_param("pick")
+
+
+def _pick(key: str) -> None:
+    st.query_params["view"] = "trip"
+    st.query_params["pick"] = key
+
+
+def _back() -> None:
+    _drop_param("pick")
+
+
+def _submitted(today: date) -> dict | None:
+    """The searched trip from the query parameters, None before the first search."""
+    p = st.query_params
+    if "from" not in p and "to" not in p:
+        return None
+    day, clamped = parse_date(p.get("date"), today)
+    t = parse_hhmm(p.get("time")) or now_rounded()
     return {
-        "origin": origin,
-        "destination": dest,
-        "change_at": None if change == NO_CHANGE else change,
-        "weekday_group": day,
-        "depart_from": dep_from.strftime("%H:%M"),
-        "depart_to": dep_to.strftime("%H:%M"),
-        "my_change_min": my_change,
+        "origin": (p.get("from") or "").strip(),
+        "destination": (p.get("to") or "").strip(),
+        "travel_date": day,
+        "depart_after": t.strftime("%H:%M"),
+        "clamped": clamped,
     }
 
 
-def _resolve(raw: dict, data: AppData) -> dict | None:
-    """Origin and destination resolved by `itinerary.find_stop`; shows the message and
-    returns None on no / ambiguous match."""
-    out = dict(raw)
-    for field, label in (("origin", "From"), ("destination", "To")):
-        typed = (raw[field] or "").strip()
-        if not typed:
-            st.write(f"{label}: enter a stop name.")
-            return None
-        try:
-            out[field] = itin.find_stop(typed, data.arrivals)
-        except ValueError as err:
-            st.error(f"{label}: {err}")
-            return None
-        if out[field] != typed:
-            st.caption(f"{label}: “{typed}” is {out[field]}.")
-    return out
+# ------------------------------------------------------------------ planner calls (cached)
 
 
-@st.cache_resource(show_spinner="Finding your trains …", max_entries=16)
-def _itineraries(_data: AppData, sample: bool, question_json: str) -> list[Itinerary]:
-    q = TripQuestion.model_validate_json(question_json)
+@st.cache_resource(show_spinner="Finding your connections …", max_entries=16)
+def _search(_data: AppData, sample: bool, query_json: str) -> tuple[list, dict]:
+    q = planner.PlannerQuery.model_validate_json(query_json)
     connections, config = app_config(_data)
-    return itin.find_itineraries(q, _data.arrivals, connections, config)
+    checks = planner.search(
+        q, _data.arrivals, connections, _data.vocab, config, _data.hub_trips, _data.hub_tracks
+    )
+    return checks, planner.list_view_model(q, checks)
 
 
-@st.cache_resource(show_spinner="Replaying your trip on every day …", max_entries=16)
-def _view_model(_data: AppData, sample: bool, question_json: str, itinerary_json: str) -> dict:
-    q = TripQuestion.model_validate_json(question_json)
-    it = Itinerary.model_validate_json(itinerary_json)
-    connections, config = app_config(_data)
-    days = itin.replay(it, q, _data.arrivals, connections, config, _data.hub_trips)
-    pb = itin.plan_b(it, q, _data.arrivals, connections, config, _data.hub_tracks)
-    tracks = None
-    if _data.hub_tracks is not None:
-        tracks = itin.planned_tracks(it, days, _data.hub_tracks)
-    ans = ta.trip_answer(q, it, days, _data.vocab, config, plan_b=pb, tracks=tracks)
-    return ta.trip_view_model(ans)
+@st.cache_resource(show_spinner="Checking this connection on every day …", max_entries=32)
+def _detail(_data: AppData, sample: bool, query_json: str, key: str) -> dict | None:
+    checks, vm = _search(_data, sample, query_json)
+    check = find_check(checks, vm["cards"], key)
+    if check is None:
+        return None
+    return planner.detail_view_model(planner.PlannerQuery.model_validate_json(query_json), check)
 
 
-def _answer_card(vm: dict, badge: Callable[[str, str], str]) -> None:
-    st.markdown(badge(vm["decision"]["label"], vm["decision"]["color"]), unsafe_allow_html=True)
-    st.caption(vm["question"])
-    for line in vm["itinerary"]:
-        st.caption(line)
-    if vm["offered_note"]:
-        st.warning(vm["offered_note"])
-    st.subheader("Why")
-    for e in vm["explanations"]:
-        for kind, text in explanation_blocks(e):
-            if kind == "caption":
-                st.caption(text)
-            else:
-                st.markdown(text, unsafe_allow_html=kind == "html")
-    if vm["plan_b_text"]:
-        st.markdown(f"**Plan B:** {vm['plan_b_text']}")
-    if vm["tracks_text"]:
-        st.caption(vm["tracks_text"])
-    st.markdown("**Day by day**")
-    st.dataframe(day_table(vm["days"]), hide_index=True)
-    if vm["skipped_note"]:
-        st.caption(vm["skipped_note"])
-    st.divider()
-    st.caption(vm["footer"])
+# ------------------------------------------------------------------ Streamlit screens
 
 
-def render(data: AppData, badge: Callable[[str, str], str], days: dict[str, str]) -> None:
-    """Draw the "Exact trip" view: sidebar form, step 1 (combinations), step 2 (answer).
+def _search_card(data: AppData, today: date) -> None:
+    st.markdown(hero_html(), unsafe_allow_html=True)
+    with st.container(key="trip_search"):
+        c1, c2, c3 = st.columns([5, 1.6, 5], vertical_alignment="bottom")
+        c1.text_input("From", key="trip_from", placeholder="e.g. Bern Bümpliz Nord")
+        c2.button("⇄ Swap", key="trip_swap", on_click=_swap, help="Swap From and To",
+                  width="stretch")  # fmt: skip
+        c3.text_input("To", key="trip_to", placeholder="e.g. Zürich HB")
+        d1, d2, d3 = st.columns([4, 4, 3], vertical_alignment="bottom")
+        d1.date_input("Travel date", key="trip_date", min_value=today, format="DD.MM.YYYY")
+        d2.time_input("Depart at", key="trip_time", step=300)
+        d3.button("Search", key="trip_go", type="primary", on_click=_submit, width="stretch")
+        st.caption(search_caption(list(data.config["connections"]["hubs"])))
 
-    Inputs: the loaded AppData, the app's badge HTML function (label, color) and the
-    weekday-group labels of the app. Output: none (Streamlit elements)."""
-    raw = _form(data, days)
-    st.subheader("Exact trip")
-    st.caption(SCOPE_NOTE)
+
+def _results(vm: dict) -> None:
+    st.markdown(list_header_html(vm), unsafe_allow_html=True)
+    with st.container(key="trip_nav"):
+        left, right = st.columns(2)
+        left.button("‹ Earlier", key="trip_earlier", on_click=_shift, args=(-1,), width="stretch")
+        right.button("Later ›", key="trip_later", on_click=_shift, args=(1,), width="stretch")
+    if not vm["cards"]:
+        st.markdown(note_html(vm.get("empty_note") or EMPTY_NOTE), unsafe_allow_html=True)
+    for i, card in enumerate(vm["cards"]):
+        with st.container(key=f"tripcard_{i}"):
+            st.markdown(card_html(card), unsafe_allow_html=True)
+            st.button(
+                f"Check {card['dep']} → {card['arr']}", key=f"trip_pick_{i}", on_click=_pick,
+                args=(card["key"],), width="stretch",
+            )  # fmt: skip
+    st.markdown(footer_html(vm["footer"]), unsafe_allow_html=True)
+
+
+def _detail_page(vm: dict) -> None:
+    st.button("‹ All connections", key="trip_back", type="tertiary", on_click=_back)
+    st.markdown(detail_html(vm), unsafe_allow_html=True)
+    if vm.get("why"):
+        with st.container(key="trip_why"):
+            st.markdown(
+                '<div class="tp"><div class="tp-h3" role="heading" aria-level="2">Why</div></div>',
+                unsafe_allow_html=True,
+            )
+            for e in vm["why"]:
+                for kind, text in explanation_blocks(e):
+                    if kind == "caption":
+                        st.caption(text)
+                    else:
+                        st.markdown(text, unsafe_allow_html=kind == "html")
+    if vm.get("days"):
+        with st.expander("Day by day"):
+            st.dataframe(day_table(vm["days"]), hide_index=True)
+    st.markdown(footer_html(vm["footer"]), unsafe_allow_html=True)
+
+
+def _blocked(data: AppData) -> list[tuple[str, str]]:
+    """(kind, text) notes that stop the search: missing official times, sample data."""
     if data.official_config is None:
-        if data.official_problem:
-            st.warning(data.official_problem)
-        st.write(NO_OFFICIAL_NOTE)
-        return
+        notes = [("warning", data.official_problem)] if data.official_problem else []
+        return notes + [("write", NO_OFFICIAL_NOTE)]
     if data.sample and not has_multi_stop_runs(data.arrivals):
-        st.info(SAMPLE_NOTE)
-        return
-    for note in missing_table_notes(data):
-        st.caption(note)
-    try:
-        resolved = _resolve(raw, data)
-        if resolved is None:
+        return [("info", SAMPLE_NOTE)]
+    return []
+
+
+def _show(kind: str, text: str) -> None:
+    {"warning": st.warning, "info": st.info, "error": st.error, "caption": st.caption}.get(
+        kind, st.write
+    )(text)
+
+
+def render(data: AppData) -> None:
+    """Draw the journey-planner view: search card and connection list (screen 1), or the
+    "Will I make this connection?" page of the picked card (screen 2).
+
+    Input: the loaded AppData. Output: none (Streamlit elements). State: query parameters
+    view, from, to, date, time, pick (see the module docstring)."""
+    st.markdown(CSS, unsafe_allow_html=True)
+    today = today_ch()
+    _init_widgets(today)
+    sub = _submitted(today)
+    blocked = _blocked(data)
+    notes: list[tuple[str, str]] = []
+    result = None
+    query_json = None
+    if sub is not None and not blocked:
+        if not sub["origin"] or not sub["destination"]:
+            notes.append(("write", ENTER_STOPS_NOTE))
+        else:
+            cfg = data.config.get("exact_trip", {})
+            query = planner.PlannerQuery(
+                origin=sub["origin"], destination=sub["destination"],
+                travel_date=sub["travel_date"], depart_after=sub["depart_after"],
+                max_results=int(cfg.get("max_results", 6)),
+            )  # fmt: skip
+            query_json = query.model_dump_json()
+            try:
+                result = _search(data, data.sample, query_json)
+            except NotImplementedError:
+                notes.append(("info", NOT_READY_NOTE))
+            except ValueError as err:  # unknown / ambiguous stop (find_stop), bad query
+                notes.append(("error", str(err)))
+    with st.container(key=CONTAINER):
+        pick = st.query_params.get("pick")
+        if result is not None and pick:
+            try:
+                detail = _detail(data, data.sample, query_json, pick)
+            except NotImplementedError:
+                detail = None
+                notes.append(("info", NOT_READY_NOTE))
+            if detail is not None:
+                _detail_page(detail)
+                return
+            if not notes:
+                notes.append(("caption", PICK_GONE_NOTE))
+        _search_card(data, today)
+        for kind, text in blocked + notes:
+            _show(kind, text)
+        if blocked or result is None:
             return
-        try:
-            question = TripQuestion(**resolved)
-        except ValidationError as err:
-            for e in err.errors():
-                st.error(str(e["msg"]).removeprefix("Value error, "))
-            return
-        its = _itineraries(data, data.sample, question.model_dump_json())
-        st.markdown("**1 · Train combinations**")
-        if not its:
-            st.write("No train combination found for this trip and time window.")
-            if data.sample:
-                st.info(SAMPLE_NOTE)
-            return
-        st.dataframe(pd.DataFrame(itinerary_rows(its)), hide_index=True)
-        by_key = {it.key: it for it in its}
-        keys = list(by_key)
-        want = _param("trip")
-        pick = st.selectbox(
-            "Your trains", keys, index=keys.index(want) if want in keys else 0,
-            format_func=lambda k: itinerary_label(by_key[k]), key="trip_pick",
-        )  # fmt: skip
-        st.markdown("**2 · Your answer**")
-        vm = _view_model(
-            data, data.sample, question.model_dump_json(), by_key[pick].model_dump_json()
-        )
-    except NotImplementedError:
-        st.info(NOT_READY_NOTE)
-        return
-    except ValueError as err:  # includes engine.NoDataError: no counted day
-        st.write(f"Not enough data to answer: {err}")
-        return
-    _answer_card(vm, badge)
+        if sub["clamped"]:
+            st.caption(PAST_DATE_NOTE)
+        for note in missing_table_notes(data):
+            st.caption(note)
+        _results(result[1])

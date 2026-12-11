@@ -5,8 +5,9 @@
 
 Query parameters preset a question and the view, e.g.
     ?hub=Olten&arr_line=S3&time_band=midday&day=all&margin=4&view=answer
-The "Exact trip" view (?view=trip, app/trip_view.py, D-035) answers for one concrete trip
-with at most one change at a hub, e.g. Bern Bümpliz Nord -> Bern -> Zürich HB.
+The "Exact trip" view (?view=trip, app/trip_view.py, D-036) is a journey planner: From, To,
+travel date and depart-at time give a list of connections, each with a verdict on its change
+(e.g. Bern Bümpliz Nord -> Zürich HB with a change at Bern).
 All texts and numbers come from the Answer via `assistant.render` (pure, tested); no LLM is
 called at runtime.
 """
@@ -215,8 +216,7 @@ def _chatbot_view(data: AppData, q: Question) -> None:
 def main() -> None:
     args = _args()
     st.set_page_config(page_title="Swiss public-transport assistant", layout="wide")
-    st.title("Is my connection reliable?")
-    st.caption("Swiss public-transport assistant · explanations from fuzzy linguistic summaries")
+    head = st.container()  # the title depends on the view (the journey planner has its own)
     data = _data(args.sample)
     if data.sample:
         st.warning("Synthetic sample data (test fixture), not real measurements.")
@@ -230,8 +230,11 @@ def main() -> None:
         horizontal=True,
         label_visibility="collapsed",
     )
-    if choice == "trip":  # own form and answer (D-035, UC-089)
-        trip_view.render(data, _badge, DAYS)
+    if choice != "trip":
+        head.title("Is my connection reliable?")
+    head.caption("Swiss public-transport assistant · explanations from fuzzy linguistic summaries")
+    if choice == "trip":  # journey planner with its own search card and heading (D-036, UC-091)
+        trip_view.render(data)
         return
     q, problem = _form(data)
     if q is None:

@@ -66,40 +66,68 @@ green = true, amber = partly true, red = not supported by the data. Grey = the c
 be checked against the data (e.g. a cause such as "because of construction work"). The
 prototype never calls a language model itself. Without a cached answer, the view says so.
 
-## 5. Exact trip
+## 5. Exact trip (journey planner)
 
-Select **Exact trip** in the view selector (or open the app with `?view=trip`). It answers
-*How reliable is my own trip, with my own trains?*, for example Bern Bümpliz Nord → Bern →
-Zürich HB on weekdays, leaving between 07:00 and 08:00.
+Select **Exact trip** in the view selector (or open the app with `?view=trip`). It works like
+a journey planner and answers *Will I make my connection?* for your own trains, for example
+Bern Bümpliz Nord → Zürich HB on a weekday from 07:15. It works on a phone (390 px wide) and on
+a desktop screen; on a phone the fields and cards are shown one below the other.
 
-| Field (left sidebar) | Meaning |
+**Screen 1: search and connections.** The search card is in the main area (not the sidebar).
+
+| Field | Meaning |
 |---|---|
-| From / To | Your stops. Type a name or pick a suggestion; "Bumpliz Nord" is found as "Bern Bümpliz Nord". If no stop or several stops match, the view says so. |
-| Change at | Zürich HB, Bern or Olten, or "no change" for a direct train. You name the change station; the assistant does not search routes. |
-| Days | Weekdays, Mondays, Fridays, weekends or all days. |
-| Leave between … and | The window for your departure at your origin. |
-| I need … min to change | Optional: the minutes you need to change. Empty = the official minimum transfer time of that change. |
+| From / To | Your stops, typed as you know them; "Bumpliz Nord" is found as "Bern Bümpliz Nord". If no stop or several stops match, the view says so. **⇄ Swap** exchanges From and To. |
+| Travel date | Today or later (default today). Only the kind of day is used: weekday or weekend. |
+| Depart at | Connections leaving your origin at or after this time (default: now, rounded down to 5 minutes). |
+| Search | Shows the connections. Changing a field does nothing until you press Search. |
 
-1. **Train combinations**: every combination of trains found in the October 2026 data, with
-   departure, planned time to change, arrival and the number of days it ran. A combination
-   the timetable does not offer is still listed but flagged, e.g. "not offered by the
-   timetable: below the official minimum of 6 min (you have 5 min)".
-2. **Your answer** for the combination you pick: the decision badge (*Safe*, *At risk*,
-   *Risky*; it is based on how often you arrive late at your destination), the "Why"
-   sentences with truth bar and evidence line as in the answer view, the plan B ("If you miss
-   the IC1, the IR16 leaves 5 min later, arrives 08:54, +26 min"), the planned tracks at the
-   change station, a day-by-day table and a note on days that were skipped (e.g. a train the
-   timetable did not run that day, or ran at other times).
+The assistant finds the change station itself (direct, or one change at Zürich HB, Bern or
+Olten) and lists only connections the timetable offers. Each card shows departure → arrival,
+the line chips (regional lines outlined, long-distance lines filled dark), duration and number
+of changes, the change ("Change at Bern · 10 min (official minimum 6) · planned track 13 →
+12") and the verdict chip on the right with a short caption:
+
+- **Safe**, **At risk**, **Risky**: the verdict on the *change*, from past runs of the same
+  trains at the same planned times on the same kind of day ("made the change on 20 of 20
+  weekdays").
+- **No verdict** (grey): fewer than 10 days of history; the caption says how many
+  ("only 3 Saturdays of history (minimum 10)").
+
+**‹ Earlier** / **Later ›** move the departure time by one hour. **Check 07:19 → 08:54** opens
+the connection.
+
+**Screen 2: Will I make this connection?** **‹ All connections** goes back to the same list.
+
+- The verdict card: the verdict chip, one sentence ("You made this change on 20 of 20
+  weekdays in October.") and the plan B if you do miss it (next train you can catch, its
+  planned track and how much later you arrive), or why there is no verdict.
+- **Your journey**: a timeline with times, stops and lines; the light-blue box is the change
+  ("Change at Bern · 10 min", the official minimum and the minutes to spare, planned tracks).
+- **How late was your feeder train at the change station?**: bars for "on time or up to 2 min
+  late", "2 to … min late" and "more than your spare minutes", each with its number of days.
+- **What if your feeder train is late?**: on how many of the same days you would still have
+  caught the connecting train, given how late it really left.
+- **Arrival**: how late you arrived at your destination, for information; the verdict is
+  about the change.
+- **Why**: the sentences behind the verdict, with truth bar and evidence line as in the answer
+  view; **Day by day** opens the table of all counted days.
+
+**Sharing a screen.** The address bar holds the search and the picked connection, e.g.
+`?view=trip&from=Bern Bümpliz Nord&to=Zürich HB&date=2026-12-18&time=07:15&pick=…`; opening
+that link shows the same screen. A date in the past is moved to today.
 
 **Planned tracks are planned.** They come from the published timetable. The measured data
 have no platform for trains, so the assistant never tells you the actual platform; check the
 station display.
 
-**What it does not do**: at most one change, and only at the three study hubs; no
-route search; rail only; October 2026 only; a trip cannot start at a train's first stop. The
-view needs the official transfer times; without them it shows a warning and does not answer.
-Without the timetable's hub trips or the planned tracks, a caption says what is missing. On
-the synthetic sample data (`--sample`) the view only explains that the sample holds no trip.
+**What it does not do**: at most one change, and only at the three study hubs; rail only. The
+list comes from the October 2026 runs of that kind of day, not yet from the timetable of your
+travel date. The view needs the official transfer times; without them it shows a warning and
+does not search. Without the timetable's hub trips or the planned tracks, a caption says what
+is missing. On the synthetic sample data (`--sample`) the view only explains that the sample
+holds no trip. Until the connection search of the backend is installed, the view says that it
+is not available yet.
 
 ## Footer
 
