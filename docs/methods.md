@@ -714,6 +714,72 @@ HUB_TRACKS (UC-086) by hub, day and train number (HRDF numbers are zero-padded),
 the row whose HRDF time equals the leg's planned time at the hub; the most frequent track per
 leg over the counted days, `varies` if it differs. Always the *planned* track (D-035 (8)).
 
+### 5.4 Exact trip (app only, D-035): verdict and sentences (UC-088)
+
+App only (UC-088, `assistant/trip_answer.py`); not part of the paper, the hypotheses, the
+invariants or results/. Input: the days of one itinerary replayed by UC-087
+(`DayReplay`: status, slack at the change, arrival delay at the destination). Same
+vocabulary, decision sets, core quantifiers and evidence check as §5 and §5.1; no new
+parameter.
+
+**Counted days.** Only days with status made / missed_plan_b / missed_no_plan_b enter; not
+planned, timetable changed and no-data days are skipped and shown (`skipped_note`). No
+counted day → `NoDataError`.
+
+**Inputs** (n = counted days; shares by the fuzzy proportion of §2):
+
+- p_miss = mean over the n days of μ_missed(slack_min) (`connection_slack_minutes:missed`);
+  a cancelled leg, or a missed day without slack, is 1; a made day without slack is 0.
+  None for a direct trip (no change).
+- p_late = mean over the n_late counted days with an arrival delay of
+  max(μ_late, μ_very_late)(arrival_delay_min) (`arrival_delay_minutes`): fully late from
+  5 min, partly from 3 min. Days without an arrival delay (no later train found) are left
+  out and named in the count sentence; none at all → `NoDataError`.
+
+**Verdict** (D-035 (7), arrival-based, decided by the PM on 11 Dec 2026): decision =
+`engine.decide(p_late)` on the decision sets of §5 (ties → the more cautious word). p_miss
+never sets the verdict but is always explained, so a change that is often missed but cheap to
+miss (the next train still arrives on time) can be safe. Judged against the passenger's own
+change time if given (`judged_against = own`), else the official T_pair (§5.2).
+
+**"Why" sentences**, in this order (arrival first, it carries the verdict):
+
+1. Arrival, quantified: the core quantifier Q with the highest μ_Q(p_late), shown only if
+   μ_Q(p_late) ≥ β and it passes the H1.1 evidence check (§5.1; `fuzzy/evidence.py`, rows =
+   the n_late days, clusters = operating days, `mining.evidence_ci_level`,
+   `mining.evidence_interval`): "On {few / about half of the / most} {weekdays} you reach
+   {destination} 5 or more minutes late."
+2. Arrival count (always; crisp, no truth badge): "You reached {destination} 5 or more
+   minutes late on {k5} of {n_late} {weekdays}[ (3 to 5 minutes late on {k3} more)][; {m}
+   {weekdays} with no measured arrival are left out]." or, when no day is late at all,
+   "You reached {destination} at most 3 minutes late on all {n_late} {weekdays}."
+   k5 = days with delay ≥ 5, k3 = days with 3 < delay < 5.
+3. Change, quantified: as 1 on p_miss: "On {Q} {weekdays} you miss the change at {hub}."
+4. Change count (always): "You made the change at {hub} on all {n} {weekdays}." or "You
+   missed the change at {hub} on {k} of {n} {weekdays}[ ({c} because a train was
+   cancelled)]" followed by what a miss cost, the largest arrival delay C on a missed day
+   (whole minutes): ", but the next train cost only about C min" (one miss) / "at most about
+   C min" (several) when every miss arrived less than 5 min late; ", and the next train cost
+   C min" / "up to C min" otherwise; ", but the next train still got you to {destination} on
+   time" for C ≤ 0; "; no later train was found on {m} of them" or ", and no later train was
+   found that day / on those days" for missed_no_plan_b days. k = days with status missed_*.
+   A direct trip has no sentences 3 and 4, only "The {line} was cancelled on {c} of {n}
+   {weekdays}." if a counted day was cancelled.
+
+With few counted days the evidence check usually hides sentences 1 and 3 (e.g. p = 0 on 4
+days: the Clopper–Pearson guard gives hi ≈ 0.60), so the count sentences are always shown.
+`verify_trip_answer` recomputes p_miss, p_late, the decision and rebuilds every sentence,
+truth, n and evidence interval from the days (empty list = faithful).
+
+**View** (`trip_view_model`): the plan-B line "If you miss the {line 2}, the {plan-B line}
+leaves {wait} min later, arrives {HH:MM}, +{extra} min."; tracks always as "Planned track:
+arrive on {a}, depart from {d}[ on most days][; plan B {line} from {t}] (planned; the actual
+platform may differ)." because Ist-Daten has no platform ids for trains; a not-offered
+change names the official minimum ("the official minimum transfer time is 6 min, the plan
+leaves 5 min") and what the answer is judged against; skipped days as "{k} day(s) skipped:
+the timetable did not run the {lines} that day / on those days (planned)" (timetable
+change, no data likewise). Every number shown is a field of the TripAnswer.
+
 ## 6. Claim checkers (UC-042)
 
 Implementation: `urban_computing.llm.checkers.check(claim, values, vocab, config)` (pure,
