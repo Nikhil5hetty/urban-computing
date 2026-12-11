@@ -27,6 +27,7 @@ Own neutral palette, no operator branding (AGENTS.md §4.8).
 from __future__ import annotations
 
 import html
+import unicodedata
 from datetime import date, datetime, time
 from zoneinfo import ZoneInfo
 
@@ -34,6 +35,7 @@ import pandas as pd
 import streamlit as st
 
 from app.data import AppData, app_config
+from urban_computing.assistant import itinerary as itin
 from urban_computing.assistant import planner
 
 TZ = ZoneInfo("Europe/Zurich")
@@ -68,6 +70,10 @@ PAST_DATE_NOTE = "The travel date in the link is in the past; showing connection
 PICK_GONE_NOTE = "The connection in the link is not in this list; pick one below."
 EMPTY_NOTE = "No connection found for this search. Try another time or day."
 NO_VERDICT = "No verdict"
+STOP_HELP = (
+    "Type to see matching stations ({n} rail stations in the October 2026 data). A name the "
+    "list does not show can still be typed and confirmed with Enter."
+)
 DAY_COLUMNS = {
     "day": "Day",
     "status": "Status",
@@ -577,13 +583,59 @@ def _drop_param(name: str) -> None:
         del st.query_params[name]
 
 
-def _init_widgets(today: date) -> None:
+def stop_names(arrivals: pd.DataFrame) -> list[str]:
+    """The stations the data covers (every rail stop in ARRIVALS), sorted, for the From / To
+    suggestions (UC-096)."""
+    if arrivals.empty:
+        return []
+    return sorted({str(s) for s in arrivals["stop_name"].dropna().unique()})
+
+
+def stop_value(typed: str | None, names: list[str], arrivals: pd.DataFrame) -> str | None:
+    """A From / To value for the dropdown: None if empty, the station's own name if the text
+    resolves to exactly one (`itinerary.find_stop`, e.g. 'Bumpliz Nord' -> 'Bern Bümpliz
+    Nord'), else the text as typed (kept; the search then says why it does not match)."""
+    text = (typed or "").strip()
+    if not text:
+        return None
+    if text in names:
+        return text
+    try:
+        return itin.find_stop(text, arrivals)
+    except ValueError:
+        return text
+
+
+def stop_label(name: str) -> str:
+    """Dropdown label: the station name, plus its spelling without accents when it has any
+    ('Zürich HB (Zurich HB)'), so typing 'zurich' or 'bumpliz' finds it (Streamlit filters
+    on the label and does not fold accents). The value stays the station name."""
+    plain = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode()
+    return name if plain == name else f"{name} ({plain})"
+
+
+@st.cache_resource(show_spinner=False, max_entries=4)
+def _stop_names(_data: AppData, sample: bool) -> list[str]:
+    return stop_names(_data.arrivals)
+
+
+def _resolve_stop(key: str, data: AppData) -> None:
+    """After a name outside the list was typed and confirmed with Enter: show the station it
+    names if exactly one matches ('bumpliz' -> 'Bern Bümpliz Nord'), else keep the text."""
+    ss = st.session_state
+    names = _stop_names(data, data.sample)
+    if ss.get(key) and ss[key] not in names:
+        ss[key] = stop_value(ss[key], names, data.arrivals)
+
+
+def _init_widgets(today: date, data: AppData) -> None:
     """Widget values from the query parameters (or defaults) unless the session has them."""
     ss, p = st.session_state, st.query_params
+    names = _stop_names(data, data.sample)
     if "trip_from" not in ss:
-        ss["trip_from"] = p.get("from", "")
+        ss["trip_from"] = stop_value(p.get("from"), names, data.arrivals)
     if "trip_to" not in ss:
-        ss["trip_to"] = p.get("to", "")
+        ss["trip_to"] = stop_value(p.get("to"), names, data.arrivals)
     if "trip_date" not in ss or ss["trip_date"] is None or ss["trip_date"] < today:
         ss["trip_date"] = parse_date(p.get("date"), today)[0]
     if "trip_time" not in ss or ss["trip_time"] is None:
@@ -592,7 +644,7 @@ def _init_widgets(today: date) -> None:
 
 def _swap() -> None:
     ss = st.session_state
-    ss["trip_from"], ss["trip_to"] = ss.get("trip_to", ""), ss.get("trip_from", "")
+    ss["trip_from"], ss["trip_to"] = ss.get("trip_to"), ss.get("trip_from")
 
 
 def _submit() -> None:
@@ -666,10 +718,15 @@ def _search_card(data: AppData, today: date) -> None:
     st.markdown(hero_html(), unsafe_allow_html=True)
     with st.container(key="trip_search"):
         c1, c2, c3 = st.columns([5, 1.6, 5], vertical_alignment="bottom")
-        c1.text_input("From", key="trip_from", placeholder="e.g. Bern Bümpliz Nord")
+        names = _stop_names(data, data.sample)
+        stop = {"options": names, "index": None, "accept_new_options": True,
+                "format_func": stop_label, "help": STOP_HELP.format(n=len(names))}  # fmt: skip
+        c1.selectbox("From", key="trip_from", placeholder="Type a station, e.g. Bümpliz",
+                     on_change=_resolve_stop, args=("trip_from", data), **stop)  # fmt: skip
         c2.button("⇄ Swap", key="trip_swap", on_click=_swap, help="Swap From and To",
                   width="stretch")  # fmt: skip
-        c3.text_input("To", key="trip_to", placeholder="e.g. Zürich HB")
+        c3.selectbox("To", key="trip_to", placeholder="Type a station, e.g. Zürich HB",
+                     on_change=_resolve_stop, args=("trip_to", data), **stop)  # fmt: skip
         d1, d2, d3 = st.columns([4, 4, 3], vertical_alignment="bottom")
         d1.date_input("Travel date", key="trip_date", min_value=today, format="DD.MM.YYYY")
         d2.time_input("Depart at", key="trip_time", step=300)
@@ -766,7 +823,7 @@ def render(data: AppData) -> None:
     view, from, to, date, time, pick (see the module docstring)."""
     st.markdown(CSS, unsafe_allow_html=True)
     today = today_ch()
-    _init_widgets(today)
+    _init_widgets(today, data)
     sub = _submitted(today)
     blocked = _blocked(data)
     notes: list[tuple[str, str]] = []

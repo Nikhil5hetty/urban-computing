@@ -77,7 +77,7 @@ a desktop screen; on a phone the fields and cards are shown one below the other.
 
 | Field | Meaning |
 |---|---|
-| From / To | Your stops, typed as you know them; "Bumpliz Nord" is found as "Bern Bümpliz Nord". If no stop or several stops match, the view says so. **⇄ Swap** exchanges From and To. |
+| From / To | Start typing and pick a station from the suggestions: all 1,613 rail stations in the October 2026 data. Accents are optional ("zurich hb", "bumpliz"); stations with accents show their plain spelling in brackets. A name not in the list can be typed and confirmed with Enter; it is matched to the station it names ("Bumpliz Nord" → "Bern Bümpliz Nord"). If no stop or several stops match, the view says so. **⇄ Swap** exchanges From and To. |
 | Travel date | Today or later (default today). Only the kind of day is used: weekday or weekend. |
 | Depart at | Connections leaving your origin at or after this time (default: now, rounded down to 5 minutes). |
 | Search | Shows the connections. Changing a field does nothing until you press Search. |

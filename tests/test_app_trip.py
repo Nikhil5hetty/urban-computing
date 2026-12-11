@@ -199,36 +199,39 @@ def test_list_shows_three_cards_with_chips_and_verdicts(monkeypatch, fakes):
     assert [b.label for b in at.button if b.key.startswith("trip_pick_")] == [
         "Check 07:19 → 08:54", "Check 07:19 → 09:06", "Check 07:46 → 08:58"]  # fmt: skip
     assert not at.sidebar.text_input and not at.sidebar.selectbox  # the form is in the main area
+    assert not at.text_input  # UC-096: From / To are dropdowns with suggestions
 
 
 def test_search_card_widgets_swap_and_search(monkeypatch, fakes):
     at = _run(monkeypatch, _app_data())
-    assert at.text_input(key="trip_from").value == "Bumpliz Nord"
-    assert at.text_input(key="trip_to").value == "Zürich HB"
+    # UC-096: the link's "Bumpliz Nord" is shown as the station it resolves to
+    assert at.selectbox(key="trip_from").value == "Bern Bümpliz Nord"
+    assert at.selectbox(key="trip_to").value == "Zürich HB"
+    assert "Bern Bümpliz Nord (Bern Bumpliz Nord)" in at.selectbox(key="trip_from").options
     assert at.date_input(key="trip_date").value == TRAVEL
     assert at.time_input(key="trip_time").value == time(7, 15)
     assert any("verdict from past runs of the same trains" in c.value for c in at.caption)
     _ok(at.button(key="trip_swap").click().run())
-    assert at.text_input(key="trip_from").value == "Zürich HB"
-    assert at.text_input(key="trip_to").value == "Bumpliz Nord"
+    assert at.selectbox(key="trip_from").value == "Zürich HB"
+    assert at.selectbox(key="trip_to").value == "Bern Bümpliz Nord"
     assert len(fakes.calls["search"]) == 1  # swapping alone does not search
     at.time_input(key="trip_time").set_value(time(8, 30))
     _ok(at.button(key="trip_go").click().run())
     p = _qp(at)
     assert (p["from"], p["to"], p["time"], p["date"], p["view"]) == (
         "Zürich HB",
-        "Bumpliz Nord",
+        "Bern Bümpliz Nord",
         "08:30",
         TRAVEL.isoformat(),
         "trip",
     )
     q = fakes.calls["search"][-1]["query"]
-    assert (q.origin, q.destination, q.depart_after) == ("Zürich HB", "Bumpliz Nord", "08:30")
+    assert (q.origin, q.destination, q.depart_after) == ("Zürich HB", "Bern Bümpliz Nord", "08:30")
 
 
 def test_without_a_search_only_the_search_card(monkeypatch, fakes):
     at = _run(monkeypatch, _app_data(), **{"from": None, "to": None, "date": None, "time": None})
-    assert at.text_input(key="trip_from").value == "" and "search" not in fakes.calls
+    assert at.selectbox(key="trip_from").value is None and "search" not in fakes.calls
     assert at.date_input(key="trip_date").value == tv.today_ch()
     assert not [m for m in at.markdown if 'class="tp tp-conn"' in m.value]
 
@@ -321,7 +324,7 @@ def test_picking_a_card_opens_the_detail_and_back_returns(monkeypatch, fakes):
     p = _qp(at)
     assert "pick" not in p and (p["from"], p["time"]) == ("Bumpliz Nord", "07:15")
     assert len([m for m in at.markdown if 'class="tp tp-conn"' in m.value]) == 3
-    assert at.text_input(key="trip_from").value == "Bumpliz Nord"
+    assert at.selectbox(key="trip_from").value == "Bern Bümpliz Nord"
 
 
 def test_query_parameters_reopen_the_detail(monkeypatch, fakes):
@@ -356,7 +359,7 @@ def test_backend_not_merged_shows_a_note(monkeypatch, fakes):
     monkeypatch.setattr(planner, "search", not_yet)
     at = _run(monkeypatch, _app_data())
     assert tv.NOT_READY_NOTE in [i.value for i in at.info]
-    assert at.text_input(key="trip_from").value == "Bumpliz Nord"  # the search card stays
+    assert at.selectbox(key="trip_from").value == "Bern Bümpliz Nord"  # the search card stays
 
 
 def test_detail_not_merged_shows_a_note(monkeypatch, fakes):
@@ -538,3 +541,42 @@ def test_load_trip_tables(tmp_path):
     trips, tracks = app_data.load_trip_tables(tmp_path)
     assert list(tracks.columns) == list(sc["hub_tracks"].columns)
     assert isinstance(trips, pd.DataFrame) and trips["operating_day"].iloc[0] == date(2026, 10, 5)
+
+
+# ------------------------------------------------------------------ UC-096: stop suggestions
+
+
+def test_stop_names_and_values_for_the_dropdowns():
+    data = _app_data()
+    names = tv.stop_names(data.arrivals)
+    assert names == sorted(set(data.arrivals["stop_name"])) and "Zürich HB" in names
+    assert tv.stop_value("  ", names, data.arrivals) is None
+    assert tv.stop_value("Zürich HB", names, data.arrivals) == "Zürich HB"
+    assert tv.stop_value("zurich hb", names, data.arrivals) == "Zürich HB"  # accents folded
+    assert tv.stop_value("Bumpliz Nord", names, data.arrivals) == "Bern Bümpliz Nord"
+    assert tv.stop_value("Atlantis", names, data.arrivals) == "Atlantis"  # kept as typed
+    assert tv.stop_names(data.arrivals.iloc[0:0]) == []
+
+
+def test_from_and_to_suggest_stations_and_accept_typed_names(monkeypatch, fakes):
+    """Type-to-filter dropdowns over every station; a name outside the list can be typed and
+    confirmed with Enter (accept_new_options; AppTest cannot hold such a value, so the
+    browser check is in the UC-096 ticket). Search sends the chosen station."""
+    at = _run(monkeypatch, _app_data())
+    for key in ("trip_from", "trip_to"):
+        box = at.selectbox(key=key)
+        names = tv.stop_names(_app_data().arrivals)
+        assert box.options == [tv.stop_label(n) for n in names]  # AppTest lists the labels
+        assert box.proto.accept_new_options and box.placeholder.startswith("Type a station")
+    other = next(n for n in tv.stop_names(_app_data().arrivals) if n not in ("Zürich HB",))
+    _ok(at.selectbox(key="trip_to").set_value(other).run())
+    _ok(at.button(key="trip_go").click().run())
+    assert _qp(at)["to"] == other
+    assert fakes.calls["search"][-1]["query"].destination == other
+
+
+def test_labels_carry_the_plain_spelling_for_typing_without_accents():
+    assert tv.stop_label("Zürich HB") == "Zürich HB (Zurich HB)"
+    assert tv.stop_label("Bern Bümpliz Nord") == "Bern Bümpliz Nord (Bern Bumpliz Nord)"
+    assert tv.stop_label("Genève") == "Genève (Geneve)"
+    assert tv.stop_label("Olten") == "Olten"  # nothing to add
