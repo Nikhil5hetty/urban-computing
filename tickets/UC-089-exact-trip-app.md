@@ -3,11 +3,11 @@ id: UC-089
 title: "Exact trip: Streamlit view in the prototype (app only, D-035)"
 epic: prototype
 milestone: M4
-status: todo
+status: in-progress
 owner: agent
 estimate_h: 4
 depends_on: [UC-085]               # hard: trip_contract models and stubs
-soft_depends_on: [UC-087, UC-088]  # finder / replay and verdict; mock them until merged
+soft_depends_on: [UC-086, UC-087, UC-088]  # tracks; finder / replay and verdict; mock them until merged
 agent: claude
 touches: [app/main.py, app/data.py, app/trip_view.py, tests/test_app_trip.py,
           docs/USER_MANUAL.md, tickets/UC-089-exact-trip-app.md]
