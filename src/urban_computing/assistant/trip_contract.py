@@ -310,8 +310,8 @@ class TrackInfo(BaseModel):
 class TripAnswer(BaseModel):
     """Verdict and explanation for one itinerary (UC-088).
 
-    decision: safe / at_risk / risky from the fuzzy decision sets (D-035: the more cautious
-    of the change verdict on p_miss and the arrival verdict on p_late). p_miss: fuzzy share
+    decision: safe / at_risk / risky from the fuzzy decision sets (D-035 (7): arrival-based,
+    decide(p_late); p_miss is explained in "Why" but does not set the verdict). p_miss: fuzzy share
     of counted days on which the change is missed, mu_missed(slack_min) (cancelled = 1).
     p_late: fuzzy share of counted days arriving late at the destination
     (arrival_delay_min). explanations: "Why" sentences (reusing contract.Explanation, with

@@ -36,11 +36,14 @@ scenario), so the tests do not need UC-087's code.
       cancelled or slack None on a missed day = 1); p_late = fuzzy proportion of
       max(mu_late, mu_very_late)(arrival_delay_min) (`arrival_delay_minutes`; days without
       arrival delay are left out of p_late and counted)
-- [ ] decision = the more cautious of `engine.decide(p_miss)` and `engine.decide(p_late)`
-      (D-035); IC1 itinerary with `my_change_min=4` (made on 5 days, late-feeder day
-      missed → IR16 +29): p_miss = 1/6, p_late = 2/6, decision risky; IR16 08:54 itinerary
-      (4 counted days, Thu not planned, 12 Oct timetable changed): p_miss = 0, p_late = 0,
-      safe; the same with Thu counted as cancelled: p_miss = 1/5, at_risk
+- [ ] decision = `engine.decide(p_late)`: **arrival-based** (D-035 (7), decided by Nikhil on
+      11 Dec 2026). p_miss does not set the verdict; it is always explained in "Why" (count
+      sentence plus quantifier sentence), so a change that is often missed but cheap to miss
+      can still be "safe". IC1 itinerary with `my_change_min=4` (made on 5 days, late-feeder
+      day missed → IR16 +29): p_miss = 1/6, p_late = 2/6, decision risky; IR16 08:54
+      itinerary (4 counted days, Thu not planned, 12 Oct timetable changed): p_miss = 0,
+      p_late = 0, safe; a test where every miss is followed by a plan B arriving < 3 min
+      late gives p_miss > 0, p_late = 0 and decision safe
 - [ ] Explanations: per input the best core-quantifier sentence (citizen wording, e.g. "On
       few weekdays you miss the change at Bern.", "On few weekdays you reach Zürich HB 5 or
       more minutes late."), truth and n, kept only if it passes the H1.1 evidence check
@@ -61,7 +64,7 @@ scenario), so the tests do not need UC-087's code.
 - [ ] `make check` green
 
 ## Notes
-- The verdict rule (more cautious of the two decisions; late = 5+ min fully, from 3 min
-  partly) is part of D-035 and awaits the PM; if the PM changes it, only this ticket moves.
+- The verdict rule is arrival-based (decide(p_late); late = 5+ min fully, from 3 min partly),
+  accepted by the PM with D-035 on 11 Dec 2026.
 - With few counted days the evidence check often hides the extra sentences; the count
   sentence is always shown (no truth badge, like the engine's measured-share sentence).

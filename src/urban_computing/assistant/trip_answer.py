@@ -35,10 +35,11 @@ def trip_answer(
     """Verdict and explanation for one itinerary from its counted days.
 
     p_miss = fuzzy proportion of mu_missed(slack_min) (cancelled = 1); p_late = fuzzy
-    proportion of max(mu_late, mu_very_late)(arrival_delay_min); decision = the more
-    cautious of decide(p_miss) and decide(p_late) (D-035). Explanations: the best
-    core-quantifier sentence on each input with its truth and n, kept only if it passes the
-    evidence check (clusters = days); a count sentence ("missed on 1 of 5 weekdays").
+    proportion of max(mu_late, mu_very_late)(arrival_delay_min); decision =
+    decide(p_late), arrival-based (D-035 (7)); p_miss is explained, not decisive.
+    Explanations: the best core-quantifier sentence on each input with its truth and n,
+    kept only if it passes the evidence check (clusters = days); a count sentence
+    ("missed on 1 of 5 weekdays").
 
     Inputs: question, itinerary, replayed days, vocabulary, study config, optional plan B
     and planned tracks. Output: TripAnswer. Raises `engine.NoDataError` if no day counts.
