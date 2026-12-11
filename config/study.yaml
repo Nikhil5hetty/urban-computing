@@ -58,6 +58,13 @@ assistant:
   # (D-029), pinned explicitly by the pre-registered experiments (H2a, H2b, H3a-H3c, H21, H22).
   explanation_rule: evidence
 
+# D-036 (UC-090): app-only journey-planner view of the exact-trip feature. Not used by any
+# hypothesis, invariant or result.
+exact_trip:
+  verdict: change          # change = decide(p_miss) on the change (D-036); arrival = decide(p_late) (D-035 (7))
+  min_days: 10             # no verdict below this many counted days of history
+  max_results: 6           # connection cards per search
+
 mining:
   beta: 0.6                         # validity threshold from Pincay et al. 2021
   tnorm: product                    # ablation: min
