@@ -1,5 +1,8 @@
 """Data loading for the prototype (UC-060): processed tables, or the fixture with --sample.
 
+The "Exact trip" view (D-035, UC-089) also uses the HRDF hub trips and the planned tracks
+at the hubs when they are built (`load_trip_tables`).
+
 No LLM is called: the "Chatbot view" only reads the stored revised outputs in
 data/interim/llm_revised/ (Batch G, D-034) for questions of eval/questions_llm_revised.jsonl.
 """
@@ -25,6 +28,8 @@ RAW_KEYS = ("raw_output", "raw", "output", "text")  # TODO(verify): UC-040 recor
 # D-034 (UC-080): the chatbot view shows only the revised (Batch G) answers.
 LLM_QUESTIONS = Path("eval") / "questions_llm_revised.jsonl"
 LLM_ANSWERS = Path("data") / "interim" / "llm_revised" / "fuzzy_grounded"
+HUB_TRIPS_FILE = "hrdf_hub_trips.parquet"  # UC-076, D-035
+HUB_TRACKS_FILE = "hub_tracks.parquet"  # UC-086, D-035
 
 
 @dataclass
@@ -40,6 +45,10 @@ class AppData:
     official_connections: pd.DataFrame | None = None
     official_config: dict | None = None
     official_problem: str | None = None
+    # Exact trip (D-035, UC-089): HRDF hub trips (`hrdf_hub_trips.parquet`, UC-076) and
+    # planned tracks at the hubs (`hub_tracks.parquet`, UC-086); None if not built.
+    hub_trips: pd.DataFrame | None = None
+    hub_tracks: pd.DataFrame | None = None
 
 
 def load(sample: bool, root: Path = ROOT) -> AppData:
@@ -74,7 +83,30 @@ def load(sample: bool, root: Path = ROOT) -> AppData:
         config = {**config, "connections": {**config["connections"], "hub_stop_ids": hub_ids}}
     data = AppData(config, load_vocabulary(vocab_path), arrivals, connections, sample, tmp)
     _load_official(data, Path(paths["processed_dir"]), Path(paths["interim_dir"]), hub_ids)
+    # with --sample the synthetic HRDF outputs are written to processed/official
+    trip_dir = Path(paths["processed_dir"]) / ("official" if sample else "")
+    data.hub_trips, data.hub_tracks = load_trip_tables(trip_dir)
     return data
+
+
+def load_trip_tables(processed: Path) -> tuple[pd.DataFrame | None, pd.DataFrame | None]:
+    """Tables of the "Exact trip" view (D-035, UC-089), each None if its file is missing.
+
+    Input: the processed-data directory. Output: (hub_trips from `hrdf_hub_trips.parquet`
+    of `make data-transfer-times`, hub_tracks from `hub_tracks.parquet` of
+    `make data-hub-tracks`, schema `data/track_schema.py: HUB_TRACKS`).
+    """
+    frames = []
+    for name in (HUB_TRIPS_FILE, HUB_TRACKS_FILE):
+        path = Path(processed) / name
+        frames.append(pd.read_parquet(path) if path.exists() else None)
+    return frames[0], frames[1]
+
+
+def stop_names(data: AppData) -> list[str]:
+    """Distinct stop names of the arrivals table (sorted), for the exact-trip suggestions."""
+    names = data.arrivals["stop_name"].dropna().astype(str)
+    return sorted(n for n in names.unique() if n)
 
 
 def _load_official(data: AppData, processed: Path, interim: Path, hub_ids) -> None:

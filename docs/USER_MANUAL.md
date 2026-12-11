@@ -66,6 +66,41 @@ green = true, amber = partly true, red = not supported by the data. Grey = the c
 be checked against the data (e.g. a cause such as "because of construction work"). The
 prototype never calls a language model itself. Without a cached answer, the view says so.
 
+## 5. Exact trip
+
+Select **Exact trip** in the view selector (or open the app with `?view=trip`). It answers
+*How reliable is my own trip, with my own trains?*, for example Bern Bümpliz Nord → Bern →
+Zürich HB on weekdays, leaving between 07:00 and 08:00.
+
+| Field (left sidebar) | Meaning |
+|---|---|
+| From / To | Your stops. Type a name or pick a suggestion; "Bumpliz Nord" is found as "Bern Bümpliz Nord". If no stop or several stops match, the view says so. |
+| Change at | Zürich HB, Bern or Olten, or "no change" for a direct train. You name the change station; the assistant does not search routes. |
+| Days | Weekdays, Mondays, Fridays, weekends or all days. |
+| Leave between … and | The window for your departure at your origin. |
+| I need … min to change | Optional: the minutes you need to change. Empty = the official minimum transfer time of that change. |
+
+1. **Train combinations**: every combination of trains found in the October 2026 data, with
+   departure, planned time to change, arrival and the number of days it ran. A combination
+   the timetable does not offer is still listed but flagged, e.g. "not offered by the
+   timetable: below the official minimum of 6 min (you have 5 min)".
+2. **Your answer** for the combination you pick: the decision badge (*Safe*, *At risk*,
+   *Risky*; it is based on how often you arrive late at your destination), the "Why"
+   sentences with truth bar and evidence line as in the answer view, the plan B ("If you miss
+   the IC1, the IR16 leaves 5 min later, arrives 08:54, +26 min"), the planned tracks at the
+   change station, a day-by-day table and a note on days that were skipped (e.g. a train the
+   timetable did not run that day, or ran at other times).
+
+**Planned tracks are planned.** They come from the published timetable. The measured data
+have no platform for trains, so the assistant never tells you the actual platform; check the
+station display.
+
+**What it does not do**: at most one change, and only at the three study hubs; no
+route search; rail only; October 2026 only; a trip cannot start at a train's first stop. The
+view needs the official transfer times; without them it shows a warning and does not answer.
+Without the timetable's hub trips or the planned tracks, a caption says what is missing. On
+the synthetic sample data (`--sample`) the view only explains that the sample holds no trip.
+
 ## Footer
 
 "Data: opentransportdata.swiss (Ist-Daten, Oct 2026)": the source and month of the

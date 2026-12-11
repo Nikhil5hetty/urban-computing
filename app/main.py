@@ -5,6 +5,8 @@
 
 Query parameters preset a question and the view, e.g.
     ?hub=Olten&arr_line=S3&time_band=midday&day=all&margin=4&view=answer
+The "Exact trip" view (?view=trip, app/trip_view.py, D-035) answers for one concrete trip
+with at most one change at a hub, e.g. Bern Bümpliz Nord -> Bern -> Zürich HB.
 All texts and numbers come from the Answer via `assistant.render` (pure, tested); no LLM is
 called at runtime.
 """
@@ -21,6 +23,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from app import trip_view  # noqa: E402
 from app.data import AppData, app_config, cached_llm_answer, lines_at, load  # noqa: E402
 from urban_computing.assistant.contract import Question  # noqa: E402
 from urban_computing.assistant.engine import (  # noqa: E402
@@ -31,7 +34,12 @@ from urban_computing.assistant.engine import (  # noqa: E402
 from urban_computing.assistant.render import answer_view_model, chatbot_view_model  # noqa: E402
 from urban_computing.assistant.transfer import cell_minimum  # noqa: E402
 
-VIEWS = {"answer": "Answer", "official": "Official view", "chatbot": "Chatbot view"}
+VIEWS = {
+    "answer": "Answer",
+    "official": "Official view",
+    "chatbot": "Chatbot view",
+    "trip": "Exact trip",
+}
 DAYS = {
     "all": "All days",
     "weekday": "Weekdays",
@@ -212,7 +220,6 @@ def main() -> None:
     data = _data(args.sample)
     if data.sample:
         st.warning("Synthetic sample data (test fixture), not real measurements.")
-    q, problem = _form(data)
     view = _param("view", "answer")
     keys = list(VIEWS)
     choice = st.radio(
@@ -223,6 +230,10 @@ def main() -> None:
         horizontal=True,
         label_visibility="collapsed",
     )
+    if choice == "trip":  # own form and answer (D-035, UC-089)
+        trip_view.render(data, _badge, DAYS)
+        return
+    q, problem = _form(data)
     if q is None:
         st.write(problem)
         return
