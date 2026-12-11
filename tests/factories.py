@@ -207,3 +207,220 @@ def assert_schema(df: pd.DataFrame, schema: dict[str, str]) -> None:
             assert pd.api.types.is_integer_dtype(dt), (col, dt)
         elif kind == "bool":
             assert pd.api.types.is_bool_dtype(dt), (col, dt)
+
+
+# ---------------------------------------------------------------------------- exact trip
+# UC-085 (D-035): a tiny synthetic multi-stop scenario for the "Exact trip" feature.
+# Bern Bümpliz Nord -> (S52) Bern -> (IC1 or IR16) Zürich HB. Journey ids, train numbers,
+# times, tracks, the small stops' ids and the administration code are synthetic. Bern's
+# stop default of 6 min is the official UMSTEIGB value (D-033); with it the S52 -> IC1 pair
+# (planned gap 5 min) is NOT offered and the S52 -> IR16 pair (10 min) is offered.
+
+TRIP_DAYS = (
+    date(2026, 10, 5),  # Mon: normal
+    date(2026, 10, 6),  # Tue: normal (feeder +0.5 min)
+    date(2026, 10, 7),  # Wed: late feeder (S52 +4 min at Bern) -> IC1 missed, IR16 caught
+    date(2026, 10, 8),  # Thu: IR16 not planned (in Ist-Daten as cancelled, not in HRDF)
+    date(2026, 10, 9),  # Fri: feeder +1 min, IC1 6 min late at Zürich HB, IC1 on track 8
+    date(2026, 10, 10),  # Sat: outside the weekday group "weekday"
+    date(2026, 10, 12),  # Mon: IR16 timetable change (Zürich HB 09:09 instead of 08:54)
+)
+TRIP_TUE, TRIP_WED, TRIP_THU, TRIP_FRI = TRIP_DAYS[1], TRIP_DAYS[2], TRIP_DAYS[3], TRIP_DAYS[4]
+TRIP_SAT, TRIP_CHANGED = TRIP_DAYS[5], TRIP_DAYS[6]
+TRIP_JOURNEYS = {
+    "S52": "ch:1:sjyid:900001:15201-001",
+    "IC1": "ch:1:sjyid:900002:701-001",
+    "IR16": "ch:1:sjyid:900003:2001-001",
+}
+TRIP_TRAIN_NO = {"S52": "15201", "IC1": "701", "IR16": "2001"}
+TRIP_STOPS = {  # name -> (stop_id, canton); hub ids as in the service points, others synthetic
+    "Riedbach": ("8599901", "BE"),
+    "Bern Bümpliz Nord": ("8599902", "BE"),
+    "Bern": ("8507000", "BE"),
+    "Zürich HB": ("8503000", "ZH"),
+}
+TRIP_MIN_TRANSFER_BERN = 6.0  # UMSTEIGB Bern (D-033)
+TRIP_DEP_AT_BERN = {"IC1": "07:34", "IR16": "07:39"}  # planned departures from Bern
+TRIP_FEEDER_DELAY = {TRIP_TUE: 0.5, TRIP_WED: 4.0, TRIP_FRI: 1.0}  # S52 at Bern, else 0
+TRIP_ZH_DELAY = {  # arrival delay at Zürich HB, minutes (else 0)
+    "IC1": {TRIP_DAYS[0]: 1.0, TRIP_WED: 2.0, TRIP_FRI: 6.0},
+    "IR16": {TRIP_TUE: 1.0, TRIP_WED: 3.0, TRIP_CHANGED: 0.5},
+}
+
+
+def _trip_runs(day: date) -> dict[str, list[tuple[str, str]]]:
+    """Planned calls (stop, HH:MM arrival) per train on `day`."""
+    ir16_zh = "09:09" if day == TRIP_CHANGED else "08:54"
+    return {
+        "S52": [("Riedbach", "07:14"), ("Bern Bümpliz Nord", "07:20"), ("Bern", "07:29")],
+        "IC1": [("Bern", "07:32"), ("Zürich HB", "08:28")],
+        "IR16": [("Bern", "07:37"), ("Zürich HB", ir16_zh)],
+    }
+
+
+def _trip_delay(line: str, stop: str, day: date) -> float:
+    if line == "S52":
+        return TRIP_FEEDER_DELAY.get(day, 0.0)
+    return TRIP_ZH_DELAY[line].get(day, 0.0) if stop == "Zürich HB" else 0.0
+
+
+def trip_arrivals() -> pd.DataFrame:
+    """ARRIVALS frame of the exact-trip scenario: every call of S52, IC1, IR16 on TRIP_DAYS;
+    the IR16 on TRIP_THU is present but cancelled (like a planned cancellation in Ist-Daten)."""
+    recs = []
+    for day in TRIP_DAYS:
+        for line, calls in _trip_runs(day).items():
+            cancelled = line == "IR16" and day == TRIP_THU
+            for stop, hhmm in calls:
+                planned = ts(day, hhmm)
+                delay = _trip_delay(line, stop, day)
+                stop_id, canton = TRIP_STOPS[stop]
+                recs.append(
+                    {
+                        "operating_day": day,
+                        "journey_id": TRIP_JOURNEYS[line],
+                        "operator_abbr": "SBB",
+                        "product": "Zug",
+                        "line": line,
+                        "stop_id": stop_id,
+                        "stop_name": stop,
+                        "canton": canton,
+                        "planned_arrival": planned,
+                        "actual_arrival": (
+                            pd.NaT if cancelled else planned + timedelta(minutes=delay)
+                        ),
+                        "delay_min": np.nan if cancelled else delay,
+                        "cancelled": cancelled,
+                        "time_band": "morning_peak" if hhmm < "09:00" else "midday",
+                        "weekday": day.weekday(),
+                        "half": _half(day),
+                    }
+                )
+    df = pd.DataFrame(recs, columns=list(schemas.ARRIVALS))
+    return _coerce(df, schemas.ARRIVALS)
+
+
+def trip_connections() -> pd.DataFrame:
+    """CONNECTIONS frame of the scenario at Bern: S52 -> IC1 (planned gap 5 min, not offered
+    under T = 6) and S52 -> IR16 (10 min, offered) on every TRIP_DAYS day. Departures leave
+    on time; actual gap = planned gap - feeder delay. The IR16 on TRIP_THU is cancelled."""
+    recs = []
+    for day in TRIP_DAYS:
+        arr_delay = TRIP_FEEDER_DELAY.get(day, 0.0)
+        for line, dep in TRIP_DEP_AT_BERN.items():
+            gap = (ts(day, dep) - ts(day, "07:29")).total_seconds() / 60
+            cancelled = line == "IR16" and day == TRIP_THU
+            recs.append(
+                {
+                    "hub": "Bern",
+                    "operating_day": day,
+                    "arr_journey_id": TRIP_JOURNEYS["S52"],
+                    "dep_journey_id": TRIP_JOURNEYS[line],
+                    "arr_product": "Zug",
+                    "dep_product": "Zug",
+                    "arr_line": "S52",
+                    "dep_line": line,
+                    "planned_gap_min": gap,
+                    "actual_gap_min": np.nan if cancelled else gap - arr_delay,
+                    "arr_delay_min": arr_delay,
+                    "dep_delay_min": np.nan if cancelled else 0.0,
+                    "b_cancelled": cancelled,
+                    "time_band": "morning_peak",
+                    "weekday": day.weekday(),
+                    "half": _half(day),
+                }
+            )
+    df = pd.DataFrame(recs, columns=list(schemas.CONNECTIONS))
+    return _coerce(df, schemas.CONNECTIONS)
+
+
+def trip_hub_trips() -> pd.DataFrame:
+    """HRDF hub trips (columns of `data/transfer_times.py: build_hub_trips`) at Bern: one row
+    per train and day the timetable runs it (minutes after midnight); no IR16 on TRIP_THU."""
+    minutes = {"S52": (449, None), "IC1": (452, 454), "IR16": (457, 459)}
+    recs = [
+        {
+            "sjyid": TRIP_JOURNEYS[line],
+            "trip_no": TRIP_TRAIN_NO[line],
+            "admin": "000000",  # synthetic administration code
+            "hub": "Bern",
+            "operating_day": day,
+            "arr_min": arr,
+            "dep_min": dep,
+        }
+        for day in TRIP_DAYS
+        for line, (arr, dep) in minutes.items()
+        if not (line == "IR16" and day == TRIP_THU)
+    ]
+    columns = ["sjyid", "trip_no", "admin", "hub", "operating_day", "arr_min", "dep_min"]
+    return pd.DataFrame(recs, columns=columns).astype({"arr_min": "Int64", "dep_min": "Int64"})
+
+
+def trip_hub_tracks() -> pd.DataFrame:
+    """HUB_TRACKS frame (`data/track_schema.py`) at Bern: planned tracks S52 '4', IC1 '7'
+    ('8' on TRIP_FRI), IR16 '6'; no IR16 row on TRIP_THU."""
+    from urban_computing.data.track_schema import HUB_TRACKS
+
+    times = {"S52": "0729", "IC1": "0734", "IR16": "0739"}
+    recs = []
+    for day in TRIP_DAYS:
+        for line, hrdf_time in times.items():
+            if line == "IR16" and day == TRIP_THU:
+                continue
+            track = {"S52": "4", "IC1": "8" if day == TRIP_FRI else "7", "IR16": "6"}[line]
+            recs.append(
+                {
+                    "hub": "Bern",
+                    "operating_day": day,
+                    "journey_id": TRIP_JOURNEYS[line],
+                    "trip_no": TRIP_TRAIN_NO[line],
+                    "admin": "000000",
+                    "hrdf_time": hrdf_time,
+                    "track": track,
+                    "sectors": None,
+                    "platform_sloid": None,
+                    "lv95_e": np.nan,
+                    "lv95_n": np.nan,
+                }
+            )
+    return _coerce(pd.DataFrame(recs, columns=list(HUB_TRACKS)), HUB_TRACKS)
+
+
+def trip_transfer_times() -> dict:
+    """Official transfer times in the shape of transfer_times.json (D-033), Bern only: stop
+    default 6 min, no line / operator / trip-pair rules."""
+    six = TRIP_MIN_TRANSFER_BERN
+    bern = {"stop_id": TRIP_STOPS["Bern"][0], "name": "Bern",
+            "umsteigb": {"ic_ic": six, "other": six},
+            "umsteigl": [], "umsteigv": [], "umsteigz": []}  # fmt: skip
+    return {"hubs": {"Bern": bern}}
+
+
+def exact_trip_scenario() -> dict:
+    """All tables of the exact-trip scenario: days, arrivals, connections, hub_trips,
+    hub_tracks, transfer_times (see the trip_* builders)."""
+    return {
+        "days": list(TRIP_DAYS),
+        "arrivals": trip_arrivals(),
+        "connections": trip_connections(),
+        "hub_trips": trip_hub_trips(),
+        "hub_tracks": trip_hub_tracks(),
+        "transfer_times": trip_transfer_times(),
+    }
+
+
+def trip_question(**overrides):
+    """TripQuestion of the scenario: Bern Bümpliz Nord -> Bern -> Zürich HB, weekdays,
+    leaving 07:00-08:00, judged against the official T_pair (my_change_min None)."""
+    from urban_computing.assistant.trip_contract import TripQuestion
+
+    base = {
+        "origin": "Bern Bümpliz Nord",
+        "destination": "Zürich HB",
+        "change_at": "Bern",
+        "weekday_group": "weekday",
+        "depart_from": "07:00",
+        "depart_to": "08:00",
+        "question_id": "trip-test-1",
+    }
+    return TripQuestion(**{**base, **overrides})
