@@ -3,7 +3,7 @@ id: UC-088
 title: "Exact trip: fuzzy verdict, Why sentences and view model (app only, D-035)"
 epic: assistant
 milestone: M4
-status: todo
+status: in-progress
 owner: agent
 estimate_h: 4
 depends_on: [UC-085]     # hard: trip_contract models, trip_answer stubs
