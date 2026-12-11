@@ -40,7 +40,12 @@ from urban_computing.assistant import itinerary as itin
 from urban_computing.assistant.contract import _default_study_config
 from urban_computing.assistant.engine import CAUTION, VOCAB_PATH, NoDataError, decision_sets
 from urban_computing.assistant.render import DECISION_COLOR, DECISION_LABEL
-from urban_computing.assistant.trip_answer import LATE, trip_answer, trip_view_model
+from urban_computing.assistant.trip_answer import (
+    LATE,
+    time_needed,
+    trip_answer,
+    trip_view_model,
+)
 from urban_computing.assistant.trip_contract import (
     DayReplay,
     Itinerary,
@@ -78,8 +83,8 @@ class PlannerQuery(BaseModel):
 
 
 class FeederBucket(BaseModel):
-    """One row of "How late was your <feeder> at <hub>?": label (e.g. "on time or up to
-    2 min late"), days in it, tone "good" | "warn" | "bad"."""
+    """One row of "How much time did you really have at <hub>?" (UC-094): label (e.g. "6 min
+    or more (official minimum)", "5 to 6 min"), days in it, tone "good" | "warn" | "bad"."""
 
     label: str
     days: int = Field(ge=0)
@@ -87,28 +92,44 @@ class FeederBucket(BaseModel):
 
 
 class FeederEvidence(BaseModel):
-    """Arrival delay of the feeder (leg 1) at the hub on the counted change days.
-    spare_min = planned change time - official minimum (minutes). buckets: <= 2 min,
-    2..spare, > spare. late_days_made: days the feeder was later than spare_min and the
-    change was still made (connecting train left late), as (day, feeder delay, departure
-    delay) in minutes."""
+    """The real change time at the hub on the counted change days (UC-094), minutes.
+
+    required_min: official minimum (itinerary.required_min); spare_min = planned change
+    time - required_min. buckets: counted days by real change time (feeder's actual arrival
+    to the connecting train's actual departure), on the day's slack: >= required (slack >=
+    0), then 1-minute steps below it, then the rest; n_days = days with a known slack.
+    feeder_delays / departure_delays: the feeder's arrival delay and the connecting train's
+    departure delay at the hub, one per counted day where known. full_days: days with
+    slack >= 0 (status made) and the feeder delay that day (None if unknown).
+    late_days_made: made days on which the feeder was more than spare_min late (one
+    decimal), as (day, feeder delay, departure delay)."""
 
     feeder_line: str
+    connecting_line: str = ""
     hub: str
     n_days: int = Field(ge=0)
     spare_min: float
+    required_min: float = 0.0
     buckets: list[FeederBucket]
+    feeder_delays: list[float] = Field(default_factory=list)
+    departure_delays: list[float] = Field(default_factory=list)
+    full_days: list[tuple[date, float | None]] = Field(default_factory=list)
     late_days_made: list[tuple[date, float, float]] = Field(default_factory=list)
 
 
 class WhatIfRow(BaseModel):
     """If the feeder were `feeder_delay_min` late, on how many of the counted days would the
-    passenger still have caught the connecting train, given its REAL departure delay that
-    day: made iff planned_change + dep_delay - feeder_delay >= required change time."""
+    passenger still have had the required change time, given the connecting train's REAL
+    departure delay that day: made iff planned_change + dep_delay - feeder_delay >=
+    required change time. Next to it how often the feeder really was that late (UC-094):
+    late_days of n_late_days = days with a known feeder delay of at least
+    feeder_delay_min, or for the 0 row under ON_TIME_BELOW minutes."""
 
     feeder_delay_min: float
     made_days: int = Field(ge=0)
     n_days: int = Field(ge=0)
+    late_days: int = Field(default=0, ge=0)
+    n_late_days: int = Field(default=0, ge=0)
 
 
 class ConnectionCheck(BaseModel):
@@ -143,7 +164,8 @@ class ConnectionCheck(BaseModel):
 # ---------------------------------------------------------------------------- constants
 
 WEEKEND_DAYS = (5, 6)  # date.weekday() of Saturday, Sunday
-ON_TIME_MIN = 2.0  # feeder bucket "on time or up to 2 min late" (D-036 design board)
+ON_TIME_BELOW = 1.0  # what-if row "on time": feeder under 1 min late (UC-094)
+STEPS_BELOW = 3  # change-time card: 1-minute rows below the official minimum (UC-094)
 WHAT_IF_STEPS = (0.0, 1.0, 2.0, 4.0, 6.0)  # feeder delay = spare + step (and 0), minutes
 LONG_DISTANCE = ("IC", "ICN", "IR", "EC", "ICE", "EN", "NJ", "TGV", "RJ", "RJX", "PE", "EXT")
 LAST_DEPARTURE = "23:59"  # the search window ends at the end of the operating day
@@ -387,47 +409,74 @@ def _hub_delays(
     return feeder, departure
 
 
+def _change_buckets(required: float, slacks: list[float], connecting: str) -> list[FeederBucket]:
+    """Days by real change time (UC-094), bucketed on slack = real change - required so the
+    top row equals the made days: '6 min or more (official minimum)' (slack >= 0), '5 to 6
+    min', '4 to 5 min', '3 to 4 min' (STEPS_BELOW rows, none below 0 min), then 'under 3
+    min' or, if the steps reach 0 min, 'the S52 had already left'."""
+    rows = [FeederBucket(label=f"{required:g} min or more (official minimum)",
+                         days=sum(x >= 0 for x in slacks), tone="good")]  # fmt: skip
+    k = 1
+    while k <= STEPS_BELOW and required - k >= 0:
+        lo, hi = required - k, required - k + 1
+        rows.append(FeederBucket(label=f"{lo:g} to {hi:g} min",
+                                 days=sum(-k <= x < -k + 1 for x in slacks),
+                                 tone="warn" if k == 1 else "bad"))  # fmt: skip
+        k += 1
+    floor = required - k + 1
+    label = f"under {floor:g} min" if floor > 0 else f"the {connecting} had already left"
+    rows.append(FeederBucket(label=label, days=sum(x < -k + 1 for x in slacks), tone="bad"))
+    return rows
+
+
 def _late_feeder(
     it: Itinerary,
     counted: list[DayReplay],
     arrivals: pd.DataFrame,
     connections: pd.DataFrame,
 ) -> tuple[FeederEvidence, list[WhatIfRow]]:
-    """FeederEvidence and the what-if rows of a two-leg pattern over its counted days.
+    """FeederEvidence (real change time) and the what-if rows of a two-leg pattern over
+    its counted days.
 
-    spare = planned change - official minimum (itinerary.required_min). Buckets: delay <=
-    min(2, spare) "good", up to spare "warn" (only if spare > 2), > spare "bad".
-    late_days_made: made days with feeder delay > spare and a known departure delay.
+    spare = planned change - official minimum (itinerary.required_min). Buckets: see
+    `_change_buckets` (days with a known slack). late_days_made: made days with feeder
+    delay > spare (one decimal) and a known departure delay.
     What-if (feeder delays 0, spare + 0/1/2/4/6, whole minutes, deduplicated): made iff
     planned change + departure delay - feeder delay >= the day's required minimum (the
     official T_pair of the day, else required_min), over the days with a known departure
-    delay."""
+    delay; next to it the days the feeder really was at least that late (row 0: under
+    ON_TIME_BELOW min late), over the days with a known feeder delay."""
     first, second = it.legs
     assert it.planned_change_min is not None and it.required_min is not None
+    required = float(it.required_min)
     spare = float(it.planned_change_min - it.required_min)
     feeder_d, dep_d = _hub_delays(it, [d.operating_day for d in counted], arrivals, connections)
-    delays = [feeder_d[d.operating_day] for d in counted if d.operating_day in feeder_d]
-    low = min(ON_TIME_MIN, spare)
-    good_label = f"on time or up to {low:g} min late" if low > 0 else "on time or early"
-    buckets = [FeederBucket(label=good_label, days=sum(x <= low for x in delays), tone="good")]
-    if spare > ON_TIME_MIN:
-        buckets.append(FeederBucket(label=f"{ON_TIME_MIN:g} to {spare:g} min late",
-                                    days=sum(low < x <= spare for x in delays),
-                                    tone="warn"))  # fmt: skip
-    bad_label = f"more than your {spare:g} spare min" if spare > 0 else "late (no spare minutes)"
-    buckets.append(FeederBucket(label=bad_label, days=sum(x > spare for x in delays), tone="bad"))
+    slacks = [float(d.slack_min) for d in counted if d.slack_min is not None]
     late_made = [
         (d.operating_day, feeder_d[d.operating_day], dep_d[d.operating_day])
         for d in counted
         if d.status == "made"
         and d.operating_day in feeder_d
         and d.operating_day in dep_d
-        and feeder_d[d.operating_day] > spare
+        and round(feeder_d[d.operating_day], 1) > spare
     ]
-    feeder = FeederEvidence(feeder_line=first.line, hub=str(it.change_at), n_days=len(delays),
-                            spare_min=spare, buckets=buckets,
-                            late_days_made=late_made)  # fmt: skip
+    feeder = FeederEvidence(
+        feeder_line=first.line,
+        connecting_line=second.line,
+        hub=str(it.change_at),
+        n_days=len(slacks),
+        spare_min=spare,
+        required_min=required,
+        buckets=_change_buckets(required, slacks, second.line),
+        feeder_delays=[feeder_d[d.operating_day] for d in counted if d.operating_day in feeder_d],
+        departure_delays=[dep_d[d.operating_day] for d in counted if d.operating_day in dep_d],
+        full_days=[
+            (d.operating_day, feeder_d.get(d.operating_day)) for d in counted if d.status == "made"
+        ],  # fmt: skip
+        late_days_made=late_made,
+    )
     known = [d for d in counted if d.operating_day in dep_d]
+    delays = feeder.feeder_delays
     steps = sorted({max(0.0, _minutes(spare + s)) for s in WHAT_IF_STEPS} | {0.0})
     rows = []
     for late in steps:
@@ -436,7 +485,9 @@ def _late_feeder(
             >= (d.required_min if d.required_min is not None else it.required_min)
             for d in known
         )
-        rows.append(WhatIfRow(feeder_delay_min=late, made_days=made, n_days=len(known)))
+        often = sum(x >= late for x in delays) if late else sum(x < ON_TIME_BELOW for x in delays)
+        rows.append(WhatIfRow(feeder_delay_min=late, made_days=made, n_days=len(known),
+                              late_days=often, n_late_days=len(delays)))  # fmt: skip
     return feeder, rows
 
 
@@ -546,10 +597,27 @@ def _cancel_sentence(check: ConnectionCheck) -> str:
     )
 
 
+def _need(check: ConnectionCheck) -> str:
+    """The change time the days are judged against (UC-094): 'the official 6 minutes', or
+    'the official minimum change time' if it differed between the counted days
+    (`trip_answer.time_needed`)."""
+    it = check.itinerary
+    if check.answer is not None:
+        return time_needed(check.answer.question, it, check.answer.days)
+    req = float(it.required_min or 0.0)
+    return f"the official {req:g} minute" + ("" if req == 1 else "s")
+
+
+def _need_short(check: ConnectionCheck) -> str:
+    """'the official 6 min' (caption form of `_need`)."""
+    return re.sub(r" minutes?$", " min", _need(check))
+
+
 def _caption(check: ConnectionCheck) -> str:
-    """'made the change on 20 of 20 weekdays', 'missed on 1 of 12 weekdays', plus
-    '; IC81 cancelled on 1 more weekday (not counted)' (D-037); direct 'direct train, no
-    change to check; ran on 20 weekdays'; or the no-verdict reason."""
+    """UC-094: 'at least the official 6 min on 20 of 20 weekdays', 'under the official 6 min
+    on 17 of 20 weekdays', plus '; IC81 cancelled on 1 more weekday (not counted)' (D-037);
+    direct 'direct train, no change to check; ran on 20 weekdays'; or the no-verdict
+    reason."""
     n = check.change_days
     unit = _counted_unit(check, n)
     if len(check.itinerary.legs) == 1:
@@ -557,9 +625,10 @@ def _caption(check: ConnectionCheck) -> str:
         return f"{DIRECT_REASON}{ran}{_cancel_caption(check)}"
     if check.verdict is None:
         return check.no_verdict_reason or ""
+    need = _need_short(check)
     if check.change_missed == 0:
-        return f"made the change on {check.change_made} of {n} {unit}{_cancel_caption(check)}"
-    return f"missed on {check.change_missed} of {n} {unit}{_cancel_caption(check)}"
+        return f"at least {need} on {check.change_made} of {n} {unit}{_cancel_caption(check)}"
+    return f"under {need} on {check.change_missed} of {n} {unit}{_cancel_caption(check)}"
 
 
 def _track_pair(t: TrackInfo | None) -> str | None:
@@ -644,10 +713,16 @@ def list_view_model(query: PlannerQuery, checks: list[ConnectionCheck]) -> dict:
     }
 
 
+def _to_change(need: str, hub: str) -> str:
+    """'the official 6 minutes to change at Bern'; without a number '... at Bern'."""
+    return f"{need} to change at {hub}" if any(c.isdigit() for c in need) else f"{need} at {hub}"
+
+
 def _headline(check: ConnectionCheck) -> str:
-    """'You made this change on 20 of 20 weekdays in October.' (missed: 'You missed this
-    change on 1 of 12 weekdays in October.'), plus the cancelled days (D-037); direct 'No
-    change on this trip. The RE ran on 11 weekdays in October.'"""
+    """UC-094: 'On all 20 weekdays in October you had at least the official 6 minutes to
+    change at Bern.' / 'On 17 of 20 weekdays in October you had less than the official 6
+    minutes to change at Bern.', plus the cancelled days (D-037); direct 'No change on this
+    trip. The RE ran on 11 weekdays in October.'"""
     n, it = check.change_days, check.itinerary
     unit = _counted_unit(check, n)
     month = _month([check], "%B")
@@ -657,9 +732,24 @@ def _headline(check: ConnectionCheck) -> str:
         return f"No change on this trip.{ran}{cancelled}"
     if check.verdict is None:
         return NO_VERDICT_HEADLINE
+    need = _to_change(_need(check), str(it.change_at))
     if check.change_missed == 0:
-        return f"You made this change on {check.change_made} of {n} {unit} in {month}.{cancelled}"
-    return f"You missed this change on {check.change_missed} of {n} {unit} in {month}.{cancelled}"
+        span = f"all {n} {unit}" if n > 1 else f"1 of 1 {unit}"
+        return f"On {span} in {month} you had at least {need}.{cancelled}"
+    return f"On {check.change_missed} of {n} {unit} in {month} you had less than {need}.{cancelled}"
+
+
+VERDICT_NOTE = "Judged by {rule}. The data shows how much time you had, not whether you made it."
+
+
+def _verdict_note(check: ConnectionCheck) -> str | None:
+    """'Judged by the official minimum change time. The data shows how much time you had,
+    not whether you made it.' under a change verdict (UC-094), else None."""
+    if check.verdict is None or len(check.itinerary.legs) == 1:
+        return None
+    own = _need(check).startswith("your ")
+    rule = "your change time" if own else "the official minimum change time"
+    return VERDICT_NOTE.format(rule=rule)
 
 
 def _plan_b_line(check: ConnectionCheck) -> str | None:
@@ -707,6 +797,14 @@ def _change_box(check: ConnectionCheck) -> dict | None:
         else f"so {spare:g} min to spare"
     )  # fmt: skip
     text = f"Official minimum {it.required_min:g} min, {to_spare}."
+    feeder, connecting = it.legs[0].line, it.legs[1].line
+    if spare <= 0:
+        text += f" Any delay of the {feeder} cuts into these {it.planned_change_min:g} minutes."
+    else:
+        text += (
+            f" If the {feeder} arrives more than {spare:g} min late and the {connecting} leaves "
+            f"on time, you have less than the official {it.required_min:g} minutes."
+        )
     pair = _track_pair(check.tracks)
     if pair:
         text += f" {pair[0].upper()}{pair[1:]}."
@@ -727,24 +825,84 @@ def _days_text(k: int) -> str:
     return f"{k} day" if k == 1 else f"{k} days"
 
 
-def _feeder_block(check: ConnectionCheck) -> dict | None:
+def _delay_word(x: float) -> str:
+    """'2.1 min late', '1.0 min early', 'on time' (one decimal)."""
+    r = round(x, 1)
+    if r == 0:
+        return "on time"
+    return f"{abs(r):.1f} min {'late' if r > 0 else 'early'}"
+
+
+def _delay_span(values: list[float]) -> str:
+    """'0.0 to 4.6 min late', '1.0 min early to 4.6 min late', '1.4 min late' (one
+    decimal)."""
+    lo, hi = round(min(values), 1), round(max(values), 1)
+    if lo == hi:
+        return _delay_word(lo)
+    if lo >= 0:
+        return f"{lo:.1f} to {hi:.1f} min late"
+    if hi <= 0:
+        return f"{abs(hi):.1f} to {abs(lo):.1f} min early"
+    return f"{_delay_word(lo)} to {_delay_word(hi)}"
+
+
+def _day_list(days: list[date]) -> str:
+    """'7 Oct', '7 and 9 Oct', '7, 9 and 26 Oct' (months named once if all equal)."""
+    if len({d.month for d in days}) == 1:
+        nums = [str(d.day) for d in days]
+        tail = f" {days[0]:%b}"
+    else:
+        nums = [f"{d.day} {d:%b}" for d in days]
+        tail = ""
+    text = nums[0] if len(nums) == 1 else ", ".join(nums[:-1]) + f" and {nums[-1]}"
+    return text + tail
+
+
+def _change_time_block(check: ConnectionCheck) -> dict | None:
+    """'How much time did you really have at Bern?' (UC-094): counted days by real change
+    time, the feeder's and the connecting train's delays, the few days with the full
+    official time, and made days with a late feeder."""
     f = check.feeder
     if f is None:
         return None
-    second = check.itinerary.legs[1]
+    need = _need(check)
     rows = [
         {"label": b.label, "count_text": _days_text(b.days),
          "share": b.days / f.n_days if f.n_days else 0.0, "tone": b.tone}
         for b in f.buckets
     ]  # fmt: skip
-    notes = [
-        f"On {day.day} {day:%b} your {f.feeder_line} was {round(late, 1):g} min late, and you "
-        f"still made the change: the {second.line} left {f.hub} {_minutes(dep):g} min late."
-        for day, late, dep in f.late_days_made
-    ]
+    notes = []
+    if f.feeder_delays and f.departure_delays:
+        med = float(np.median(f.feeder_delays))
+        notes.append(
+            f"Your {f.feeder_line} arrived {_delay_span(f.feeder_delays)} (median "
+            f"{_delay_word(med)}); the {f.connecting_line} left {_delay_span(f.departure_delays)}."
+        )
+    full = f.full_days
+    few_full = bool(full) and 0 < check.change_missed and len(full) <= 3
+    if few_full:
+        known = [x for _, x in full if x is not None]
+        when = (
+            f", when the {f.feeder_line} was at most {_delay_word(max(known))}"
+            if known and len(known) == len(full) and max(known) > 0
+            else ""
+        )
+        has = need.replace("the official", "the full") if "official " in need else need
+        notes.append(f"You had {has} only on {_day_list([d for d, _ in full])}{when}.")
+    elif not full and check.change_missed:
+        notes.append(f"You never had {need}.")
+    for day, late, dep in [] if few_full else f.late_days_made:  # named above already
+        notes.append(
+            f"On {day.day} {day:%b} your {f.feeder_line} was {round(late, 1):g} min late, but you "
+            f"still had {need}: the {f.connecting_line} left {f.hub} {_minutes(dep):g} min late."
+        )
+    n = f.n_days
     return {
-        "title": f"How late was your {f.feeder_line} at {f.hub}?",
-        "subtitle": f"{f.n_days} {_counted_unit(check, f.n_days)}, {_month([check], '%B %Y')}",
+        "title": f"How much time did you really have at {f.hub}?",
+        "subtitle": (
+            f"{f.feeder_line} actual arrival → {f.connecting_line} actual departure, {n} "
+            f"{_counted_unit(check, n)} in {_month([check], '%B %Y')}"
+        ),
         "rows": rows,
         "note": " ".join(notes) if notes else None,
     }
@@ -756,41 +914,34 @@ def _minutes(x: float) -> float:
 
 
 def _what_if_block(check: ConnectionCheck) -> dict | None:
+    """'How late can your IC1 be?' (UC-094): per feeder delay, how often the feeder really
+    was that late (often_text) next to the days the passenger would still have had the
+    required change time (count_text, share)."""
     rows, f = check.what_if, check.feeder
     if f is None or not rows:
         return None
     it = check.itinerary
     second = it.legs[1]
-    n = rows[0].n_days
-    full = [r for r in rows if n and r.made_days == n]
-    shown = []
-    if full:
-        last = full[-1]
-        label = f"up to {last.feeder_delay_min:g} min late" if last.feeder_delay_min else "on time"
-        shown.append((label, last))
-    for r in rows[len(full) :]:
-        shown.append((f"{r.feeder_delay_min:g} min late" if r.feeder_delay_min else "on time", r))
-    spare = f.spare_min
-    have = (
-        "You have no spare minute" if spare <= 0
-        else f"You have {spare:g} spare minute" + ("" if spare == 1 else "s")
-    )  # fmt: skip
+    req = f"{it.required_min:g} min"
     return {
-        "title": f"What if your {f.feeder_line} is late?",
-        "subtitle": (
-            f"Would you still have caught the {second.line}, given how late it really left "
-            f"{f.hub} on the same {n} {_counted_unit(check, n)}?"
-        ),
+        "title": f"How late can your {f.feeder_line} be?",
+        "subtitle": f"{f.hub}, {rows[0].n_days} {_counted_unit(check, rows[0].n_days)} in "
+        f"{_month([check], '%B %Y')}",
+        "columns": [f"{f.feeder_line}", "How often it was", f"You'd still have {req}"],
         "rows": [
             {
-                "label": label,
+                "label": f"{r.feeder_delay_min:g} min late" if r.feeder_delay_min else "on time",
+                "often_text": f"{r.late_days} of {r.n_late_days} days",
                 "count_text": f"{r.made_days} of {r.n_days} days",
                 "share": r.made_days / r.n_days if r.n_days else 0.0,
             }
-            for label, r in shown
+            for r in rows
         ],  # fmt: skip
-        "note": f"{have}; beyond that, it depends on how late the {second.line} itself leaves "
-        f"{f.hub}.",
+        "note": (
+            f'How often it was: "on time" = under {ON_TIME_BELOW:g} min late, the other rows '
+            f"= at least that late. You'd still have {req}: uses how late the {second.line} "
+            f"really left {f.hub} on each day."
+        ),
     }
 
 
@@ -826,7 +977,7 @@ def _arrival_block(check: ConnectionCheck) -> dict | None:
     if two and check.change_missed == 0:
         tail, clause = "with this timetable", False
     elif two:
-        tail, clause = "you made this change with this timetable", True
+        tail, clause = f"with {_need(check)} at {it.change_at} and this timetable", True
     else:
         tail, clause = f"the {last.line} ran", True
     comma = "," if clause else ""
@@ -879,9 +1030,9 @@ def _verdict_math(check: ConnectionCheck) -> dict | None:
         )
     else:
         share_text = (
-            f"Share of the {n} counted {unit} on which you missed the change: p_miss = "
-            f"{value:.2f} (missed on {check.change_missed} of {n}; a change missed by only "
-            "a few seconds counts partly)."
+            f"Share of the {n} counted {unit} with less than {_need(check)} at "
+            f"{check.itinerary.change_at}: p_miss = {value:.2f} ({check.change_missed} of {n}; "
+            "a day only a few seconds short counts partly)."
         )
     rows = []
     for w in CAUTION:
@@ -922,9 +1073,12 @@ def detail_view_model(query: PlannerQuery, check: ConnectionCheck) -> dict:
     no_verdict_reason (str | None), plan_b_line (str | None),
     timeline: list of {time, stop, line: {label, kind} | None, detail, kind}
       (kind "start" | "arrive" | "depart" | "end"),
+    verdict_note (str | None; what the verdict is judged by, UC-094),
     change_box: {title, text} | None, track_note (str | None),
-    feeder: {title, subtitle, rows: [{label, count_text, share, tone}], note} | None,
-    what_if: {title, subtitle, rows: [{label, count_text, share}], note} | None,
+    change_time: {title, subtitle, rows: [{label, count_text, share, tone}], note} | None
+      (UC-094: real change time at the hub),
+    what_if: {title, subtitle, columns: [3 str], rows: [{label, often_text, count_text,
+      share}], note} | None,
     arrival: {title, text, note} | None,
     why: list of explanation entries (render.answer_view_model style),
     days: list of {day, status, slack, delay, caught}, footer,
@@ -947,12 +1101,13 @@ def detail_view_model(query: PlannerQuery, check: ConnectionCheck) -> dict:
         ),
         "verdict": _verdict(check),
         "verdict_headline": _headline(check),
+        "verdict_note": _verdict_note(check),
         "no_verdict_reason": check.no_verdict_reason if check.verdict is None else None,
         "plan_b_line": _plan_b_line(check),
         "timeline": _timeline(check),
         "change_box": _change_box(check),
         "track_note": _track_note(check),
-        "feeder": _feeder_block(check),
+        "change_time": _change_time_block(check),
         "what_if": _what_if_block(check),
         "arrival": _arrival_block(check),
         "why": [] if trip is None else trip["explanations"],

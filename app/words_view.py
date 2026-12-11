@@ -53,8 +53,8 @@ TRUTH_RULE = (
     "evidence check (docs/methods.md §2, §5.1)."
 )
 VERDICT_RULE = (
-    "**How the verdict is picked.** p_miss is the fuzzy share of the counted days on which "
-    "you missed the change (μ_missed of your change slack). The verdict is the word below "
+    "**How the verdict is picked.** p_miss is the fuzzy share of the counted days with less "
+    "than the official change time (μ_missed of your change slack). The verdict is the word below "
     "with the highest membership at p_miss; a tie goes to the more cautious word. The "
     "crossovers (membership 0.5) lie at 7.5 % and 25 %."
 )

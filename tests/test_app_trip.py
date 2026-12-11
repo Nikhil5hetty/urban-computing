@@ -14,6 +14,7 @@ from __future__ import annotations
 import re
 import sys
 from datetime import date, datetime, time, timedelta
+from html import escape, unescape
 from pathlib import Path
 
 import pandas as pd
@@ -187,10 +188,10 @@ def test_list_shows_three_cards_with_chips_and_verdicts(monkeypatch, fakes):
     assert '<span class="tp-chip tp-chip-regional" title="regional train">S52</span>' in cards[0]
     assert '<span class="tp-chip tp-chip-long" title="long-distance train">IR16</span>' in cards[0]
     assert "Change at Bern · 10 min (official minimum 6) · planned track 13 → 12" in cards[0]
-    assert ">Safe</span>" in cards[0] and "made the change on 20 of 20 weekdays" in cards[0]
-    assert (
-        ">At risk</span>" in cards[2] and "missed on 1 of 12 weekdays (IC81 cancelled)" in cards[2]
-    )
+    assert ">Safe</span>" in cards[0]
+    assert "at least the official 6 min on 20 of 20 weekdays" in cards[0]
+    assert ">At risk</span>" in cards[2]
+    assert "under the official 6 min on 1 of 12 weekdays" in cards[2]
     assert "background:#FCEBD7;color:#8A4B00" in cards[2]
     assert samples.FOOTER in md
     labels = [b.label for b in at.button]
@@ -275,16 +276,22 @@ def _assert_detail(at, fakes) -> None:
     vm = samples.detail_vm()
     assert vm["title"] in md and vm["subtitle"] in md
     assert vm["verdict_headline"] in md and "tp-verdict tp-verdict-big" in md
+    assert vm["verdict_note"] in md  # UC-094: judged by the official minimum
     assert vm["plan_b_line"] in md
     for t in vm["timeline"]:
         assert t["stop"] in md and t["time"] in md
     assert "Change at Bern · 10 min" in md and vm["change_box"]["text"] in md
     assert vm["track_note"] in md
-    assert vm["feeder"]["title"] in md
-    for r in vm["feeder"]["rows"]:
+    assert vm["change_time"]["title"] in md and vm["change_time"]["note"] in md
+    for r in vm["change_time"]["rows"]:
         assert r["label"] in md and r["count_text"] in md
-    assert "width:90.0%;background:#2E7D4F" in md and "width:5.0%;background:#A11F1F" in md
-    for r in vm["what_if"]["rows"]:
+    assert "width:100.0%;background:#2E7D4F" in md and "width:0.0%;background:#A11F1F" in md
+    wi = vm["what_if"]  # UC-094: how often it was next to "you'd still have"
+    assert wi["title"] in md and '<table class="tp-wi">' in md
+    for c in wi["columns"]:
+        assert f'<th scope="col">{escape(c)}</th>' in md
+    for r in wi["rows"]:
+        assert f'<th scope="row">{r["label"]}</th><td class="tp-wi-n">{r["often_text"]}</td>' in md
         assert r["count_text"] in md
     assert "width:60.0%;background:#1F4FA8" in md
     assert vm["arrival"]["text"] in md and vm["arrival"]["note"] in md
@@ -297,7 +304,7 @@ def _assert_detail(at, fakes) -> None:
     assert "?view=words&amp;p_miss=0.0000" in md or "?view=words&p_miss=0.0000" in md
     days = at.dataframe[0].value
     assert list(days.columns) == list(tv.DAY_COLUMNS.values())
-    assert days.iloc[0]["Status"] == "change made"
+    assert days.iloc[0]["Status"] == "enough time to change"
     assert samples.FOOTER in md
     assert at.button(key="trip_back").label == "‹ All connections"
     assert not [m for m in at.markdown if 'class="tp tp-conn"' in m.value]  # the list is gone
@@ -424,7 +431,7 @@ def test_chips_escape_and_label():
 
 
 def _visible_numbers(html: str) -> list[str]:
-    text = re.sub(r"<[^>]+>", " ", html)
+    text = unescape(re.sub(r"<[^>]+>", " ", html))  # &#x27; is an apostrophe, not 27
     return re.findall(r"\d+(?:[.,]\d+)?", text)
 
 
@@ -444,7 +451,7 @@ def test_the_view_shows_only_numbers_of_the_view_model():
 
 def test_direct_trip_detail_has_one_column():
     vm = samples.detail_vm()
-    vm.update(feeder=None, what_if=None, arrival=None, change_box=None)
+    vm.update(change_time=None, what_if=None, arrival=None, change_box=None)
     vm["timeline"] = [vm["timeline"][0], vm["timeline"][-1]]
     html = tv.detail_html(vm)
     assert 'class="tp-grid tp-grid-one"' in html and "tp-change" not in html

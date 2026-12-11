@@ -168,8 +168,8 @@ def test_cheap_miss_is_safe_and_said_plainly():
     assert ans.p_late == 0.0 and ans.decision == "safe"
     count = [e for e in ans.explanations if e.summarizer == MISSED][-1]
     assert count.sentence == (
-        "You missed the change at Bern on 3 of 20 weekdays, but the next train cost at most "
-        "about 2 min."
+        "On 3 of 20 weekdays you had less than your 4 minutes at Bern. If you then miss the "
+        "IC1, the next train gets you there at most about 2 min later."
     )
     assert verify_trip_answer(ans, VOCAB, CONFIG) == []
 
@@ -179,14 +179,14 @@ def test_cost_wording_of_one_cheap_miss():
             for i, d in enumerate(weekdays(20))]  # fmt: skip
     ans = trip_answer(factories.trip_question(my_change_min=4), IC1_IT, days, VOCAB, CONFIG)
     assert ans.explanations[-1].sentence == (
-        "You missed the change at Bern on 1 of 20 weekdays, but the next train cost only "
-        "about 4 min."
+        "On 1 of 20 weekdays you had less than your 4 minutes at Bern. If you then miss the "
+        "IC1, the next train gets you there only about 4 min later."
     )
     on_time = [_plan_b_day(MON, 4.0, 2.0, -0.4), _made(TUE, 4.0, 5.0, 0.0)]
     ans = trip_answer(factories.trip_question(my_change_min=4), IC1_IT, on_time, VOCAB, CONFIG)
     assert ans.explanations[-1].sentence == (
-        "You missed the change at Bern on 1 of 2 weekdays, but the next train still got you "
-        "to Zürich HB on time."
+        "On 1 of 2 weekdays you had less than your 4 minutes at Bern. If you then miss the "
+        "IC1, the next train still gets you to Zürich HB on time."
     )
 
 
@@ -209,8 +209,8 @@ def test_partial_memberships_and_cancellations():
     )
     change = [e for e in ans.explanations if e.summarizer == MISSED][-1]
     assert change.sentence == (
-        "You missed the change at Bern on 2 of 4 weekdays (1 because a train was cancelled), "
-        "and no later train was found on those days."
+        "On 1 of 4 weekdays you had less than the official 6 minutes at Bern, and on 1 more "
+        "a train was cancelled. No later train was found on those days."
     )
     assert verify_trip_answer(ans, VOCAB, CONFIG) == []
 
@@ -250,7 +250,8 @@ def test_ic1_explanations_count_sentences_always_shown():
     # 6 days: the evidence check hides the quantifier sentences, the counts are always shown
     assert sentences == [
         "You reached Zürich HB 5 or more minutes late on 2 of 6 weekdays.",
-        "You missed the change at Bern on 1 of 6 weekdays, and the next train cost 29 min.",
+        "On 1 of 6 weekdays you had less than your 4 minutes at Bern. If you then miss the "
+        "IC1, the next train gets you there 29 min later.",
     ]
     assert all(e.quantifier == COUNT and e.truth == 1.0 for e in ans.explanations)
     assert [e.n for e in ans.explanations] == [6, 6]
@@ -260,7 +261,7 @@ def test_ir16_count_sentences():
     ans = ir16_official()
     assert [e.sentence for e in ans.explanations] == [
         "You reached Zürich HB at most 3 minutes late on all 4 weekdays.",
-        "You made the change at Bern on all 4 weekdays.",
+        "On all 4 weekdays you had at least the official 6 minutes at Bern.",
     ]
 
 
@@ -274,7 +275,7 @@ def test_quantifier_sentences_pass_the_evidence_check_with_enough_days():
     quantified = [e for e in ans.explanations if e.quantifier != COUNT]
     assert [e.sentence for e in quantified] == [
         "On few weekdays you reach Zürich HB 5 or more minutes late.",
-        "On few weekdays you miss the change at Bern.",
+        "On few weekdays you have less than your change time at Bern.",
     ]
     beta = CONFIG["mining"]["beta"]
     for e in quantified:
@@ -288,7 +289,8 @@ def test_quantifier_sentences_pass_the_evidence_check_with_enough_days():
     # Order: arrival quantifier, arrival count, change quantifier, change count
     assert [e.summarizer for e in ans.explanations] == [LATE, LATE, MISSED, MISSED]
     assert ans.explanations[-1].sentence == (  # rare but not cheap: no "but"
-        "You missed the change at Bern on 1 of 30 weekdays, and the next train cost 29 min."
+        "On 1 of 30 weekdays you had less than your 4 minutes at Bern. If you then miss the "
+        "IC1, the next train gets you there 29 min later."
     )
     assert verify_trip_answer(ans, VOCAB, CONFIG) == []
 
@@ -380,7 +382,7 @@ def test_view_model_keys_and_texts():
         "S52 #15201 Bern Bümpliz Nord 07:20 → Bern 07:29",
         "IC1 #701 Bern 07:34 → Zürich HB 08:28",
     ]
-    assert vm["days"][2] == {"day": "Wed 2026-10-07", "status": "missed, took the next train",
+    assert vm["days"][2] == {"day": "Wed 2026-10-07", "status": "too little time, next train",
                              "counted": True, "slack": "-3 min", "delay": "+29 min",
                              "caught": "IR16 #2001"}  # fmt: skip
     assert vm["skipped_note"] is None

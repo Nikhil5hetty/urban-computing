@@ -89,8 +89,9 @@ of changes, the change ("Change at Bern · 10 min (official minimum 6) · planne
 12") and the verdict chip on the right with a short caption:
 
 - **Safe**, **At risk**, **Risky**: the verdict on the *change*, from past runs of the same
-  trains at the same planned times on the same kind of day ("made the change on 20 of 20
-  weekdays").
+  trains at the same planned times on the same kind of day ("at least the official 6 min
+  on 20 of 20 weekdays"; "under the official 6 min on 17 of 20 weekdays" when you often had
+  less time than the timetable's minimum change time).
 - **No verdict** (grey): fewer than 10 days of history; the caption says how many
   ("only 3 Saturdays of history (minimum 10)"). A direct train has no change, so it gets no
   verdict either ("direct train, no change to check").
@@ -103,18 +104,27 @@ the connection.
 
 **Screen 2: Will I make this connection?** **‹ All connections** goes back to the same list.
 
-- The verdict card: the verdict chip, one sentence ("You made this change on 20 of 20
-  weekdays in October.") and the plan B if you do miss it (next train you can catch, its
+- The verdict card: the verdict chip, one sentence ("On 17 of 20 weekdays in October you had
+  less than the official 6 minutes to change at Bern.") and the line "Judged by the official
+  minimum change time. The data shows how much time you had, not whether you made it." The
+  data has the trains' times, not yours: on a day with 5 instead of 6 minutes you may still
+  have caught the train. Below: the plan B if you do miss it (next train you can catch, its
   planned track and how much later you arrive), or why there is no verdict.
-- **How is this verdict computed?** (opens on tap): the share of counted days on which you
-  missed the change (p_miss), its membership in each verdict word (Safe, At risk, Risky; the
-  highest one is the verdict) and a link to the **Fuzzy words** view with your share marked.
+- **How is this verdict computed?** (opens on tap): the share of counted days with less than
+  the official change time (p_miss), its membership in each verdict word (Safe, At risk,
+  Risky; the highest one is the verdict) and a link to the **Fuzzy words** view with your
+  share marked.
 - **Your journey**: a timeline with times, stops and lines; the light-blue box is the change
   ("Change at Bern · 10 min", the official minimum and the minutes to spare, planned tracks).
-- **How late was your feeder train at the change station?**: bars for "on time or up to 2 min
-  late", "2 to … min late" and "more than your spare minutes", each with its number of days.
-- **What if your feeder train is late?**: on how many of the same days you would still have
-  caught the connecting train, given how late it really left.
+- **How much time did you really have at the change station?**: the days by real change
+  time (your first train's actual arrival to the connecting train's actual departure):
+  "6 min or more (official minimum)", "5 to 6 min", … "under 3 min", with how late both
+  trains were.
+- **How late can your feeder train be?**: a table. *How often it was* counts the days your
+  first train really was that late ("on time" = under 1 minute late, the other rows = at
+  least that late). *You'd still have 6 min* counts the days you would still have had the
+  official change time if it were that late, given how late the connecting train really
+  left. The second column is a "what if", not a count of late trains.
 - **Arrival**: how late you arrived at your destination, for information; the verdict is
   about the change.
 - **Why**: the sentences behind the verdict, with truth bar and evidence line as in the answer

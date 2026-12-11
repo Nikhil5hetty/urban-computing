@@ -72,10 +72,10 @@ _DAYS = {"weekday": "weekdays", "monday": "Mondays", "friday": "Fridays",
          "weekend": "weekend days", "all": "days"}  # fmt: skip
 _DAY = {"weekday": "weekday", "monday": "Monday", "friday": "Friday",
         "weekend": "weekend day", "all": "day"}  # fmt: skip
-STATUS_LABEL = {
-    "made": "change made",
-    "missed_plan_b": "missed, took the next train",
-    "missed_no_plan_b": "missed, no later train found",
+STATUS_LABEL = {  # UC-094: what the data shows (time to change), not "made / missed"
+    "made": "enough time to change",
+    "missed_plan_b": "too little time, next train",
+    "missed_no_plan_b": "too little time, no later train found",
     "not_planned": "not planned (skipped)",
     "timetable_changed": "timetable changed (skipped)",
     "no_data": "no data (skipped)",
@@ -211,9 +211,33 @@ def _minutes(x: float) -> int:
     return int(math.floor(x + 0.5))
 
 
-def change_quantifier_sentence(question: TripQuestion, hub: str, q: str) -> str:
-    """'On few weekdays you miss the change at Bern.'"""
-    return f"{_on(question, q)} you miss the change at {hub}."
+def time_needed(question: TripQuestion, itinerary: Itinerary, days: list[DayReplay]) -> str:
+    """The change time the days are judged against, as words (UC-094): 'your 4 minutes'
+    (my_change_min), 'the official 6 minutes' (T_pair, the same on every counted day), or
+    'the official minimum change time' (T_pair differed between the counted days)."""
+    if question.my_change_min is not None:
+        return f"your {_minutes_word(float(question.my_change_min))}"
+    req = itinerary.required_min
+    found = {d.required_min for d in days if d.counted and d.required_min is not None}
+    if req is None or found - {req}:
+        return "the official minimum change time"
+    return f"the official {_minutes_word(float(req))}"
+
+
+def _minutes_word(x: float) -> str:
+    return f"{x:g} minute" if x == 1 else f"{x:g} minutes"
+
+
+def _base_need(need: str) -> str:
+    """'the official 6 minutes' -> 'the official change time', 'your 4 minutes' -> 'your
+    change time' (for the quantified sentence, which states no number)."""
+    return "your change time" if need.startswith("your ") else "the official change time"
+
+
+def change_quantifier_sentence(question: TripQuestion, hub: str, q: str, need: str) -> str:
+    """'On few weekdays you have less than the official change time at Bern.' (UC-094:
+    the data shows the time to change, not whether the passenger caught the train)."""
+    return f"{_on(question, q)} you have less than {_base_need(need)} at {hub}."
 
 
 def arrival_quantifier_sentence(
@@ -255,38 +279,58 @@ def arrival_count_sentence(
 
 
 def change_count_sentence(
-    question: TripQuestion, hub: str, destination: str, s: _Stats, vocab: Vocabulary
+    question: TripQuestion,
+    hub: str,
+    connecting: str,
+    destination: str,
+    s: _Stats,
+    vocab: Vocabulary,
+    need: str,
 ) -> str:
-    """Crisp count behind p_miss with what a miss cost, e.g. 'You missed the change at Bern
-    on 1 of 6 weekdays, and the next train cost 29 min.' or, when every miss still arrived
-    less than 5 minutes late (cheap to miss, D-035 (7)), 'You missed the change at Bern on
-    3 of 20 weekdays, but the next train cost only about 4 min.' The cost is the largest
-    arrival delay at the destination on a missed day (whole minutes, half up); 5 = where
-    `late` is fully true (config/vocabulary.yaml)."""
+    """Crisp count behind p_miss with what a miss would cost (UC-094 wording), e.g. 'On 1
+    of 6 weekdays you had less than the official 6 minutes at Bern. If you then miss the
+    IR16, the next train gets you there 29 min later.' or, when every such day still
+    arrived less than 5 minutes late (cheap to miss, D-035 (7)), '... If you then miss the
+    IR16, the next train gets you there at most about 4 min later.' Days with a cancelled
+    train are named apart ('..., and on 1 more a train was cancelled.'). The cost is the
+    largest arrival delay at the destination on a missed day (whole minutes, half up); 5 =
+    where `late` is fully true (config/vocabulary.yaml). need: `time_needed`."""
     n, unit = s.n, _days_word(question, s.n)
     if s.k_miss == 0:
         span = f"all {n} {unit}" if n > 1 else f"1 of 1 {unit}"
-        return f"You made the change at {hub} on {span}."
-    text = f"You missed the change at {hub} on {s.k_miss} of {n} {unit}"
-    if s.k_cancelled:
-        text += f" ({s.k_cancelled} because a train was cancelled)"
+        return f"On {span} you had at least {need} at {hub}."
+    short, c = s.k_miss - s.k_cancelled, s.k_cancelled
+    if short:
+        text = f"On {short} of {n} {unit} you had less than {need} at {hub}"
+        text += f", and on {c} more a train was cancelled." if c else "."
+    elif c < n:
+        text = (
+            f"A train was cancelled on {c} of {n} {unit}; on the other {n - c} you had at "
+            f"least {need} at {hub}."
+        )
+    else:
+        text = f"A train was cancelled on all {n} {unit}." if n > 1 else (
+            f"A train was cancelled on 1 of 1 {unit}."
+        )  # fmt: skip
     if s.miss_costs:
         _, full = _late_bounds(vocab)
         worst = max(s.miss_costs)
         cost, many = _minutes(worst), len(s.miss_costs) > 1
+        then = f" If you then miss the {connecting}, the next train"
         if cost <= 0:
-            text += f", but the next train still got you to {destination} on time"
+            text += f"{then} still gets you to {destination} on time"
         elif worst < full:
-            text += f", but the next train cost {'at most' if many else 'only'} about {cost} min"
+            text += f"{then} gets you there {'at most' if many else 'only'} about {cost} min later"
         else:
-            text += f", and the next train cost {'up to ' if many else ''}{cost} min"
+            text += f"{then} gets you there {'up to ' if many else ''}{cost} min later"
         if s.k_no_plan_b:
-            text += f"; no later train was found on {s.k_no_plan_b} of them"
+            text += f"; no later train was found on {s.k_no_plan_b} of those days"
+        text += "."
     elif s.k_no_plan_b:
-        text += ", and no later train was found " + (
-            "that day" if s.k_no_plan_b == 1 else "on those days"
+        text += " No later train was found " + (
+            "that day." if s.k_no_plan_b == 1 else "on those days."
         )
-    return text + "."
+    return text
 
 
 def cancelled_count_sentence(question: TripQuestion, line: str, s: _Stats) -> str:
@@ -366,6 +410,7 @@ def _explanations(
     s: _Stats,
     vocab: Vocabulary,
     config: dict,
+    days: list[DayReplay],
 ) -> list[Explanation]:
     """'Why': the verdict's input first. Arrival rule: arrival, then the change. Change
     rule: the change (direct trip: the cancelled count, always), then the arrival as
@@ -373,7 +418,7 @@ def _explanations(
     check, then the count sentence (always). Under the arrival rule a direct trip has no
     change sentences, only a count of cancelled days if one was cancelled."""
     arrival = _arrival_explanations(question, itinerary, s, vocab, config)
-    change = _change_explanations(question, itinerary, s, vocab, config)
+    change = _change_explanations(question, itinerary, s, vocab, config, days)
     if verdict_rule(config) == "change":
         if s.direct:
             line = itinerary.legs[0].line
@@ -417,6 +462,7 @@ def _change_explanations(
     s: _Stats,
     vocab: Vocabulary,
     config: dict,
+    days: list[DayReplay],
 ) -> list[Explanation]:
     """Change sentences (quantified if it passes, then the count); a direct trip: the
     cancelled count if a counted day was cancelled, else nothing."""
@@ -429,12 +475,14 @@ def _change_explanations(
                               TRIP_CHANGE, s.n))  # fmt: skip
         return out
     hub = itinerary.change_at or itinerary.legs[0].to_stop
+    connecting = itinerary.legs[1].line
+    need = time_needed(question, itinerary, days)
     assert s.p_miss is not None
     q_miss = _quantified(
         s.p_miss,
         s.mu_miss,
         s.miss_days,
-        lambda q: change_quantifier_sentence(question, hub, q),
+        lambda q: change_quantifier_sentence(question, hub, q, need),
         MISSED,
         TRIP_CHANGE,
         vocab,
@@ -442,8 +490,8 @@ def _change_explanations(
     )
     if q_miss is not None:
         out.append(q_miss)
-    out.append(_count(change_count_sentence(question, hub, dest, s, vocab), MISSED,
-                      TRIP_CHANGE, s.n))  # fmt: skip
+    sentence = change_count_sentence(question, hub, connecting, dest, s, vocab, need)
+    out.append(_count(sentence, MISSED, TRIP_CHANGE, s.n))
     return out
 
 
@@ -468,7 +516,7 @@ def trip_answer(
     explained, not decisive.
     Explanations: the best core-quantifier sentence on each input with its truth and n,
     kept only if it passes the evidence check (clusters = days); a count sentence
-    ("missed on 1 of 5 weekdays").
+    ("On 1 of 5 weekdays you had less than the official 6 minutes at Bern.", UC-094).
 
     Inputs: question, itinerary, replayed days, vocabulary, study config, optional plan B
     and planned tracks. Output: TripAnswer. Raises `engine.NoDataError` if no day counts.
@@ -492,7 +540,7 @@ def trip_answer(
         decision=decision,
         p_miss=s.p_miss,
         p_late=s.p_late,
-        explanations=_explanations(question, itinerary, s, vocab, config),
+        explanations=_explanations(question, itinerary, s, vocab, config, days),
         days=list(days),
         plan_b=plan_b,
         tracks=tracks,
@@ -539,7 +587,7 @@ def verify_trip_answer(
     judged = "official" if ans.question.my_change_min is None else "own"
     if ans.judged_against != judged:
         out.append(f"judged_against: stated {ans.judged_against}, expected {judged}")
-    expected = _explanations(ans.question, ans.itinerary, s, vocab, config)
+    expected = _explanations(ans.question, ans.itinerary, s, vocab, config, ans.days)
     if len(expected) != len(ans.explanations):
         out.append(
             f"explanations: {len(ans.explanations)} stated, {len(expected)} recomputed "
@@ -725,6 +773,8 @@ def trip_view_model(ans: TripAnswer) -> dict:
             "status": (
                 "cancelled"
                 if d.cancelled and d.status == "missed_no_plan_b"
+                else "train cancelled, next train"
+                if d.cancelled
                 else "ran"
                 if d.status == "made" and len(ans.itinerary.legs) == 1
                 else STATUS_LABEL[d.status]
