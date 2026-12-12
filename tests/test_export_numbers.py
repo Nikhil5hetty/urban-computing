@@ -941,3 +941,38 @@ def test_make_targets_for_figure_and_example_answers():
     for name in ("tables/h11_intervals.tex", "tables/h21_flips.tex", "tables/srq2_pairs.tex",
                  "figures/h21_buffer_flips.pdf"):  # fmt: skip
         assert name in ignored
+
+
+def test_october_check_table_and_macros(tmp_path):
+    """D-041: the study period beside the pre-registered October; a given October file that
+    does not exist is not exportable; without one the table is a placeholder."""
+    import json as _json
+
+    hyps = SAMPLE["hypotheses"]
+    first = sorted(hyps)[0]
+    october = {"hypotheses": {h: {**v, "point": 0.5} for h, v in hyps.items()},
+               "meta": {"git_sha": "f778592d8e71"}}  # fmt: skip
+    other = "inconclusive" if hyps[first]["verdict"] != "inconclusive" else "supported"
+    october["hypotheses"][first] = {**hyps[first], "verdict": other, "point": 0.1}
+    sink = exp.result_tables({"hypotheses": hyps}, None, CONFIG_FOR_TABLES, october=october)
+    m = _macros("\n".join(sink.lines))
+    base = exp.macro_base(first)
+    assert (m[f"Oct{base}Point"], m[f"Oct{base}Verdict"]) == ("0.10", exp.VERDICTS[other])
+    assert m["OctoberHypotheses"] == str(len(hyps))
+    assert m["OctoberSameVerdicts"] == str(len(hyps) - 1) and m["OctoberGitSha"] == "f778592"
+    assert (m["StudyPeriod"], m["StudyDays"]) == ("12 Sep -- 11 Dec 2026", "91")
+    table = sink.tables["october_check.tex"]
+    assert "\\label{tab:october-check}" in table and f"{first} & " in table
+    assert exp.VERDICTS[other] in table and "\\placeholder" not in table
+    without = exp.result_tables({"hypotheses": hyps}, None, CONFIG_FOR_TABLES)
+    assert "\\placeholder" in without.tables["october_check.tex"]
+    assert not any("october" in x for x in without.missing)
+
+    out = tmp_path / "paper" / "numbers.tex"
+    out.parent.mkdir()
+    results = tmp_path / "results.json"
+    results.write_text(_json.dumps({**SAMPLE, "meta": {**SAMPLE["meta"], "sample": True}}))
+    assert exp.export(results, out, october_path=tmp_path / "missing.json") == 2
+    (tmp_path / "october.json").write_text(_json.dumps(october))
+    assert exp.export(results, out, october_path=tmp_path / "october.json") == 0
+    assert "tab:october-check" in (out.parent / "tables" / "october_check.tex").read_text()

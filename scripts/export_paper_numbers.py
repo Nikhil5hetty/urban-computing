@@ -49,6 +49,8 @@ except ImportError:  # pragma: no cover - package not installed
     REQUIRED_REAL = ("I1", "I2", "I3", "I4", "I5")
 
 QUALITY = ROOT / "data" / "interim" / "quality.json"
+OCTOBER = ROOT / "results_october" / "results.json"  # D-041: the pre-registered period
+OCTOBER_TABLE = "october_check.tex"
 DATA_TABLE = ROOT / "paper" / "tables" / "data_filters.tex"
 SLIDES = ROOT / "slides"  # I6 also covers the slide deck (UC-079)
 
@@ -850,15 +852,96 @@ def _slack_grace_macros(sink: _Sink, tables_dir: Path | None) -> None:
              "    \\cmidrule(lr){2-4}\\cmidrule(lr){5-7}"]), ok, vsrc)  # fmt: skip
 
 
+def _ci_or_p(h: Mapping[str, Any]) -> str:
+    """'[0.61, 0.70]', else 'p = 0.012' / 'p = $<$ 0.001', else '--'."""
+    lo, hi = fmt(h.get("ci_low")), fmt(h.get("ci_high"))
+    if MISSING not in (lo, hi):
+        return f"[{lo}, {hi}]"
+    p_text = fmt(h.get("p"), "p")
+    return MISSING if p_text == MISSING else f"$p$ = {p_text}"
+
+
+def _verdict(h: Mapping[str, Any] | None) -> str:
+    return VERDICTS.get(str((h or {}).get("verdict") or "not_run"), MISSING)
+
+
+def study_period_macros(sink: _Sink, config: Mapping[str, Any]) -> None:
+    """D-041: `\\StudyPeriod` ('12 Sep -- 11 Dec 2026') and `\\StudyDays` (91) from the
+    config's `data.period`."""
+    from datetime import date
+
+    period = (config.get("data") or {}).get("period") or {}
+    start, end = (date.fromisoformat(str(period.get(k))) if period.get(k) else None
+                  for k in ("start", "end"))  # fmt: skip
+    if start is None or end is None:
+        sink.text("StudyPeriod", None, "data.period in config/study.yaml")
+        sink.num("StudyDays", None, "data.period in config/study.yaml")
+        return
+    left = f"{start.day} {start:%b}" + ("" if start.year == end.year else f" {start.year}")
+    sink.put("StudyPeriod", f"{left} -- {end.day} {end:%b} {end.year}", "data.period")
+    sink.num("StudyDays", (end - start).days + 1, "data.period")
+
+
+def october_check(
+    sink: _Sink, results: Mapping[str, Any], october: Mapping[str, Any] | None
+) -> None:
+    """D-041: the results on the study period beside the pre-registered October results.
+
+    `october`: a parsed results.json of 1-28 Oct 2026 (batch G), or None. Writes
+    tables/october_check.tex (hypothesis; point, CI or p and verdict in each period) and the
+    macros `\\Oct<id>Point`, `\\Oct<id>Verdict` per hypothesis, `\\OctoberSameVerdicts`,
+    `\\OctoberHypotheses` (hypotheses in both) and `\\OctoberGitSha`. Without October results
+    the table is a placeholder and the macros are "--" (not counted as missing)."""
+    hint = "results_october/results.json (batch G, D-041)"
+    ours = results.get("hypotheses") or {}
+    theirs = (october or {}).get("hypotheses") or {}
+    both = sorted(h for h in ours if h in theirs)
+    for hid in sorted(ours):
+        h = theirs.get(hid)
+        sink.lines.append(_def(f"Oct{macro_base(hid)}Point", fmt(_number((h or {}).get("point")))))
+        sink.lines.append(_def(f"Oct{macro_base(hid)}Verdict",
+                               _verdict(h) if h is not None else MISSING))  # fmt: skip
+    if october is None:
+        for name in ("OctoberSameVerdicts", "OctoberHypotheses", "OctoberGitSha"):
+            sink.lines.append(_def(name, MISSING))
+    else:
+        same = sum(_verdict(ours[h]) == _verdict(theirs[h]) for h in both)
+        sink.num("OctoberSameVerdicts", same, hint)
+        sink.num("OctoberHypotheses", len(both), hint)
+        sha = str(((october.get("meta") or {}).get("git_sha")) or MISSING)[:7]
+        sink.text("OctoberGitSha", sha, hint)
+    rows = [[hid, fmt(_number(ours[hid].get("point"))), _ci_or_p(ours[hid]), _verdict(ours[hid]),
+             fmt(_number(theirs[hid].get("point"))), _ci_or_p(theirs[hid]),
+             _verdict(theirs[hid])] for hid in both]  # fmt: skip
+    table = _latex_table(
+        "results/results.json and results_october/results.json",
+        "Every hypothesis on the study period (\\StudyPeriod, \\StudyDays{} days) and on the "
+        "pre-registered 1--28 October 2026 (D-005); same rules, thresholds and seeds (D-041).",
+        "tab:october-check", "lrrlrrl",
+        ["Hypothesis", "Point", "CI / $p$", "Verdict", "Point", "CI / $p$", "Verdict"],
+        rows, None if october is not None and rows else hint,
+        top=["    & \\multicolumn{3}{c}{Study period (13 weeks)} & "
+             "\\multicolumn{3}{c}{October (pre-registered)} \\\\",
+             "    \\cmidrule(lr){2-4}\\cmidrule(lr){5-7}"],
+    )  # fmt: skip
+    sink.tables[OCTOBER_TABLE] = table
+    if october is not None and not rows:
+        sink.missing.append(f"tables/{OCTOBER_TABLE} ({hint}: no common hypothesis)")
+
+
 def result_tables(
     results: Mapping[str, Any],
     tables_dir: Path | None,
     config: Mapping[str, Any],
     examples_file: Path = EXAMPLES_FILE,
+    october: Mapping[str, Any] | None = None,
 ) -> _Sink:
     """All UC-079 macros and generated tables (pure apart from reading `tables_dir`; None =
-    no results tables: every macro "--", every table a placeholder)."""
+    no results tables: every macro "--", every table a placeholder). `october`: the
+    pre-registered October results for the D-041 check (`october_check`)."""
     sink = _Sink()
+    study_period_macros(sink, config)
+    october_check(sink, results, october)
     _h11_macros(sink, results, tables_dir, config)
     _h21_macros(sink, results, tables_dir, config)
     _other_macros(sink, results, tables_dir, config)
@@ -871,9 +954,11 @@ def result_tables(
 def _strict_missing(text: str, results: Mapping[str, Any]) -> list[str]:
     """Macros of `text` that are "--" although a real build needs them. Exempt: the fields of
     each hypothesis (Point, CILow, CIHigh, CI, P, Value), where "--" means "not applicable",
-    e.g. no p-value for a share."""
+    e.g. no p-value for a share, and the October check's macros (D-041), "--" without October
+    results or for a hypothesis October did not have."""
     exempt = {f"{macro_base(h)}{s}" for h in results.get("hypotheses") or {}
               for s in (*(suffix for _, suffix in FIELDS), "CI")}  # fmt: skip
+    exempt |= {name for name in re.findall(r"\\newcommand\{\\(Oct\w+)\}", text)}
     return [f"\\{name}" for name, body in re.findall(r"\\newcommand\{\\(\w+)\}\{(.*)\}$", text,
                                                      re.MULTILINE)
             if body == MISSING and name not in exempt]  # fmt: skip
@@ -983,6 +1068,7 @@ def export(
     quality_path: Path = QUALITY,
     examples_file: Path = EXAMPLES_FILE,
     slides_dir: Path | None = SLIDES,
+    october_path: Path | None = None,
 ) -> int:
     """Write numbers.tex and the generated tables (tables/data_filters.tex and the UC-079
     tables), then run I6 on the paper and, if it exists, on `slides_dir`.
@@ -991,6 +1077,9 @@ def export(
     results are not exported if any macro other than a hypothesis field is "--", a generated
     table would be a placeholder, or results/tables/example_answers.json is missing, made on
     the sample or made for other results (UC-079).
+
+    `october_path`: results.json of the pre-registered October (D-041) for
+    tables/october_check.tex; a given path that does not exist is not exportable.
 
     Returns the exit code (0 ok, 1 I6, 2 not exportable)."""
     import yaml
@@ -1011,7 +1100,13 @@ def export(
         print(f"not exported: {e}", file=sys.stderr)
         return 2
     tables_dir = None if placeholder else results_path.parent / "tables"
-    sink = result_tables(results, tables_dir, config, examples_file)
+    october = None
+    if october_path is not None and not placeholder:
+        if not october_path.exists():
+            print(f"{october_path} missing (the October check, D-041)", file=sys.stderr)
+            return 2
+        october = json.loads(october_path.read_text(encoding="utf-8"))
+    sink = result_tables(results, tables_dir, config, examples_file, october)
     text += "\n".join(sink.lines) + "\n"
     llm = config.get("llm") or {}
     text += _def("LlmModelId", _tex_escape(str(llm.get("model_id") or MISSING))) + "\n"
@@ -1053,9 +1148,12 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--placeholder", action="store_true", help="macros = -- (no results yet)")
     ap.add_argument("--config", type=Path, default=CONFIG, help="study config (CI level)")
     ap.add_argument("--quality", type=Path, default=QUALITY, help="UC-012 quality.json")
+    ap.add_argument("--october", type=Path, default=OCTOBER if OCTOBER.exists() else None,
+                    help="results.json of the pre-registered October (D-041); default "
+                    "results_october/results.json if it exists")  # fmt: skip
     args = ap.parse_args(argv)
     return export(args.results, args.out, placeholder=args.placeholder, config_path=args.config,
-                  quality_path=args.quality)  # fmt: skip
+                  quality_path=args.quality, october_path=args.october)  # fmt: skip
 
 
 if __name__ == "__main__":

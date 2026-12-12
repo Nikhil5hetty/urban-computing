@@ -16,15 +16,28 @@ exploratory and reported without a correction for multiple testing
 \label{sec:data}
 The data are the actual arrival and departure times of Swiss public transport
 (Ist-Daten, version~2), published daily on opentransportdata.swiss under an open-use
-licence. We use the daily files of 28 consecutive operating days, from 1 to 28 October
-2026, split into two halves of two weeks each for the stability check of H1b. The raw
-files are never modified, and their checksums are verified against a manifest before
-any analysis (invariant I3: \IthreeStatus).
+licence. We use the daily files of \StudyDays{} consecutive operating days, thirteen weeks
+from \StudyPeriod, all on the 2026 timetable, split into two halves of six and a half weeks
+for the stability check of H1b. The raw files are never modified, and their checksums are
+verified against a manifest before any analysis (invariant I3: \IthreeStatus).
+
+\subsubsection*{Deviation from the registration}
+The registration named the 28 days from 1 to
+28 October 2026. We extended the period to thirteen weeks after the October results were
+known, so that weekend and evening cells rest on enough days and the study uses the same
+history as the prototype (D-041). Hypotheses, rules, thresholds, vocabulary and seeds are
+unchanged; the question sets were drawn again from the longer period with the same sampler
+and seed, and the language model answered them again. Table~\ref{tab:october-check} gives
+every hypothesis on both periods; the October columns are the pre-registered result. The
+verdicts agree for \OctoberSameVerdicts{} of \OctoberHypotheses{} hypotheses.
+
+\input{tables/october_check}
 
 The cleaning steps follow \texttt{docs/data.md}. We keep trains only, drop additional
 trips and pass-throughs, and count an arrival as measured only if its status is
 \emph{REAL}. Estimated, forecast and unknown times are dropped, and the share dropped is
-reported per operator. One hour needs special care: on 25 October 2026 the local hour from
+reported per operator. One hour needs special care: on 25 October 2026, the only clock
+change in the period, the local hour from
 02:00 to 02:59 occurs twice, when clocks change from summer to winter time. Arrivals and
 planned connections that touch this hour are excluded from delay and gap computations
 (D-024, D-025). Table~\ref{tab:data-filters} lists the number of stop events before and
