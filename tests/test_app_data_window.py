@@ -109,3 +109,25 @@ def test_make_target_and_job_script():
         assert step in target, step
     job = (ROOT / "slurm" / "app_data.sbatch").read_text()
     assert "--cpus-per-task=64" in job and "make app-data" in job and "app_smoke.py" in job
+
+
+def test_stale_atlas_link_falls_back_to_the_catalogue(tmp_path, monkeypatch):
+    calls = []
+
+    def fake_fetch(url, target):
+        calls.append(url)
+        if url == download._SERVICE_URL:
+            target.write_bytes(b"")  # _fetch opens the target before the 404 arrives
+            raise HTTPError(url, 404, "Not Found", {}, None)
+        target.write_text("atlas\n")
+
+    new = "https://example.test/new/download/actual-date-swiss-service-point.csv"
+    monkeypatch.setattr(download, "_fetch", fake_fetch)
+    listing = [{"name": "actual-date-swiss-service-point.csv", "url": new}]
+    monkeypatch.setattr(download, "catalogue_resources", lambda dataset: listing)
+    raw = tmp_path / "data" / "raw"
+    path = download.download_service_points(raw)
+    assert calls == [download._SERVICE_URL, new] and path.read_text() == "atlas\n"
+    download.write_manifest([path], tmp_path / "data" / "MANIFEST.json")
+    entry = json.loads((tmp_path / "data" / "MANIFEST.json").read_text())["files"][0]
+    assert entry["url"] == new

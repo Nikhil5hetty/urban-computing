@@ -27,9 +27,14 @@ def main() -> int:
     for day in (date(2026, 12, 16), date(2026, 12, 19)):
         q = planner.PlannerQuery(origin="Bern Bümpliz Nord", destination="Zürich HB",
                                  travel_date=day, depart_after="07:15")  # fmt: skip
-        checks = planner.search(q, d.arrivals, conns, d.vocab, cfg, d.hub_trips, d.hub_tracks)
+        timetable = d.planned  # as the app (trip_view._search): the new timetable if it covers
+        if timetable is not None and timetable.covers(day):
+            checks = planner.search_planned(q, timetable, d.arrivals, conns, d.vocab, cfg,
+                                            d.hub_trips, d.hub_tracks)  # fmt: skip
+        else:
+            checks = planner.search(q, d.arrivals, conns, d.vocab, cfg, d.hub_trips, d.hub_tracks)
         vm = planner.list_view_model(q, checks)
-        print(f"{day:%a %d %b}: {len(checks)} connections")
+        print(f"{day:%a %d %b}: {len(checks)} connections; {vm['day_note']}")
         for card in vm["cards"]:
             verdict = card["verdict"]["label"] if card["verdict"] else "no verdict"
             print(f"  {card['dep']} {' > '.join(x['label'] for x in card['lines'])}: {verdict} "

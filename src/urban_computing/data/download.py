@@ -259,6 +259,19 @@ def _download_daily(names: list[str], directory: Path, data_dir: Path, entries: 
     return downloaded
 
 
+SERVICE_DATASET = "service-point-v2"  # catalogue id of the atlas v2 exports (D-040)
+
+
+def _catalogue_service_url() -> str:
+    """The catalogue's current `actual-date-swiss-service-point.csv` URL (SERVICE_DATASET):
+    the portal republishes this daily export under new resource ids, so a pinned link goes
+    stale."""
+    for r in catalogue_resources(SERVICE_DATASET):
+        if str(r["name"]).lower() == _SERVICE_NAME and r.get("url"):
+            return str(r["url"])
+    raise OSError(f"no {_SERVICE_NAME} in the catalogue dataset {SERVICE_DATASET!r}")
+
+
 def download_service_points(raw_dir: Path, dry_run: bool = False) -> Path:
     """Download the atlas v2 CSV under raw_dir and return its destination path."""
     target = raw_dir / "service-points" / _SERVICE_NAME
@@ -271,7 +284,15 @@ def download_service_points(raw_dir: Path, dry_run: bool = False) -> Path:
         data_dir.mkdir(parents=True, exist_ok=True)
         with TemporaryDirectory(prefix=".service-points-", dir=data_dir) as tmp:
             staged = Path(tmp) / target.name
-            _fetch(_SERVICE_URL, staged)
+            try:
+                _fetch(_SERVICE_URL, staged)
+            except HTTPError as error:  # stale pinned link: the catalogue's current one
+                if error.code != 404:
+                    raise
+                staged.unlink(missing_ok=True)
+                url = _catalogue_service_url()
+                _DAILY_URLS[target.name.lower()] = url
+                _fetch(url, staged)
             _publish(staged, target, entries.get(target.relative_to(data_dir).as_posix()))
     return target
 
@@ -342,7 +363,7 @@ def write_manifest(files: list[Path], manifest_path: Path) -> None:
             continue
         stat = path.stat()
         if path.name == _SERVICE_NAME:
-            url = _SERVICE_URL
+            url = _DAILY_URLS.get(path.name.lower(), _SERVICE_URL)
         elif path.name == HRDF_NAME:
             url = HRDF_URL
         elif path.suffix == ".zip":
