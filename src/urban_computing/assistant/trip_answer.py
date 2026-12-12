@@ -24,6 +24,8 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
+from dataclasses import field as dc_field
+from datetime import date
 
 import numpy as np
 
@@ -54,7 +56,13 @@ from urban_computing.assistant.trip_contract import (
     TripAnswer,
     TripQuestion,
 )
-from urban_computing.fuzzy.evidence import DEFAULT_INTERVAL, evidence_interval, passes_evidence
+from urban_computing.fuzzy.evidence import (
+    DEFAULT_INTERVAL,
+    evidence_interval,
+    interval_from_sums,
+    lowest_truth,
+    passes_evidence,
+)
 from urban_computing.fuzzy.miner import QUANTIFIER_TEXT
 from urban_computing.fuzzy.truth import fuzzy_proportion
 from urban_computing.fuzzy.vocabulary import Vocabulary
@@ -117,6 +125,8 @@ class _Stats:
     full: float = 0.5  # minutes short from which "missed" is fully true (`grace_of`)
     k_kept: int = 0  # planned: counted days at most `grace` short of the planned time
     k_lost_full: int = 0  # planned: counted, not cancelled days `full` or more short
+    w_miss: np.ndarray = dc_field(default_factory=lambda: np.zeros(0))  # D-040: day weights
+    w_late: np.ndarray = dc_field(default_factory=lambda: np.zeros(0))
 
 
 def verdict_rule(config: dict) -> str:
@@ -140,6 +150,57 @@ def yardstick(config: dict) -> str:
     if value not in YARDSTICKS:
         raise ValueError(f"exact_trip.yardstick must be one of {YARDSTICKS}, got {value!r}")
     return value
+
+
+def reference_day(config: dict) -> date:
+    """D-040: the day the recency weights count back from: `exact_trip.window.end` (the
+    app's data window, UC-099), else the end of `data.period`."""
+    trip = (config or {}).get("exact_trip") or {}
+    end = (trip.get("window") or {}).get("end") or (config or {})["data"]["period"]["end"]
+    return end if isinstance(end, date) else date.fromisoformat(str(end))
+
+
+def day_weights(days: list[date], config: dict) -> np.ndarray:
+    """D-040: recency weight of each day, 2^(-age / exact_trip.half_life_days) with age in
+    days before `reference_day`; all 1 without a half-life (the unweighted mean)."""
+    half_life = ((config or {}).get("exact_trip") or {}).get("half_life_days")
+    if not half_life or not days:
+        return np.ones(len(days), dtype=np.float64)
+    ref = reference_day(config)
+    ages = np.array([max(0, (ref - d).days) for d in days], dtype=np.float64)
+    return np.power(2.0, -ages / float(half_life))
+
+
+def weighted_share(mu: np.ndarray, w: np.ndarray) -> float:
+    """D-040: Σ w μ / Σ w, the fuzzy proportion with day weights (= the mean if all w = 1)."""
+    mu, w = np.asarray(mu, dtype=np.float64), np.asarray(w, dtype=np.float64)
+    if not mu.size:
+        return fuzzy_proportion(mu)
+    return float((w * mu).sum() / w.sum())
+
+
+def effective_days(w: np.ndarray) -> float:
+    """Kish's effective number of days, (Σw)² / Σw² (= the number of days if all w = 1)."""
+    w = np.asarray(w, dtype=np.float64)
+    return float(w.sum() ** 2 / (w * w).sum()) if w.size else 0.0
+
+
+def weighted_evidence(mu: np.ndarray, w: np.ndarray, Q, level: float, method: str) -> dict:
+    """D-040: the evidence check of `evidence_interval` (one cluster per day) with day
+    weights: every day is a cluster of size w, and the number of clusters is the effective
+    number of days, so `interval_from_sums` gives the weighted CR1 interval (t on n_eff - 1
+    df) unchanged. Equal to `evidence_interval` if all w = 1. Keys as there."""
+    mu, w = np.asarray(mu, dtype=np.float64), np.asarray(w, dtype=np.float64)
+    s = w * mu
+    ci = interval_from_sums(
+        w.sum(), s.sum(), effective_days(w), (s * s).sum(), (w * s).sum(), (w * w).sum(),
+        level=level, method=method,
+    )  # fmt: skip
+    out = {"n": float(mu.size), "n_clusters": effective_days(w)}
+    for k, v in ci.items():
+        out[k] = bool(v) if k == "zero_variation" else float(v)
+    out["v_low"] = float(lowest_truth(Q, ci["lo"], ci["hi"]))
+    return out
 
 
 def slack_words(config: dict) -> str:
@@ -188,6 +249,7 @@ def _stats(
     vocab: Vocabulary,
     words: str = OFFICIAL_SLACK,
     stick: str = "official",
+    config: dict | None = None,
 ) -> _Stats:
     """Memberships and counts of the counted days; `words` = change-slack words
     (`slack_words`); `stick` = `yardstick`: with "planned" the slack is actual change time -
@@ -232,12 +294,16 @@ def _stats(
     lo, full = _late_bounds(vocab)
     missed = [d for d in counted if d.status in MISSED_STATUSES]
     mu_m = np.array(mu_miss, dtype=np.float64)
+    w_miss = day_weights([d.operating_day for d in counted], config or {}) if not direct else (
+        np.zeros(0)
+    )  # fmt: skip
+    w_late = day_weights([d.operating_day for d in timed], config or {})
     return _Stats(
         direct=direct,
         n=len(counted),
         mu_miss=mu_m,
         miss_days=np.array([d.operating_day.toordinal() for d in counted]),
-        p_miss=None if direct else fuzzy_proportion(mu_m),
+        p_miss=None if direct else weighted_share(mu_m, w_miss),
         k_miss=len(missed),
         k_cancelled=sum(d.cancelled for d in counted),
         k_no_plan_b=sum(d.status == "missed_no_plan_b" for d in counted),
@@ -246,7 +312,7 @@ def _stats(
         ),
         mu_late=mu_late,
         late_days=np.array([d.operating_day.toordinal() for d in timed]),
-        p_late=fuzzy_proportion(mu_late),
+        p_late=weighted_share(mu_late, w_late),
         n_late=len(timed),
         k_late_full=int((delays >= full).sum()),
         k_late_part=int(((delays > lo) & (delays < full)).sum()),
@@ -262,6 +328,8 @@ def _stats(
         full=miss_full,
         k_kept=sum(1 for x in known if x >= -grace),  # type: ignore[operator]
         k_lost_full=sum(1 for x in known if x <= -miss_full),  # type: ignore[operator]
+        w_miss=w_miss,
+        w_late=w_late,
     )
 
 
@@ -496,10 +564,12 @@ def _quantified(
     restriction: str,
     vocab: Vocabulary,
     config: dict,
+    weights: np.ndarray | None = None,
 ) -> Explanation | None:
     """Best core-quantifier sentence on share p, kept only if truth >= beta and it passes
     the H1.1 evidence check (clusters = operating days, `mining.evidence_ci_level`,
-    `mining.evidence_interval`); else None."""
+    `mining.evidence_interval`); with day weights (D-040) the weighted check
+    (`weighted_evidence`); else None."""
     mining = config["mining"]
     beta = float(mining["beta"])
     q, truth = _best_quantifier(p, vocab)
@@ -507,7 +577,11 @@ def _quantified(
         return None
     level = float(mining.get("evidence_ci_level", 0.95))
     method = str(mining.get("evidence_interval", DEFAULT_INTERVAL))
-    ev = evidence_interval(mu, clusters, vocab.quantifiers["core"][q], level, method)
+    w = None if weights is None else np.asarray(weights, dtype=np.float64)
+    if w is not None and w.size and not np.allclose(w, 1.0):
+        ev = weighted_evidence(mu, w, vocab.quantifiers["core"][q], level, method)
+    else:
+        ev = evidence_interval(mu, clusters, vocab.quantifiers["core"][q], level, method)
     if not passes_evidence(ev["n_clusters"], ev["v_low"], beta):
         return None
     return Explanation(
@@ -525,7 +599,7 @@ def _quantified(
             lo=ev["lo"],
             hi=ev["hi"],
             v_low=ev["v_low"],
-            n_clusters=int(ev["n_clusters"]),
+            n_clusters=int(round(ev["n_clusters"])),
             zero_variation=bool(ev["zero_variation"]),
         ),
     )
@@ -575,6 +649,7 @@ def _arrival_explanations(
         TRIP_ARRIVAL,
         vocab,
         config,
+        s.w_late,
     )
     if q_late is not None:
         out.append(q_late)
@@ -617,6 +692,7 @@ def _change_explanations(
             TRIP_CHANGE,
             vocab,
             config,
+            s.w_miss,
         )
         if q_keep is not None:
             out.append(q_keep)
@@ -632,6 +708,7 @@ def _change_explanations(
         TRIP_CHANGE,
         vocab,
         config,
+        s.w_miss,
     )
     if q_miss is not None:
         out.append(q_miss)
@@ -676,7 +753,7 @@ def trip_answer(
         raise ValueError(
             f"itinerary changes at {itinerary.change_at!r}, the question at {question.change_at!r}"
         )
-    s = _stats(itinerary, days, vocab, slack_words(config), yardstick(config))
+    s = _stats(itinerary, days, vocab, slack_words(config), yardstick(config), config)
     decision = decide(_decision_input(s, verdict_rule(config))[0], decision_sets(config))
     period = config["data"]["period"]
     return TripAnswer(
@@ -717,7 +794,7 @@ def verify_trip_answer(
     interval and pass status, and checks `judged_against` against the question.
     """
     try:
-        s = _stats(ans.itinerary, ans.days, vocab, slack_words(config), yardstick(config))
+        s = _stats(ans.itinerary, ans.days, vocab, slack_words(config), yardstick(config), config)
     except NoDataError as err:
         return [f"days: {err}"]
     out: list[str] = []

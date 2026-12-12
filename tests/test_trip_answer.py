@@ -43,6 +43,9 @@ from urban_computing.fuzzy.vocabulary import load_vocabulary
 
 ROOT = Path(__file__).resolve().parents[1]
 STUDY = yaml.safe_load((ROOT / "config" / "study.yaml").read_text())
+APP = STUDY  # the app's settings (recency weights, D-040)
+# The rule tests below run unweighted (half_life_days None); weighting is tested at the end.
+STUDY = {**STUDY, "exact_trip": {**STUDY["exact_trip"], "half_life_days": None}}
 # The UC-088 tests pin the arrival rule (D-035 (7)); the change rule (D-036) is tested below.
 # Both pin the pre-registered slack words; the D-038 grace words (the app's setting) are
 # tested at the end (UC-095).
@@ -658,3 +661,55 @@ def test_planned_quantified_sentence_is_positive():
     assert first.summarizer == f"{GRACE_SLACK}:kept_planned" and first.quantifier == "most"
     assert first.sentence == "On most weekdays you get the planned 10 minutes to change at Bern."
     assert ans.decision == "safe" and verify_trip_answer(ans, VOCAB, PLANNED) == []
+
+
+# ---------------------------------------------------------------------------- weights (UC-100)
+
+
+def test_day_weights_halve_every_half_life_and_default_to_equal():
+    from urban_computing.assistant.trip_answer import day_weights, effective_days, reference_day
+
+    cfg = {**APP, "exact_trip": {**APP["exact_trip"], "half_life_days": 28,
+                                 "window": {"end": date(2026, 12, 12)}}}  # fmt: skip
+    assert reference_day(cfg) == date(2026, 12, 12)
+    assert reference_day(STUDY) == date(2026, 10, 28)  # no window: the study period's end
+    w = day_weights([date(2026, 12, 12), date(2026, 11, 14), date(2026, 10, 17)], cfg)
+    assert w == pytest.approx([1.0, 0.5, 0.25])
+    assert list(day_weights([MON, TUE], STUDY)) == [1.0, 1.0]  # no half-life: equal
+    assert effective_days(np.ones(10)) == pytest.approx(10.0)
+    assert effective_days(np.array([1.0, 0.5, 0.25])) == pytest.approx(1.75**2 / 1.3125)
+
+
+def test_weighted_evidence_equals_the_study_check_at_equal_weights():
+    from urban_computing.assistant.trip_answer import weighted_evidence
+    from urban_computing.fuzzy.evidence import evidence_interval
+
+    rng = np.random.default_rng(1)
+    mu = rng.uniform(0, 1, 25)
+    q = VOCAB.quantifiers["core"]["most"]
+    a = weighted_evidence(mu, np.ones(25), q, 0.95, "cr1_t")
+    b = evidence_interval(mu, np.arange(25), q, 0.95, "cr1_t")
+    for k in ("lo", "hi", "v_low", "n_clusters"):
+        assert a[k] == pytest.approx(b[k]), k
+    w = np.linspace(0.2, 1.0, 25)
+    c = weighted_evidence(mu, w, q, 0.95, "cr1_t")
+    assert c["n_clusters"] < 25 and (c["hi"] - c["lo"]) > (a["hi"] - a["lo"]) * 0.99
+
+
+def test_recent_days_count_more_and_the_answer_stays_faithful():
+    """A bad September and a good November: the weighted p_miss is below the mean."""
+    cfg = {**APP, "exact_trip": {**APP["exact_trip"], "half_life_days": 28, "verdict": "change",
+                                 "window": {"end": date(2026, 11, 27)}}}  # fmt: skip
+    sept = [date(2026, 9, 14) + timedelta(days=i) for i in range(0, 5)]
+    nov = [date(2026, 11, 16) + timedelta(days=i) for i in range(0, 10) if i % 7 < 5]
+    days = [_made(d, 6.0, 4.0, 0.0, IR16) for d in sept] + [_made(d, 6.0, 10.0, 0.0, IR16)
+                                                           for d in nov]  # fmt: skip
+    q = factories.trip_question()
+    weighted = trip_answer(q, IR16_IT, days, VOCAB, cfg)
+    equal = trip_answer(q, IR16_IT, days, VOCAB, {**cfg, "exact_trip": {
+        **cfg["exact_trip"], "half_life_days": None}})  # fmt: skip
+    assert equal.p_miss == pytest.approx(5 / 13)  # Sep: 6 of the planned 10 min = lost
+    assert weighted.p_miss < equal.p_miss / 2
+    assert verify_trip_answer(weighted, VOCAB, cfg) == []
+    flat = {**cfg, "exact_trip": {**cfg["exact_trip"], "half_life_days": None}}
+    assert verify_trip_answer(weighted, VOCAB, flat)  # other weights recompute otherwise

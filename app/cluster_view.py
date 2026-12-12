@@ -92,10 +92,12 @@ def _figure(cluster: dict, lo: float, hi: float, placed: list, top_level: int) -
     top.set_ylabel("μ missed", color=INK, fontsize=7.5)
     top.grid(axis="y", color=GRID, lw=0.5)
     # the clusters
+    top_weight = max([p.get("weight", 1.0) for _, _, p in placed], default=1.0) or 1.0
     for x, k, p in placed:
         col, marker = ZONE[p["zone"]][0], ZONE[p["zone"]][1]
+        alpha = 0.25 + 0.75 * p.get("weight", 1.0) / top_weight  # D-040: older days fainter
         bottom.scatter(x, k + 0.5, s=48, color=col, marker=marker, edgecolor="white", lw=0.8,
-                       zorder=3)  # fmt: skip
+                       zorder=3, alpha=alpha)  # fmt: skip
     lines = [(planned, "-", f"planned {planned:g} min"),
              (official, "--", f"official minimum {official:g}")]  # fmt: skip
     if official == planned:
@@ -133,6 +135,13 @@ def caption(cluster: dict) -> str:
         extra = " 1 more day without a measured change time counts as missed."
     elif unmeasured > 1:
         extra = f" {unmeasured} more days without a measured change time count as missed."
+    half_life = cluster.get("half_life_days")
+    if half_life:  # D-040
+        return (
+            f"Each dot is one of the {n} days; fainter dots are older days, which count less "
+            f"(weight halves every {half_life:g} days). p_miss = weighted mean membership in "
+            f"“missed” = {cluster['value']:.2f} → {cluster['word']}.{extra}"
+        )
     return (
         f"Each dot is one of the {n} days. p_miss = mean membership in “missed” = "
         f"{cluster['value']:.2f} → {cluster['word']}.{extra}"
