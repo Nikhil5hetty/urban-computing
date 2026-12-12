@@ -33,6 +33,15 @@ HUBS = {"Zürich HB": ZURICH, "Bern": BERN, "Olten": OLTEN}
 CONFIG = {"connections": {"hubs": ["Zürich HB", "Bern", "Olten"], "planned_gap_minutes": [2, 15]}}
 
 
+def _arrivals(s52_at_origin: bool = True) -> pd.DataFrame:
+    """One ARRIVALS row per stop; the S52 (16223) has a row at Bern Bümpliz Nord unless it
+    starts there (`s52_at_origin` False: ARRIVALS hold no times at a train's first stop)."""
+    sjy = "ch:1:sjyid:100015:{}-001"
+    return pd.DataFrame({"stop_id": list(NAMES), "stop_name": list(NAMES.values()),
+                         "journey_id": [sjy.format("16223" if s52_at_origin else "99999")
+                                        for _ in NAMES]})  # fmt: skip
+
+
 def _stop(number: str, name: str, arr: str = "", dep: str = "") -> str:
     return f"{number} {name:<21}{arr:>6} {dep:>6}"
 
@@ -142,7 +151,7 @@ def test_search_keeps_history_and_flags_new_connections(timetable, monkeypatch):
                               change_missed=0, p_miss=0.0, verdict="safe")  # fmt: skip
     monkeypatch.setattr(planner, "search", lambda *a, **k: [history])
     monkeypatch.setattr(planner.itin, "find_stop", lambda name, arrivals: name)
-    arrivals = pd.DataFrame({"stop_id": list(NAMES), "stop_name": list(NAMES.values())})
+    arrivals = _arrivals()
     q = PlannerQuery(origin="Bern Bümpliz Nord", destination="Zürich HB",
                      travel_date=date(2026, 12, 14), depart_after="07:00")  # fmt: skip
     checks = search_planned(q, timetable, arrivals, pd.DataFrame(), None, {**CONFIG,
@@ -155,3 +164,142 @@ def test_search_keeps_history_and_flags_new_connections(timetable, monkeypatch):
     assert {c.timetable for c in checks} == {"timetable 2027"}
     note = planner.list_view_model(q, checks)["day_note"]
     assert note.startswith("Connections of the timetable 2027 on Mon 14 Dec 2026")
+
+
+def _ir16_history(s52_dep: str, s52_arr: str, ir16_dep: str, ir16_arr: str) -> Itinerary:
+    legs = [Leg(line="S52", train_no="16223", from_stop="Bern Bümpliz Nord", to_stop="Bern",
+                planned_dep=s52_dep, planned_arr=s52_arr),
+            Leg(line="IR16", train_no="2163", from_stop="Bern", to_stop="Zürich HB",
+                planned_dep=ir16_dep, planned_arr=ir16_arr)]  # fmt: skip
+    gap = planner.minutes_of(ir16_dep) - planner.minutes_of(s52_arr)
+    return Itinerary(key=itinerary_key(legs), legs=legs, change_at="Bern", planned_change_min=gap,
+                     required_min=6, offered=True, planned_arrival=ir16_arr, n_days=20)  # fmt: skip
+
+
+@pytest.mark.parametrize(("times", "matched"), [
+    (("07:17", "07:24", "07:36", "08:54"), True),   # moved by 2 min (D-042)
+    (("07:04", "07:11", "07:21", "08:39"), True),   # moved by 15 min: the limit
+    (("06:59", "07:06", "07:16", "08:34"), False),  # moved by 20 min: another train slot
+])  # fmt: skip
+def test_search_keeps_the_history_of_trains_whose_times_moved(timetable, monkeypatch, times,
+                                                              matched):  # fmt: skip
+    """D-042: same train numbers and change station, planned times at most MAX_SHIFT_MIN
+    apart: the history is moved to the new times (`_moved`); further apart it is new."""
+    old = _ir16_history(*times)
+    history = ConnectionCheck(itinerary=old, day_type="weekday", change_days=20, change_made=20,
+                              change_missed=0, p_miss=0.0, verdict="safe")  # fmt: skip
+    seen: dict = {}
+    monkeypatch.setattr(planner, "search", lambda q, *a, **k: seen.setdefault("q", q) and [history])
+    monkeypatch.setattr(
+        planner, "_moved", lambda found, it, *a: found.model_copy(update={"itinerary": it})
+    )
+    monkeypatch.setattr(planner.itin, "find_stop", lambda name, arrivals: name)
+    arrivals = _arrivals()
+    q = PlannerQuery(origin="Bern Bümpliz Nord", destination="Zürich HB",
+                     travel_date=date(2026, 12, 14), depart_after="07:10")  # fmt: skip
+    checks = search_planned(q, timetable, arrivals, pd.DataFrame(), None, CONFIG)
+    assert seen["q"].depart_after == "06:55"  # history from MAX_SHIFT_MIN earlier
+    ir16 = next(c for c in checks if c.itinerary.legs[1].line == "IR16")
+    assert ir16.itinerary.legs[0].planned_dep == "07:19"
+    assert (ir16.verdict == "safe") is matched
+    if not matched:
+        assert ir16.no_verdict_reason == NEW_TIMETABLE_REASON.format(year="2027")
+
+
+def test_exact_history_wins_over_a_moved_one(timetable, monkeypatch):
+    """Both an exact and a moved history of the same trains: the exact one is used."""
+    exact = ConnectionCheck(itinerary=_ir16_history("07:20", "07:26", "07:36", "08:54"),
+                            day_type="weekday", change_days=20, change_made=20, change_missed=0,
+                            p_miss=0.0, verdict="safe")  # fmt: skip
+    moved = exact.model_copy(
+        update={"itinerary": _ir16_history("07:17", "07:24", "07:36", "08:54"), "verdict": "risky"}
+    )
+    monkeypatch.setattr(planner, "search", lambda *a, **k: [moved, exact])
+    monkeypatch.setattr(planner.itin, "find_stop", lambda name, arrivals: name)
+    arrivals = _arrivals()
+    q = PlannerQuery(origin="Bern Bümpliz Nord", destination="Zürich HB",
+                     travel_date=date(2026, 12, 14), depart_after="07:00")  # fmt: skip
+    checks = search_planned(q, timetable, arrivals, pd.DataFrame(), None, CONFIG)
+    assert next(c for c in checks if c.itinerary.legs[1].line == "IR16").verdict == "safe"
+
+
+def test_moved_check_keeps_each_days_delays():
+    """D-042, `_moved` with the real answer: the planned change goes from 12 to 10 min; every
+    day's real change time moves by -2 min, so the minutes lost against the planned time and
+    the verdict stay; the answer and the evidence describe the new times; plan B and tracks
+    of the old timetable are dropped."""
+    import yaml
+
+    from urban_computing.assistant.trip_answer import trip_answer
+    from urban_computing.assistant.trip_contract import DayReplay, PlanB, TripQuestion
+    from urban_computing.fuzzy.vocabulary import load_vocabulary
+
+    root = Path(__file__).resolve().parents[1]
+    config = yaml.safe_load((root / "config" / "study.yaml").read_text())
+    vocab = load_vocabulary(root / "config" / "vocabulary.yaml")
+    old = _ir16_history("07:17", "07:24", "07:36", "08:54")  # 12 min planned
+    new = _ir16_history("07:19", "07:26", "07:36", "08:54")  # 10 min planned
+    days = [DayReplay(operating_day=date(2026, 9, 14 + k + 2 * (k // 5)), status="made",
+                      required_min=6, actual_change_min=12 - lost, slack_min=6 - lost,
+                      caught=old.legs[1], arrival_delay_min=1.0)
+            for k, lost in enumerate([0, 0, 0, 1, 0, 0, 2, 0, 0, 0, 0, 4])]  # fmt: skip
+    q = TripQuestion(origin="Bern Bümpliz Nord", destination="Zürich HB", change_at="Bern",
+                     weekday_group="weekday", depart_from="07:00", depart_to="23:59")  # fmt: skip
+    answer = trip_answer(q, old, days, vocab, config)
+    pb = PlanB(leg=old.legs[1], wait_min=30, extra_min=30)
+    found = ConnectionCheck(itinerary=old, day_type="weekday", change_days=12, change_made=12,
+                            change_missed=0, p_miss=answer.p_miss, verdict=answer.decision,
+                            answer=answer, plan_b=pb)  # fmt: skip
+    arrivals = pd.DataFrame(columns=["stop_name", "line", "operating_day", "journey_id",
+                                     "delay_min"])  # fmt: skip
+    connections = pd.DataFrame(
+        columns=[
+            "hub",
+            "arr_line",
+            "dep_line",
+            "operating_day",
+            "arr_journey_id",
+            "dep_journey_id",
+            "dep_delay_min",
+        ]
+    )
+    moved = planner._moved(found, new, arrivals, connections, vocab, config)
+    assert moved.itinerary == new and moved.answer is not None
+    assert moved.answer.itinerary == new
+    assert [d.actual_change_min for d in moved.answer.days] == [
+        d.actual_change_min - 2 for d in days]  # fmt: skip
+    assert moved.p_miss == pytest.approx(found.p_miss) and moved.verdict == found.verdict
+    assert all(d.caught == new.legs[1] for d in moved.answer.days)
+    assert moved.plan_b is None and moved.tracks is None
+    assert moved.feeder is not None and moved.feeder.n_days == 12
+    assert "planned 10 min" in " ".join(e.sentence for e in moved.answer.explanations)
+
+
+def test_moved_check_without_a_verdict_stays_without_one():
+    """Too few days of history stay too few after the move (min_days, D-036)."""
+    old = _ir16_history("07:17", "07:24", "07:36", "08:54")
+    found = ConnectionCheck(itinerary=old, day_type="weekday", change_days=3, change_made=3,
+                            change_missed=0, no_verdict_reason="only 3 weekdays of history "
+                            "(minimum 10)")  # fmt: skip
+    new = _ir16_history("07:19", "07:26", "07:36", "08:54")
+    moved = planner._moved(found, new, pd.DataFrame(), pd.DataFrame(), None, {})
+    assert moved.verdict is None and moved.no_verdict_reason == found.no_verdict_reason
+    assert moved.itinerary == new and moved.change_days == 3
+
+
+def test_unmatched_connections_say_why_they_have_no_verdict(timetable, monkeypatch):
+    """No history: a direct train says so (never a verdict, D-037); a connection whose first
+    train starts at the origin names that (no ARRIVALS row there); else it is new."""
+    monkeypatch.setattr(planner, "search", lambda *a, **k: [])
+    monkeypatch.setattr(planner.itin, "find_stop", lambda name, arrivals: name)
+    q = PlannerQuery(origin="Bern", destination="Zürich HB", travel_date=date(2026, 12, 14),
+                     depart_after="07:00")  # fmt: skip
+    direct = search_planned(q, timetable, _arrivals(), pd.DataFrame(), None, CONFIG)
+    assert direct and {c.no_verdict_reason for c in direct} == {planner.DIRECT_REASON}
+    q = q.model_copy(update={"origin": "Bern Bümpliz Nord"})
+    first = search_planned(q, timetable, _arrivals(False), pd.DataFrame(), None, CONFIG)
+    assert {c.no_verdict_reason for c in first} == {
+        planner.FIRST_STOP_REASON.format(line="S52", stop="Bern Bümpliz Nord")
+    }
+    new = search_planned(q, timetable, _arrivals(), pd.DataFrame(), None, CONFIG)
+    assert {c.no_verdict_reason for c in new} == {NEW_TIMETABLE_REASON.format(year="2027")}

@@ -4,7 +4,8 @@ The passenger searches like in a journey planner: From, To, travel date, depart 
 app lists the connections the timetable offers (never a not-offered pair), finds the change
 station itself (direct, or one change at a study hub), and for a picked connection answers
 "will I make this change?" from past runs of the same trains at the same planned times on
-the same kind of day (weekday / weekend).
+the same kind of day (weekday / weekend); on the new timetable, a train whose planned times
+moved by at most MAX_SHIFT_MIN minutes keeps its history with its delays (D-042).
 
 Rules (D-036, design board accepted by Nikhil on 11 Dec 2026):
 - verdict = decide(p_miss) on the CHANGE (`exact_trip.verdict: change`; `arrival` keeps the
@@ -331,7 +332,9 @@ def search(
 
 
 NEW_TIMETABLE_REASON = "new in the {year} timetable, no history yet"
+FIRST_STOP_REASON = "the {line} starts at {stop}, where the measured data has no times"  # D-042
 DAY_MINUTES = 24 * 60
+MAX_SHIFT_MIN = 15  # D-042: largest planned-time move of the same trains (14 Dec 2026: 1-10 min)
 
 
 def _hhmm(minutes: float) -> str:
@@ -348,6 +351,81 @@ def _match_key(it: Itinerary) -> tuple:
     second = it.legs[1]
     return (first.train_no.lstrip("0"), first.planned_arr, it.change_at,
             second.train_no.lstrip("0"), second.planned_dep)  # fmt: skip
+
+
+def _trains_key(it: Itinerary) -> tuple:
+    """D-042: the itinerary's train numbers and change station, without times."""
+    return tuple(leg.train_no.lstrip("0") for leg in it.legs), it.change_at
+
+
+def _times(it: Itinerary) -> list[int]:
+    """Planned minutes at origin departure and destination arrival (and the hub arrival and
+    departure of a change)."""
+    first, last = it.legs[0], it.legs[-1]
+    hhmm = [first.planned_dep, last.planned_arr]
+    if len(it.legs) == 2:
+        hhmm += [first.planned_arr, last.planned_dep]
+    return [minutes_of(t) for t in hhmm]
+
+
+def _shift_min(old: Itinerary, new: Itinerary) -> int:
+    """D-042: the largest planned-time difference between two itineraries of the same trains
+    (`_trains_key`), minutes."""
+    return max(abs(a - b) for a, b in zip(_times(old), _times(new), strict=True))
+
+
+def _moved(
+    found: ConnectionCheck,
+    it: Itinerary,
+    arrivals: pd.DataFrame,
+    connections: pd.DataFrame,
+    vocab: Vocabulary,
+    config: dict,
+) -> ConnectionCheck:
+    """D-042: the check of the same trains in the data window (`found`), moved to the planned
+    itinerary `it` whose times differ by at most MAX_SHIFT_MIN minutes.
+
+    Each history day keeps its delays (feeder arrival, connecting departure, destination
+    arrival), so its real change time moves with the planned change time: actual_change_min
+    + (it.planned_change_min - old planned change). Status and slack_min against the day's
+    official minimum stay as measured. The answer, the late-feeder evidence and the what-if
+    are computed again on `it`; plan B and planned tracks belong to the old timetable and
+    are left out. The verdict rules (min_days, D-037) are unchanged: without a verdict in
+    `found` there is none here."""
+    old = found.itinerary
+    two = len(it.legs) == 2
+    shift = float(it.planned_change_min - old.planned_change_min) if two else 0.0  # type: ignore[operator]
+
+    def move(d: DayReplay) -> DayReplay:
+        update: dict = {}
+        if d.actual_change_min is not None:
+            update["actual_change_min"] = d.actual_change_min + shift
+        if d.status == "made":
+            update["caught"] = it.legs[-1]
+        return d.model_copy(update=update)
+
+    base = {"itinerary": it, "plan_b": None, "tracks": None, "feeder": None, "what_if": [],
+            "cancelled_days": [move(d) for d in found.cancelled_days]}  # fmt: skip
+    if found.answer is None:
+        return found.model_copy(update={**base, "answer": None, "verdict": None,
+                                        "p_miss": None})  # fmt: skip
+    days = [move(d) for d in found.answer.days]
+    q = found.answer.question.model_copy(update={"depart_from": it.legs[0].planned_dep})
+    try:
+        answer = trip_answer(q, it, days, vocab, config)
+    except NoDataError:
+        return found.model_copy(update={**base, "answer": None, "verdict": None, "p_miss": None})
+    verdict = None if found.verdict is None else answer.decision
+    if two:
+        missed = vocab.summarizers[slack_words(config)]["missed"]
+        counted = [d for d in days if d.counted]
+        base["feeder"], base["what_if"] = _late_feeder(
+            it, counted, arrivals, connections, missed, yardstick(config) == "planned", trains=old
+        )
+    return found.model_copy(update={
+        **base, "verdict": verdict, "p_miss": answer.p_miss if two else None,
+        "answer": answer if not two or verdict is not None else None,
+    })  # fmt: skip
 
 
 def planned_itineraries(
@@ -439,19 +517,31 @@ def search_planned(
     tracks: pd.DataFrame | None = None,
 ) -> list[ConnectionCheck]:
     """UC-101 (D-040): the connections of the planned timetable on query.travel_date, each
-    matched to its history (`search` on the data window, same trains and planned change
-    times, `_match_key`). A match keeps its history's check (verdict, evidence) with the
-    timetable's itinerary; a connection without history gets no verdict
-    (NEW_TIMETABLE_REASON). Inputs as `search` plus the `planned_trips.Timetable`."""
+    matched to its history (`search` on the data window from MAX_SHIFT_MIN before "depart
+    at"). Same trains and planned change times (`_match_key`): the history's check (verdict,
+    evidence) is kept with the timetable's itinerary. Else the same trains and change station
+    with planned times at most MAX_SHIFT_MIN minutes apart (D-042, the closest): the check
+    is moved to the new times (`_moved`). A connection without either gets no verdict, with the
+    reason: DIRECT_REASON for a direct train (never a verdict, D-037), FIRST_STOP_REASON if
+    its first train starts at the origin (ARRIVALS hold no times at a train's first stop, so
+    the history search cannot list it), else NEW_TIMETABLE_REASON. Inputs as `search` plus
+    the `planned_trips.Timetable`."""
     origin = itin.find_stop(query.origin, arrivals)
     destination = itin.find_stop(query.destination, arrivals)
     pairs = arrivals[["stop_id", "stop_name"]].drop_duplicates()
     names = dict(zip(pairs["stop_id"].astype(str), pairs["stop_name"].astype(str), strict=True))
     planned = planned_itineraries(query, timetable, origin, destination, names, config)
-    wide = query.model_copy(update={"max_results": 2 * query.max_results})
-    history = {_match_key(c.itinerary): c for c in
-               search(wide, arrivals, connections, vocab, config, hub_trips, tracks)}  # fmt: skip
+    earlier = max(0, minutes_of(query.depart_after) - MAX_SHIFT_MIN)  # D-042: moved trains
+    wide = query.model_copy(update={"max_results": 2 * query.max_results + 4,
+                                    "depart_after": _hhmm(earlier)})  # fmt: skip
+    found_all = search(wide, arrivals, connections, vocab, config, hub_trips, tracks)
+    history = {_match_key(c.itinerary): c for c in found_all}
+    by_trains: dict[tuple, list[ConnectionCheck]] = {}
+    for c in found_all:
+        by_trains.setdefault(_trains_key(c.itinerary), []).append(c)
     year = str(timetable.start.year + (1 if timetable.start.month == 12 else 0))
+    at_origin = set(arrivals.loc[arrivals["stop_name"] == origin, "journey_id"].astype(str)
+                    .map(itin.train_number).str.lstrip("0"))  # fmt: skip
     label = f"timetable {year}"
     stick = yardstick(config)
     out = []
@@ -460,10 +550,24 @@ def search_planned(
         if found is not None:
             out.append(found.model_copy(update={"itinerary": it, "timetable": label}))
             continue
+        near = [c for c in by_trains.get(_trains_key(it), [])
+                if _shift_min(c.itinerary, it) <= MAX_SHIFT_MIN]  # fmt: skip
+        if near:
+            best = min(near, key=lambda c: (_shift_min(c.itinerary, it), c.itinerary.key))
+            moved = _moved(best, it, arrivals, connections, vocab, config)
+            out.append(moved.model_copy(update={"timetable": label}))
+            continue
+        first = it.legs[0]
+        reason = (
+            DIRECT_REASON if len(it.legs) == 1
+            else FIRST_STOP_REASON.format(line=first.line, stop=first.from_stop)
+            if first.train_no.lstrip("0") not in at_origin
+            else NEW_TIMETABLE_REASON.format(year=year)
+        )  # fmt: skip
         out.append(ConnectionCheck(
             itinerary=it, day_type=day_type_of(query.travel_date), change_days=0,
-            change_made=0, change_missed=0, no_verdict_reason=NEW_TIMETABLE_REASON.format(
-                year=year), yardstick=stick, timetable=label,
+            change_made=0, change_missed=0, no_verdict_reason=reason, yardstick=stick,
+            timetable=label,
         ))  # fmt: skip
     return out
 
@@ -543,7 +647,7 @@ def _check(
 
 def _hub_delays(
     it: Itinerary, days: list[date], arrivals: pd.DataFrame, connections: pd.DataFrame
-) -> tuple[dict[date, float], dict[date, float]]:
+) -> tuple[dict[date, float], dict[date, float]]:  # it: the trains looked up (lines, numbers)
     """Per counted day: the feeder's arrival delay at the hub (ARRIVALS `delay_min` of
     leg 1's train there) and the connecting train's departure delay at the hub
     (CONNECTIONS `dep_delay_min` of the leg 1 -> leg 2 row), minutes; days without a
@@ -622,6 +726,7 @@ def _late_feeder(
     connections: pd.DataFrame,
     missed: Trapezoid | None = None,
     planned: bool = False,
+    trains: Itinerary | None = None,
 ) -> tuple[FeederEvidence, list[WhatIfRow]]:
     """FeederEvidence (real change time) and the what-if rows of a two-leg pattern over
     its counted days.
@@ -633,12 +738,15 @@ def _late_feeder(
     planned change + departure delay - feeder delay >= the day's required minimum (the
     official T_pair of the day, else required_min), over the days with a known departure
     delay; next to it the days the feeder really was at least that late (row 0: under
-    ON_TIME_BELOW min late), over the days with a known feeder delay."""
+    ON_TIME_BELOW min late), over the days with a known feeder delay. `trains`: the
+    itinerary whose runs carry the delays, if not `it` (D-042: the same trains before their
+    planned times moved)."""
     first, second = it.legs
     assert it.planned_change_min is not None and it.required_min is not None
     required = float(it.required_min)
     spare = float(it.planned_change_min - it.required_min)
-    feeder_d, dep_d = _hub_delays(it, [d.operating_day for d in counted], arrivals, connections)
+    feeder_d, dep_d = _hub_delays(trains or it, [d.operating_day for d in counted], arrivals,
+                                  connections)  # fmt: skip
     slacks = [float(d.slack_min) for d in counted if d.slack_min is not None]
     grace = grace_of(missed)[0] if missed is not None else 0.0
     if planned:  # D-039: real change time against the planned change time

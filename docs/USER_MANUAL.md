@@ -149,8 +149,10 @@ have no platform for trains, so the assistant never tells you the actual platfor
 station display.
 
 **What it does not do**: at most one change, and only at the three study hubs; rail only. The
-list comes from the 2027 timetable for travel dates from 13 Dec 2026 (UC-101); for earlier
-dates from the runs of that kind of day in the last 13 weeks (D-040, D-041). The view needs the official transfer times; without them it shows a warning and
+list comes from the 2027 timetable for travel dates from 13 Dec 2026 (UC-101), and a train
+whose planned times moved by up to 15 minutes keeps its history (D-042); a train that starts
+its run at your origin has no verdict, because the measured data has no times there. For earlier
+dates the list comes from the runs of that kind of day in the last 13 weeks (D-040, D-041). The view needs the official transfer times; without them it shows a warning and
 does not search. Without the timetable's hub trips or the planned tracks, a caption says what
 is missing. On the synthetic sample data (`--sample`) the view only explains that the sample
 holds no trip. Until the connection search of the backend is installed, the view says that it
