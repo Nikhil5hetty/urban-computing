@@ -352,6 +352,30 @@ def test_planned_yardstick_on_the_synthetic_ir16(sc):
                                                                 "2 min late"]  # fmt: skip
 
 
+def test_fuzzy_headline_only_when_safe(sc, monkeypatch):
+    """At risk / risky show the count in headline and caption (Nikhil, 12 Dec 2026), so
+    'At risk' never sits next to 'most weekdays'; safe keeps the fuzzy sentence."""
+    from urban_computing.assistant.contract import Explanation
+
+    ir16 = _by_line(_search(sc, config=CONFIG))["IR16"]
+    fuzzy = Explanation(sentence="On most weekdays you get the planned 10 minutes to change at "
+                        "Bern.", quantifier="most", summarizer=f"{GRACE_SLACK}:kept_planned",
+                        restriction="trip_change", truth=0.9, coverage=1.0, quality=0.9,
+                        n=11)  # fmt: skip
+    answer = ir16.answer.model_copy(update={"explanations": [fuzzy, *ir16.answer.explanations]})
+    at_risk = ir16.model_copy(update={"answer": answer})
+    assert at_risk.verdict == "at_risk"
+    vm = detail_view_model(_query(), at_risk)
+    assert vm["verdict_headline"].startswith("You had at least 9 of the planned 10 minutes")
+    caption = list_view_model(_query(), [at_risk])["cards"][0]["verdict_caption"]
+    assert caption == "planned 10 min on 9 of 11 weekdays"
+    safe = at_risk.model_copy(update={"verdict": "safe"})
+    assert detail_view_model(_query(), safe)["verdict_headline"] == fuzzy.sentence
+    assert list_view_model(_query(), [safe])["cards"][0]["verdict_caption"] == (
+        "planned 10 min on most weekdays"
+    )
+
+
 def test_arrival_rule_from_config(sc):
     cfg = _cfg(verdict="arrival")
     ir16 = _by_line(_search(sc, config=cfg))["IR16"]

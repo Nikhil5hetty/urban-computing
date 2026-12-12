@@ -702,7 +702,7 @@ def _caption(check: ConnectionCheck) -> str:
     if _planned(check):  # D-039: 'planned 12 min on most weekdays' / '... on 15 of 19 weekdays'
         planned = f"planned {check.itinerary.planned_change_min:g} min"
         quantified = [e for e in _change_sentences(check) if e.summarizer.endswith(":kept_planned")]
-        if quantified:
+        if quantified and check.verdict == "safe":  # at risk / risky: the count says why
             on = _on_days(check, quantified[0].quantifier)
             return f"{planned} {on}"
         k, n = _kept(check)
@@ -825,7 +825,9 @@ def _headline(check: ConnectionCheck) -> str:
         return NO_VERDICT_HEADLINE
     if _planned(check):  # D-039: one sentence, the first change explanation
         sentences = _change_sentences(check)
-        if sentences:  # the fuzzy one if the data back it, else the count's first sentence
+        if check.verdict != "safe":  # at risk / risky: the count says why (Nikhil, 12 Dec)
+            sentences = [e for e in sentences if not e.summarizer.endswith(":kept_planned")]
+        if sentences:  # safe: the fuzzy one if the data back it, else the count's first sentence
             first = sentences[0].sentence.split(". ")[0]
             return first if first.endswith(".") else first + "."
     need = _to_change(_need(check), str(it.change_at))
