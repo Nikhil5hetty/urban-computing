@@ -37,8 +37,15 @@ import pandas as pd
 from pydantic import BaseModel, Field, field_validator
 
 from urban_computing.assistant import itinerary as itin
+from urban_computing.assistant import trip_answer as ta
 from urban_computing.assistant.contract import _default_study_config
-from urban_computing.assistant.engine import CAUTION, VOCAB_PATH, NoDataError, decision_sets
+from urban_computing.assistant.engine import (
+    CAUTION,
+    VOCAB_PATH,
+    NoDataError,
+    _best_quantifier,
+    decision_sets,
+)
 from urban_computing.assistant.render import DECISION_COLOR, DECISION_LABEL
 from urban_computing.assistant.trip_answer import (
     LATE,
@@ -701,16 +708,64 @@ def _caption(check: ConnectionCheck) -> str:
         return check.no_verdict_reason or ""
     if _planned(check):  # D-039: 'planned 12 min on most weekdays' / '... on 15 of 19 weekdays'
         planned = f"planned {check.itinerary.planned_change_min:g} min"
-        quantified = [e for e in _change_sentences(check) if e.summarizer.endswith(":kept_planned")]
-        if quantified and check.verdict == "safe":  # at risk / risky: the count says why
-            on = _on_days(check, quantified[0].quantifier)
-            return f"{planned} {on}"
+        fuzzy = _fuzzy(check)
+        if fuzzy is not None:  # only fuzzy (Nikhil, 12 Dec 2026)
+            sep = ", " if check.verdict == "risky" else " "
+            return f"{planned}{sep}{fuzzy['caption']}"
         k, n = _kept(check)
         return f"{planned} on {k} of {n} {unit}"
     need = _need_short(check)
     if check.change_missed == 0:
         return f"at least {need} on {check.change_made} of {n} {unit}{_cancel_caption(check)}"
     return f"under {need} on {check.change_missed} of {n} {unit}{_cancel_caption(check)}"
+
+
+RISK_WORD = {"at_risk": "sometimes", "risky": "often"}  # the verdict's own fuzzy set
+
+
+def _fuzzy(check: ConnectionCheck) -> dict | None:
+    """The fuzzy summary of a planned-yardstick change (Nikhil, 12 Dec 2026: headline and
+    caption only fuzzy). Keys: headline, caption, thin.
+
+    Safe: 'On most weekdays you get the planned 13 minutes to change at Bern.' (core
+    quantifier of the highest truth on 1 - p_miss). At risk: '..., but sometimes you lose
+    several minutes of it.' Risky: 'At Bern you often lose several of the planned 6 minutes
+    to change.' 'sometimes' / 'often' are the verdict's decision sets read as words (the
+    membership of p_miss in the chosen set is the highest; methods §5), so the sentence and
+    the verdict come from the same fuzzy set. thin: the 'most weekdays' part does not pass
+    truth >= beta and the evidence check (`trip_answer._quantified`, as the Why sentences).
+    None without an answer."""
+    ans, it = check.answer, check.itinerary
+    if ans is None or check.p_miss is None or it.planned_change_min is None:
+        return None
+    hub, planned = str(it.change_at), float(it.planned_change_min)
+    if check.verdict == "risky":
+        return {
+            "headline": f"At {hub} you often lose several of the planned "
+            f"{ta._minute_text(planned)} to change.",
+            "caption": "often several min less",
+            "thin": False,
+        }
+    config = _default_study_config()
+    vocab = _vocabulary()
+    s = ta._stats(it, ans.days, vocab, slack_words(config), yardstick(config))
+    q_keep, _ = _best_quantifier(1.0 - check.p_miss, vocab)
+    kept = ta.planned_quantifier_sentence(ans.question, hub, q_keep, planned)
+    thin = (
+        ta._quantified(
+            1.0 - check.p_miss, 1.0 - s.mu_miss, s.miss_days, lambda q: q, "", "", vocab, config
+        )
+        is None
+    )
+    caption = _on_days(check, q_keep)
+    word = RISK_WORD.get(str(check.verdict))
+    if word is None:  # safe
+        return {"headline": kept, "caption": caption, "thin": thin}
+    return {
+        "headline": f"{kept[:-1]}, but {word} you lose several minutes of it.",
+        "caption": f"{caption}, {word} several min less",
+        "thin": thin,
+    }
 
 
 def _on_days(check: ConnectionCheck, q: str) -> str:
@@ -823,13 +878,8 @@ def _headline(check: ConnectionCheck) -> str:
         return f"No change on this trip.{ran}{cancelled}"
     if check.verdict is None:
         return NO_VERDICT_HEADLINE
-    if _planned(check):  # D-039: one sentence, the first change explanation
-        sentences = _change_sentences(check)
-        if check.verdict != "safe":  # at risk / risky: the count says why (Nikhil, 12 Dec)
-            sentences = [e for e in sentences if not e.summarizer.endswith(":kept_planned")]
-        if sentences:  # safe: the fuzzy one if the data back it, else the count's first sentence
-            first = sentences[0].sentence.split(". ")[0]
-            return first if first.endswith(".") else first + "."
+    if _planned(check) and _fuzzy(check) is not None:  # D-039: only fuzzy (Nikhil, 12 Dec)
+        return _fuzzy(check)["headline"]
     need = _to_change(_need(check), str(it.change_at))
     if check.change_missed == 0:
         span = f"all {n} {unit}" if n > 1 else f"1 of 1 {unit}"
@@ -862,8 +912,16 @@ def _verdict_note(check: ConnectionCheck) -> str | None:
     counts as made, 3 or more min short as missed, in between partly. The data shows how
     much time you had, not whether you made it.' under a change verdict (UC-094, D-038;
     without grace only 'Judged by the official minimum change time. ...'), else None."""
-    if check.verdict is None or len(check.itinerary.legs) == 1 or _planned(check):
-        return None  # D-039: the rule is in "How is this verdict computed?"
+    if _planned(check) and check.verdict is not None:  # D-039: the rule is in the expander
+        fuzzy = _fuzzy(check)
+        if fuzzy is not None and fuzzy["thin"]:
+            n = check.change_days
+            return (
+                f"Based on only {n} {_counted_unit(check, n)} of history, so this is a rough guide."
+            )
+        return None
+    if check.verdict is None or len(check.itinerary.legs) == 1:
+        return None
     own = _need(check).startswith("your ")
     rule = "your change time" if own else "the official minimum change time"
     grace, full = _grace(check)

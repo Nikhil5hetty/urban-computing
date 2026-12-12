@@ -935,9 +935,17 @@ the official minimum for the day status, plan B and arrival). p_miss = mean μ_m
 grace words on that slack. Sentences: quantified, on 1 − p_miss, "On {Q} {weekdays} you get
 the planned {P} minutes to change at {hub}." (β and evidence check); count (always) "You had
 at least {P − 1} of the planned {P} minutes at {hub} on {k} of {n} {weekdays}[, and 3 or
-more minutes less on {m}]." plus the plan-B cost. The headline is the first change sentence
-(the count's first sentence if no quantified one passes); caption "planned {P} min on {Q}
-{weekdays}" or "… on {k} of {n} {weekdays}"; plan B "Missed the {line}? Next train to
+more minutes less on {m}]." plus the plan-B cost (Why). Headline and card caption are only
+fuzzy (Nikhil, 12 Dec 2026): safe "On {Q} {weekdays} you get the planned {P} minutes to
+change at {hub}." (core quantifier of the highest truth on 1 − p_miss); at risk the same "…,
+but sometimes you lose several minutes of it."; risky "At {hub} you often lose several of
+the planned {P} minutes to change." "sometimes" / "often" are the at-risk / risky decision
+sets read as words (§5), so sentence and verdict come from the same fuzzy set; the core
+quantifiers are not used for the risk part because their gap around 0.25–0.4 gives no word
+with truth ≥ β there. When the kept part does not pass β and the evidence check, the note
+"Based on only {n} {weekdays} of history, so this is a rough guide." is shown. Captions
+"planned {P} min on {Q} {weekdays}[, sometimes several min less]" / "planned {P} min, often
+several min less"; plan B "Missed the {line}? Next train to
 {dest}: {hh:mm} ({line}, planned track …), arrives {hh:mm}, {n} min earlier | (+n min)."; the
 change-time card, what-if (steps from the grace: on time, 1, 2, 3, 5, 7 min late; "still
 {P − 1}+ min") and day table are relative to P. Real data (all patterns with ≥ 10 days,

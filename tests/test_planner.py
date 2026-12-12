@@ -326,17 +326,19 @@ def test_planned_yardstick_on_the_synthetic_ir16(sc):
     assert ir16.yardstick == "planned" and ir16.p_miss == pytest.approx(1.5 / 11)
     assert ir16.verdict == "at_risk" and verify_trip_answer(ir16.answer, VOCAB, CONFIG) == []
     vm = detail_view_model(_query(), ir16)
-    assert vm["verdict_headline"] == (
-        "You had at least 9 of the planned 10 minutes at Bern on 9 of 11 weekdays, and 3 or "
-        "more minutes less on 1."
+    assert vm["verdict_headline"] == (  # only fuzzy (Nikhil, 12 Dec 2026)
+        "On most weekdays you get the planned 10 minutes to change at Bern, but sometimes you "
+        "lose several minutes of it."
     )
-    assert vm["verdict_note"] is None
+    assert vm["verdict_note"] == (  # 'most' does not pass the evidence check on 11 days
+        "Based on only 11 weekdays of history, so this is a rough guide."
+    )
     assert vm["change_box"]["text"] == (
         "10 min planned (official minimum 6). Any delay of the S52 cuts into it. Planned "
         "track 4 → 6."
     )
     assert list_view_model(_query(), [ir16])["cards"][0]["verdict_caption"] == (
-        "planned 10 min on 9 of 11 weekdays"
+        "planned 10 min on most weekdays, sometimes several min less"
     )
     assert [(r["label"], r["count_text"]) for r in vm["change_time"]["rows"]][:3] == [
         ("10 min or more (as planned)", "9 days"), ("9 to 10 min", "0 days"),
@@ -352,28 +354,29 @@ def test_planned_yardstick_on_the_synthetic_ir16(sc):
                                                                 "2 min late"]  # fmt: skip
 
 
-def test_fuzzy_headline_only_when_safe(sc, monkeypatch):
-    """At risk / risky show the count in headline and caption (Nikhil, 12 Dec 2026), so
-    'At risk' never sits next to 'most weekdays'; safe keeps the fuzzy sentence."""
-    from urban_computing.assistant.contract import Explanation
-
+def test_only_fuzzy_headline_and_caption(sc):
+    """Nikhil, 12 Dec 2026: headline and caption only fuzzy. The risk part is the verdict's
+    own fuzzy set read as a word (at risk = sometimes, risky = often), so the sentence and
+    the chip come from the same set; safe keeps the kept part only."""
     ir16 = _by_line(_search(sc, config=CONFIG))["IR16"]
-    fuzzy = Explanation(sentence="On most weekdays you get the planned 10 minutes to change at "
-                        "Bern.", quantifier="most", summarizer=f"{GRACE_SLACK}:kept_planned",
-                        restriction="trip_change", truth=0.9, coverage=1.0, quality=0.9,
-                        n=11)  # fmt: skip
-    answer = ir16.answer.model_copy(update={"explanations": [fuzzy, *ir16.answer.explanations]})
-    at_risk = ir16.model_copy(update={"answer": answer})
-    assert at_risk.verdict == "at_risk"
-    vm = detail_view_model(_query(), at_risk)
-    assert vm["verdict_headline"].startswith("You had at least 9 of the planned 10 minutes")
-    caption = list_view_model(_query(), [at_risk])["cards"][0]["verdict_caption"]
-    assert caption == "planned 10 min on 9 of 11 weekdays"
-    safe = at_risk.model_copy(update={"verdict": "safe"})
-    assert detail_view_model(_query(), safe)["verdict_headline"] == fuzzy.sentence
-    assert list_view_model(_query(), [safe])["cards"][0]["verdict_caption"] == (
-        "planned 10 min on most weekdays"
-    )
+    assert ir16.verdict == "at_risk"
+    safe = ir16.model_copy(update={"verdict": "safe"})
+    risky = ir16.model_copy(update={"verdict": "risky"})
+    expected = {
+        "safe": ("On most weekdays you get the planned 10 minutes to change at Bern.",
+                 "planned 10 min on most weekdays"),
+        "at_risk": ("On most weekdays you get the planned 10 minutes to change at Bern, but "
+                    "sometimes you lose several minutes of it.",
+                    "planned 10 min on most weekdays, sometimes several min less"),
+        "risky": ("At Bern you often lose several of the planned 10 minutes to change.",
+                  "planned 10 min, often several min less"),
+    }  # fmt: skip
+    for check in (safe, ir16, risky):
+        vm = detail_view_model(_query(), check)
+        caption = list_view_model(_query(), [check])["cards"][0]["verdict_caption"]
+        assert (vm["verdict_headline"], caption) == expected[check.verdict]
+        assert not re.search(r"\d+ of \d+", vm["verdict_headline"] + caption)  # no counts
+    assert detail_view_model(_query(), risky)["verdict_note"] is None
 
 
 def test_arrival_rule_from_config(sc):
