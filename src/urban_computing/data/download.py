@@ -45,7 +45,7 @@ _USER_AGENT = "urban-computing-study/1.0 (+https://github.com/Nikhil5hetty/urban
 # (the portal API answers 403; the catalogue answers plain clients).
 CATALOGUE_API = "https://ckan.opendata.swiss/api/3/action/package_show?id="
 IST_DATASET = "ist-daten-v2"
-_DAILY_URLS: dict[str, str] = {}  # daily CSV name (lower case) -> its source URL
+_DAILY_URLS: dict[str, str] = {}  # catalogue file name (lower case) -> its source URL
 
 
 def catalogue_resources(dataset: str) -> list[dict]:
@@ -72,6 +72,32 @@ def daily_files(resources: list[dict]) -> dict[str, str]:
         if m and r.get("url"):
             out[m[1]] = str(r["url"])
     return out
+
+
+def newest_release(dataset: str, pattern: str = r"\.zip$") -> dict:
+    """The newest resource of a catalogue dataset whose name matches `pattern` (release date
+    in the HRDF file name, e.g. ..._2027_20261211_212803.zip, sorts by name)."""
+    candidates = [r for r in catalogue_resources(dataset) if re.search(pattern, r["name"])]
+    if not candidates:
+        raise OSError(f"catalogue: no file matching {pattern!r} in {dataset!r}")
+    return max(candidates, key=lambda r: r["name"])
+
+
+def download_release(raw_dir: Path, release: dict, folder: str = "hrdf") -> Path:
+    """Fetch one catalogue file (e.g. an HRDF release) into raw_dir/folder/ unless it is
+    there; read-only like every raw file; its URL is recorded for `write_manifest`."""
+    name = str(release["name"])
+    target = raw_dir / folder / name
+    _DAILY_URLS[name.lower()] = str(release["url"])
+    if target.exists():
+        return target
+    data_dir = raw_dir.parent
+    data_dir.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(prefix=".release-", dir=data_dir) as tmp:
+        staged = Path(tmp) / name
+        _fetch(str(release["url"]), staged)
+        _publish(staged, target, None)
+    return target
 
 
 def _archive_url(month: str) -> str:
@@ -321,6 +347,8 @@ def write_manifest(files: list[Path], manifest_path: Path) -> None:
             url = HRDF_URL
         elif path.suffix == ".zip":
             url = _archive_url(path.stem[-7:])
+        elif path.name.lower() in _DAILY_URLS:  # D-040: catalogue files (daily CSVs, HRDF 2027)
+            url = _DAILY_URLS[path.name.lower()]
         elif path.parent.name == "ist-daten" and path.name.lower() in _DAILY_URLS:
             url = _DAILY_URLS[path.name.lower()]  # D-040: daily file of the catalogue
         elif path.parent.name == "ist-daten":

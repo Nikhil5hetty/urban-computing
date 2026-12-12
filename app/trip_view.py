@@ -697,9 +697,14 @@ def _submitted(today: date) -> dict | None:
 def _search(_data: AppData, sample: bool, query_json: str) -> tuple[list, dict]:
     q = planner.PlannerQuery.model_validate_json(query_json)
     connections, config = app_config(_data)
-    checks = planner.search(
-        q, _data.arrivals, connections, _data.vocab, config, _data.hub_trips, _data.hub_tracks
-    )
+    timetable = getattr(_data, "planned", None)
+    if timetable is not None and timetable.covers(q.travel_date):  # UC-101: new timetable
+        checks = planner.search_planned(q, timetable, _data.arrivals, connections, _data.vocab,
+                                        config, _data.hub_trips, _data.hub_tracks)  # fmt: skip
+    else:
+        checks = planner.search(
+            q, _data.arrivals, connections, _data.vocab, config, _data.hub_trips, _data.hub_tracks
+        )
     return checks, planner.list_view_model(q, checks)
 
 

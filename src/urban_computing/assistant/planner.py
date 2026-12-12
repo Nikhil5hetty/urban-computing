@@ -60,10 +60,12 @@ from urban_computing.assistant.trip_answer import (
 from urban_computing.assistant.trip_contract import (
     DayReplay,
     Itinerary,
+    Leg,
     PlanB,
     TrackInfo,
     TripAnswer,
     TripQuestion,
+    itinerary_key,
     minutes_of,
 )
 from urban_computing.data.transfer_times import as_date
@@ -174,6 +176,7 @@ class ConnectionCheck(BaseModel):
     yardstick: str = "official"  # D-039: what the change is judged against (trip_answer)
     half_life_days: float | None = None  # D-040: recency weights of the answer (None = equal)
     reference_day: date | None = None  # D-040: the day the weights count back from
+    timetable: str | None = None  # UC-101: the planned timetable the listing came from
 
 
 # ---------------------------------------------------------------------------- constants
@@ -325,6 +328,144 @@ def search(
         _check(q, variants, a, c, vocab, config, hub_trips, tracks)
         for q, variants in found[: query.max_results]
     ]
+
+
+NEW_TIMETABLE_REASON = "new in the {year} timetable, no history yet"
+DAY_MINUTES = 24 * 60
+
+
+def _hhmm(minutes: float) -> str:
+    m = int(minutes) % (24 * 60)
+    return f"{m // 60:02d}:{m % 60:02d}"
+
+
+def _match_key(it: Itinerary) -> tuple:
+    """History match (UC-101): train numbers and planned times at the change (direct: train
+    number and planned origin departure); lines are not compared (naming may differ)."""
+    first = it.legs[0]
+    if len(it.legs) == 1:
+        return (first.train_no.lstrip("0"), first.planned_dep)
+    second = it.legs[1]
+    return (first.train_no.lstrip("0"), first.planned_arr, it.change_at,
+            second.train_no.lstrip("0"), second.planned_dep)  # fmt: skip
+
+
+def planned_itineraries(
+    query: PlannerQuery, timetable, origin: str, destination: str, names: dict[str, str],
+    config: dict,
+) -> list[Itinerary]:  # fmt: skip
+    """UC-101: itineraries of the planned timetable on query.travel_date from origin to
+    destination (stop names; `names`: stop number -> name): direct trains, and one change at
+    a study hub with a planned gap in `connections.planned_gap_minutes` that the timetable
+    offers (gap >= the official minimum of `timetable.minimum`). Departing at or after
+    query.depart_after; sorted by departure, then arrival. Trips with a time after
+    midnight are left out."""
+    numbers = {v: k for k, v in names.items()}
+    o, d = numbers.get(origin), numbers.get(destination)
+    if o is None or d is None:
+        return []
+    day = timetable.on(query.travel_date)
+    # times after midnight (>= 24:00) are left out: "HH:MM" legs cannot hold them, like the
+    # history replay (trip_contract.Leg)
+    late = (day["arr_min"].fillna(0) >= DAY_MINUTES) | (day["dep_min"].fillna(0) >= DAY_MINUTES)
+    day = day.loc[~late]
+    after = minutes_of(query.depart_after)
+    at_o = day.loc[(day["stop"] == o) & day["dep_min"].notna() & (day["dep_min"] >= after)]
+    at_d = day.loc[(day["stop"] == d) & day["arr_min"].notna()]
+    out: list[Itinerary] = []
+
+    def leg(row_from, row_to) -> Leg:
+        return Leg(line=row_from.line, train_no=row_from.trip_no, from_stop=names[row_from.stop],
+                   to_stop=names[row_to.stop], planned_dep=_hhmm(row_from.dep_min),
+                   planned_arr=_hhmm(row_to.arr_min))  # fmt: skip
+
+    direct = at_o.merge(at_d, on="trip_key", suffixes=("_o", "_d"))
+    direct = direct.loc[direct["route_index_o"] < direct["route_index_d"]]
+    for r in direct.itertuples(index=False):
+        a = pd.Series({"line": r.line_o, "trip_no": r.trip_no_o, "stop": r.stop_o,
+                       "dep_min": r.dep_min_o})  # fmt: skip
+        b = pd.Series({"stop": r.stop_d, "arr_min": r.arr_min_d})
+        legs = [leg(a, b)]
+        out.append(Itinerary(key=itinerary_key(legs), legs=legs,
+                             planned_arrival=legs[0].planned_arr, n_days=0))  # fmt: skip
+    lo, hi = (float(x) for x in config["connections"]["planned_gap_minutes"])
+    hub_numbers = timetable.transfer.get("hub_numbers", {})
+    for hub in config["connections"]["hubs"]:
+        h = hub_numbers.get(hub)
+        if h is None or h in (o, d):
+            continue
+        at_h = day.loc[day["stop"] == h]
+        first = at_o.merge(at_h.loc[at_h["arr_min"].notna()], on="trip_key", suffixes=("_o", "_h"))
+        first = first.loc[first["route_index_o"] < first["route_index_h"]]
+        second = at_h.loc[at_h["dep_min"].notna()].merge(at_d, on="trip_key", suffixes=("_h", "_d"))
+        second = second.loc[second["route_index_h"] < second["route_index_d"]]
+        if first.empty or second.empty:
+            continue
+        pairs = first.merge(second, how="cross", suffixes=("_1", "_2"))
+        gap = pairs["dep_min_h_2"] - pairs["arr_min_h_1"]
+        pairs = pairs.loc[(gap >= lo) & (gap <= hi) & (pairs["trip_key_1"] != pairs["trip_key_2"])]
+        for r in pairs.itertuples(index=False):
+            planned_gap = float(r.dep_min_h_2 - r.arr_min_h_1)
+            required = timetable.minimum(hub, r.trip_no_o, r.admin_o, r.category_o,
+                                         r.trip_no_h_2, r.admin_h_2, r.category_h_2)  # fmt: skip
+            if required is None or required > planned_gap:
+                continue  # not offered by the timetable
+            legs = [
+                Leg(line=r.line_o, train_no=r.trip_no_o, from_stop=origin, to_stop=hub,
+                    planned_dep=_hhmm(r.dep_min_o), planned_arr=_hhmm(r.arr_min_h_1)),
+                Leg(line=r.line_h_2, train_no=r.trip_no_h_2, from_stop=hub, to_stop=destination,
+                    planned_dep=_hhmm(r.dep_min_h_2), planned_arr=_hhmm(r.arr_min_d)),
+            ]  # fmt: skip
+            out.append(Itinerary(key=itinerary_key(legs), legs=legs, change_at=hub,
+                                 planned_change_min=planned_gap, required_min=required,
+                                 offered=True, planned_arrival=legs[1].planned_arr,
+                                 n_days=0))  # fmt: skip
+    seen, unique = set(), []
+    for it in sorted(out, key=_order):
+        if it.key not in seen:
+            seen.add(it.key)
+            unique.append(it)
+    return unique
+
+
+def search_planned(
+    query: PlannerQuery,
+    timetable,
+    arrivals: pd.DataFrame,
+    connections: pd.DataFrame,
+    vocab: Vocabulary,
+    config: dict,
+    hub_trips: pd.DataFrame | None = None,
+    tracks: pd.DataFrame | None = None,
+) -> list[ConnectionCheck]:
+    """UC-101 (D-040): the connections of the planned timetable on query.travel_date, each
+    matched to its history (`search` on the data window, same trains and planned change
+    times, `_match_key`). A match keeps its history's check (verdict, evidence) with the
+    timetable's itinerary; a connection without history gets no verdict
+    (NEW_TIMETABLE_REASON). Inputs as `search` plus the `planned_trips.Timetable`."""
+    origin = itin.find_stop(query.origin, arrivals)
+    destination = itin.find_stop(query.destination, arrivals)
+    pairs = arrivals[["stop_id", "stop_name"]].drop_duplicates()
+    names = dict(zip(pairs["stop_id"].astype(str), pairs["stop_name"].astype(str), strict=True))
+    planned = planned_itineraries(query, timetable, origin, destination, names, config)
+    wide = query.model_copy(update={"max_results": 2 * query.max_results})
+    history = {_match_key(c.itinerary): c for c in
+               search(wide, arrivals, connections, vocab, config, hub_trips, tracks)}  # fmt: skip
+    year = str(timetable.start.year + (1 if timetable.start.month == 12 else 0))
+    label = f"timetable {year}"
+    stick = yardstick(config)
+    out = []
+    for it in planned[: query.max_results]:
+        found = history.get(_match_key(it))
+        if found is not None:
+            out.append(found.model_copy(update={"itinerary": it, "timetable": label}))
+            continue
+        out.append(ConnectionCheck(
+            itinerary=it, day_type=day_type_of(query.travel_date), change_days=0,
+            change_made=0, change_missed=0, no_verdict_reason=NEW_TIMETABLE_REASON.format(
+                year=year), yardstick=stick, timetable=label,
+        ))  # fmt: skip
+    return out
 
 
 def _check(
@@ -902,7 +1043,10 @@ def list_view_model(query: PlannerQuery, checks: list[ConnectionCheck]) -> dict:
             f"from {query.depart_after}"
         ),
         "day_note": (
-            f"Connections as they ran on {month} {_day_words(day_type)}, not yet from the "
+            f"Connections of the {label} on {travel}; verdicts from past runs of the same "
+            f"trains on {month} {_day_words(day_type)}."
+            if (label := next((c.timetable for c in checks if c.timetable), None))
+            else f"Connections as they ran on {month} {_day_words(day_type)}, not yet from the "
             f"timetable of {travel}."
         ),
         "empty_note": None

@@ -2,6 +2,8 @@
 data/raw/*
 data/interim/*
 data/processed/*
+# UC-099 / UC-101: the Exact trip's own data window and timetable (D-040)
+data/app/
 !data/raw/.gitkeep
 !data/interim/.gitkeep
 !data/processed/.gitkeep

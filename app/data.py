@@ -50,6 +50,9 @@ class AppData:
     # planned tracks at the hubs (`hub_tracks.parquet`, UC-086); None if not built.
     hub_trips: pd.DataFrame | None = None
     hub_tracks: pd.DataFrame | None = None
+    # UC-101 (D-040): the timetable passengers travel on (newest HRDF release, e.g. 2027),
+    # data/app/processed/planned/; None if not built.
+    planned: Any = None
 
 
 def app_config_path(root: Path = ROOT) -> Path | None:
@@ -102,7 +105,33 @@ def load(sample: bool, root: Path = ROOT) -> AppData:
     # with --sample the synthetic HRDF outputs are written to processed/official
     trip_dir = Path(paths["processed_dir"]) / ("official" if sample else "")
     data.hub_trips, data.hub_tracks = load_trip_tables(trip_dir)
+    if not sample:
+        data.planned = load_planned(root)
     return data
+
+
+UPDATE_STAMP = Path("data") / "app" / "updated_at"  # written by scripts/app_update.py
+_SEEN: dict[str, str | None] = {}
+
+
+def updated_since_last_check(root: Path = ROOT) -> bool:
+    """UC-101: True once after scripts/app_update.py wrote a new stamp (the running app then
+    clears its cached data and searches); False on the first check and when unchanged."""
+    path = root / UPDATE_STAMP
+    stamp = path.read_text(encoding="utf-8").strip() if path.exists() else None
+    first = "stamp" not in _SEEN
+    changed = not first and stamp != _SEEN["stamp"]
+    _SEEN["stamp"] = stamp
+    return changed
+
+
+def load_planned(root: Path = ROOT):
+    """UC-101: the built planned timetable (`UC_PLANNED_DIR`, else data/app/processed/planned),
+    or None."""
+    from urban_computing.data.planned_trips import Timetable
+
+    env = os.environ.get("UC_PLANNED_DIR")
+    return Timetable.load(Path(env) if env else root / "data" / "app" / "processed" / "planned")
 
 
 def load_trip_tables(processed: Path) -> tuple[pd.DataFrame | None, pd.DataFrame | None]:

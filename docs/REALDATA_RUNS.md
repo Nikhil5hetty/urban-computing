@@ -290,6 +290,20 @@ make app-config && uv run python scripts/download_data.py --data-dir data/app --
 | [ ] | J1 app data | `sbatch slurm/app_data.sbatch` (= `make app-data`) | UC-099 | `data/app/study.yaml`, `data/app/MANIFEST.json`, `data/app/processed/{arrivals,connections,hub_journeys,hrdf_hub_trips,hub_tracks}.parquet` + `transfer_times.json` for the 91 days | |
 | [ ] | J2 smoke | `uv run python scripts/app_smoke.py` | UC-099 | the period; Wed 16 Dec and Sat 19 Dec Bern Bümpliz Nord → Zürich HB with verdicts (the Saturday ones no longer "only N weekend days") | |
 
+### Nightly update (UC-101; laptop cron)
+
+`scripts/app_update.py` takes the newest timetable release (rebuilds
+data/app/processed/planned/ when it is newer) and adds every newly published day to the app
+window (needs J1's data/app/ incl. raw/service-points on the laptop). Crontab line, 03:17
+every night, log in data/app/cron.log:
+
+```
+17 3 * * * cd <repo worktree> && <path to uv> run python scripts/app_update.py >> data/app/cron.log 2>&1
+```
+
+On macOS, cron needs Full Disk Access (System Settings → Privacy & Security → Full Disk
+Access → add /usr/sbin/cron) to read a repository under ~/Documents.
+
 ## Rules
 
 - Never edit `data/raw/`. If a step fails because of the data, open an issue with the
