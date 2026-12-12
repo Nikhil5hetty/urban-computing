@@ -77,6 +77,24 @@ def test_render_config_placeholder() -> None:
         build_deck.render("{{config:Nope}}", {}, {})
 
 
+def test_render_fact_placeholder(tmp_path: Path) -> None:
+    facts = tmp_path / "facts.json"
+    facts.write_text(json.dumps({"_about": "x", "Sbb": {"value": "94.1%", "what": "trains",
+                     "source": "https://example.org/p", "read": "2026-12-12"}}))  # fmt: skip
+    values = build_deck.read_facts(facts)
+    assert values == {"Sbb": "94.1%"}
+    assert build_deck.render("<b>{{fact:Sbb}}</b>", {}, {}, values) == "<b>94.1%</b>"
+    with pytest.raises(KeyError, match="fact:Nope"):
+        build_deck.render("{{fact:Nope}}", {}, {}, values)
+
+
+def test_read_facts_requires_a_source(tmp_path: Path) -> None:
+    facts = tmp_path / "facts.json"
+    facts.write_text(json.dumps({"Sbb": {"value": "94.1%", "what": "trains", "read": "x"}}))
+    with pytest.raises(ValueError, match="Sbb"):
+        build_deck.read_facts(facts)
+
+
 def test_check_flags_typed_numbers_in_visible_text_only() -> None:
     template = """
     <style>.a { opacity: 0.5; width: 50%; }</style>
@@ -102,3 +120,4 @@ def test_deck_template_uses_only_known_macros() -> None:
     assert names <= set(build_deck.read_macros())
     configs = set(build_deck.CONFIG_PLACEHOLDER.findall(template))
     assert configs <= set(build_deck.read_config())
+    assert set(build_deck.FACT_PLACEHOLDER.findall(template)) <= set(build_deck.read_facts())

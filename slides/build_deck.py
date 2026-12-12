@@ -11,6 +11,8 @@ placeholder with the macro value converted from TeX to plain text (``51\\%`` -> 
 ``$-58$`` -> ``−58``, ``2--3\\%`` -> ``2–3%``) and fails on an unknown macro.
 ``{{config:DecisionSets}}`` and ``{{config:Quantifiers}}`` are the fuzzy decision words and
 quantifiers of ``config/vocabulary.yaml`` as JSON, so drawings follow the config.
+``{{fact:Name}}`` is a cited figure that is not a result of this study (SBB's published
+punctuality, say) from ``slides/deck/facts.json``, where each figure keeps its source URL.
 
 ``--check`` is the deck's version of ``scripts/check_paper_numbers.py``: the visible text of
 the template (text nodes and the ``alt`` / ``title`` / ``aria-label`` attributes, outside
@@ -34,10 +36,12 @@ NUMBERS = ROOT / "paper" / "numbers.tex"
 TEMPLATE = ROOT / "slides" / "deck" / "template.html"
 OUTPUT = ROOT / "slides" / "deck" / "index.html"
 VOCABULARY = ROOT / "config" / "vocabulary.yaml"
+FACTS = ROOT / "slides" / "deck" / "facts.json"
 
 _MACRO = re.compile(r"^\\newcommand\{\\([A-Za-z]+)\}\{(.*)\}\s*$")
 PLACEHOLDER = re.compile(r"\{\{\s*([A-Za-z]+)\s*\}\}")
 CONFIG_PLACEHOLDER = re.compile(r"\{\{\s*config:([A-Za-z]+)\s*\}\}")
+FACT_PLACEHOLDER = re.compile(r"\{\{\s*fact:([A-Za-z]+)\s*\}\}")
 DECIMAL = re.compile(r"(?<![\w.])\d*[.,]\d+(?![\w])|(?<![\w.])\d+[.,]\d+")
 PERCENT = re.compile(r"(?<![\w.,])\d+(?:[.,]\d+)?\s*(?:%|percent\b|per\s*cent\b)", re.I)
 _VISIBLE_ATTRS = {"alt", "title", "aria-label"}
@@ -53,7 +57,7 @@ def read_macros(path: Path = NUMBERS) -> dict[str, str]:
     return out
 
 
-def tex_to_text(value: str) -> str:
+def tex_to_text(value: str, escape: bool = True) -> str:
     """Convert a generated macro value (TeX) to HTML-escaped plain text.
 
     Handles what ``scripts/export_paper_numbers.py`` emits: escaped ``\\%``, ``\\&``, ``\\#``,
@@ -65,7 +69,7 @@ def tex_to_text(value: str) -> str:
     text = re.sub(r"\\([%&#_])", r"\1", text).replace("--", "–")
     if re.search(r"[\\{}$~]", text):
         raise ValueError(f"unsupported TeX in macro value: {value!r}")
-    return html.escape(text, quote=False)
+    return html.escape(text, quote=False) if escape else text
 
 
 def _yaml_lists(path: Path) -> dict[tuple[str, ...], list[float | None]]:
@@ -111,15 +115,38 @@ def read_config(path: Path = VOCABULARY) -> dict[str, str]:
     return {"DecisionSets": json.dumps(sets), "Quantifiers": json.dumps(quantifiers)}
 
 
-def render(template: str, macros: dict[str, str], config: dict[str, str] | None = None) -> str:
-    """Replace every ``{{Macro}}`` and ``{{config:Name}}``; unknown names raise ``KeyError``."""
-    config = config or {}
+def read_facts(path: Path = FACTS) -> dict[str, str]:
+    """Cited figures for ``{{fact:Name}}``: name -> value as shown. Every entry of the JSON
+    file (keys not starting with ``_``) must carry ``value``, ``what``, ``source`` (URL) and
+    ``read`` (date), so no figure reaches a slide without its source."""
+    out: dict[str, str] = {}
+    for name, entry in json.loads(path.read_text(encoding="utf-8")).items():
+        if name.startswith("_"):
+            continue
+        missing = {"value", "what", "source", "read"} - set(entry)
+        if missing or not str(entry.get("source", "")).startswith("https://"):
+            raise ValueError(f"fact {name} in {path} needs value, what, https source, read")
+        out[name] = str(entry["value"])
+    return out
+
+
+def render(
+    template: str,
+    macros: dict[str, str],
+    config: dict[str, str] | None = None,
+    facts: dict[str, str] | None = None,
+) -> str:
+    """Replace every ``{{Macro}}``, ``{{config:Name}}`` and ``{{fact:Name}}``; unknown names
+    raise ``KeyError``."""
+    config, facts = config or {}, facts or {}
     missing = sorted({n for n in PLACEHOLDER.findall(template) if n not in macros})
     missing += sorted({f"config:{n}" for n in CONFIG_PLACEHOLDER.findall(template)
                        if n not in config})  # fmt: skip
+    missing += sorted({f"fact:{n}" for n in FACT_PLACEHOLDER.findall(template) if n not in facts})
     if missing:
         raise KeyError(f"macros not in paper/numbers.tex: {', '.join(missing)}")
     out = CONFIG_PLACEHOLDER.sub(lambda m: html.escape(config[m.group(1)], quote=True), template)
+    out = FACT_PLACEHOLDER.sub(lambda m: html.escape(facts[m.group(1)], quote=False), out)
     return PLACEHOLDER.sub(lambda m: tex_to_text(macros[m.group(1)]), out)
 
 
@@ -191,7 +218,7 @@ def main(argv: list[str] | None = None) -> int:
     if not args.numbers.is_file():
         print(f"{args.numbers} missing: run `make paper-numbers` first", file=sys.stderr)
         return 1
-    rendered = render(template, read_macros(args.numbers), read_config())
+    rendered = render(template, read_macros(args.numbers), read_config(), read_facts())
     args.out.write_text(rendered, encoding="utf-8")
     print(f"wrote {args.out.relative_to(ROOT) if args.out.is_relative_to(ROOT) else args.out}")
     return 0

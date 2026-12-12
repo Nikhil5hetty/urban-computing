@@ -22,7 +22,11 @@ mechanism (a feeder delay eating the transfer time), and a recorded app demo. De
 Nikhil on 12 Dec 2026 (format "HTML deck", storyline below, recorded demo). Look: the
 Swiss railway website style (public Lyne design tokens, no logo or operator name, rule 8).
 Layout of slides 1-9: 70 % words on the left, 30 % animation on the right; the title slide is
-full width (decided 12 Dec 2026).
+full width (decided 12 Dec 2026). Exception, slide 1 (background and motivation): three words
+on the left (30 %), the looping animation on the right (70 %) and a footer of linked sources
+(decided 12 Dec 2026). Team: Nikhil Shetty and Rajeshwar Rao, Swiss Joint
+Master of Science in Computer Science (JMCS); course facts from mcs.unibnf.ch. Logos of JMCS and
+the universities of Bern, Neuchâtel and Fribourg in `slides/deck/img/` (from mcs.unibnf.ch).
 
 The Beamer deck (`slides/main.tex`) stays as it is; it remains the PDF of record until the
 HTML deck has a PDF export.
@@ -30,16 +34,17 @@ HTML deck has a PDF export.
 ## Storyline (about 480 s)
 | # | Slide | ~s |
 |---|---|---|
-| 0 | Title, train animation | 10 |
-| 1 | The problem: the commuter's question, officially punctual vs my change, chatbots; "same delay, different journeys" animation | 45 |
-| 2 | Two answers disagree: official view vs my trip | 45 |
-| 3 | Why Computing with Words: quantifier curves, one truth gives verdict and "why" | 60 |
-| 4 | The system: data → connections → official minimum → fuzzy truth → answer; LLM audit | 40 |
-| 5 | SRQ1: is the answer about my trip? | 50 |
-| 6 | SRQ2: at risk for whom? (flip chart by buffer) | 60 |
-| 7 | SRQ3: can I trust the chatbot? | 60 |
-| 8 | Demo (recorded clip, screenshots as fallback) | 60 |
-| 9 | Take-aways, limitations in one line, questions | 40 |
+| 0 | Title, minimal (no animation): team, course, JMCS and BeNeFri logos | 10 |
+| 1 | Background and motivation: Punctual · Everyone · Missed; "same delay, five people" animation (looping); linked sources | 45 |
+| 2 | Problem statement, full width: what the railway reports (SBB 2025, cited) vs one trip (illustration: punctual train, missed change, +30 min for me) | 25 |
+| 3 | Research questions, plain: RQ and SRQ1-3 | 15 |
+| 4 | Why Computing with Words: quantifier curves, one truth gives verdict and "why" | 60 |
+| 5 | The system: data → connections → official minimum → fuzzy truth → answer; LLM audit | 40 |
+| 6 | SRQ1: is the answer about my trip? | 50 |
+| 7 | SRQ2: at risk for whom? (flip chart by buffer) | 60 |
+| 8 | SRQ3: can I trust the chatbot? | 60 |
+| 9 | Demo (recorded clip, screenshots as fallback) | 60 |
+| 10 | Take-aways, limitations in one line, questions | 40 |
 | B | Backup for Q&A: pre-registered → revised, study design and invariants, limitations | – |
 
 ## Acceptance criteria
@@ -60,3 +65,16 @@ HTML deck has a PDF export.
   (observations behind the own sentence) and `\ExampleMainOfficialSentenceOne/Two` (and the
   same for the flag example). Read from `results/tables/example_answers.json`; no new data.
 - Renumbered from UC-090 to UC-102: UC-090..UC-101 are taken on other branches.
+- PowerPoint/Keynote deck in parallel (decided 12 Dec 2026, Nikhil presents from Keynote):
+  `slides/pptx/build_pptx.py` (python-pptx 1.0.2 as a one-off `uv run --with`, nothing added
+  to pyproject/uv.lock) and `slides/pptx/render_gifs.py` (animations from the HTML deck to
+  GIF via headless Chrome). Helvetica Neue throughout (built into macOS). python-pptx does
+  not list its notes master in presentation.xml; Keynote then rejects the file as "invalid
+  format", so the builder registers it (`register_notes_master`). Checked by opening the
+  file in Keynote 15.2.1 and exporting a PDF.
+- Cited figures that are not results of this study (SBB's published 2025 punctuality on the
+  problem slide) come from `slides/deck/facts.json` through `{{fact:Name}}`; each entry keeps
+  its source URL and the date read, and the I6 check still forbids typed numbers.
+  TODO(verify): the definition of SBB's connection punctuality (the footnote on
+  reporting.sbb.ch could not be read; one passage of SBB's release gives 98.9 %, the
+  statistics page 98.6 %).

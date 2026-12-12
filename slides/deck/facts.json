@@ -1,0 +1,15 @@
+{
+  "_about": "Cited figures shown on the slides that are not results of this study (invariant I6 keeps results in paper/numbers.tex). Each entry: value as shown, what it is, source URL, date read. {{fact:Name}} in slides/deck/template.html.",
+  "SbbTrainPunctuality": {
+    "value": "94.1%",
+    "what": "SBB passenger trains punctual in 2025 ('Zugspünktlichkeit', 'Ganzes Netz, ganzes Jahr'): 'Ein Zug gilt als pünktlich, wenn er an seinen Halteorten mit weniger als 3 Minuten Verspätung ankommt.' Per train, against the commercial timetable; trains cancelled at short notice count as unpunctual.",
+    "source": "https://reporting.sbb.ch/puenktlichkeit",
+    "read": "2026-12-12"
+  },
+  "SbbConnectionPunctuality": {
+    "value": "98.6%",
+    "what": "SBB connection punctuality in 2025 ('Anschlusspünktlichkeit im Personenverkehr', tile '98,6% Anschlusspünktlichkeit im 2025'). TODO(verify): which connections count and what counts as made; the footnote could not be read. One passage of the SBB news release of the same year gives 98.9%; the statistics page and 'Die SBB in Zahlen und Fakten 2025' give 98.6%.",
+    "source": "https://reporting.sbb.ch/puenktlichkeit",
+    "read": "2026-12-12"
+  }
+}
