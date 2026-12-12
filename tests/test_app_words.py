@@ -154,4 +154,5 @@ def test_grace_panel_is_the_exact_trip_word():
     missed = next(c for c in grace["curves"] if c["word"] == "missed")
     assert missed["breaks"] == [None, None, -3, -1]
     assert "fully missed from 3 min short" in grace["note"]
+    assert "against the planned change time" in grace["note"]  # D-039
     assert "pre-registered" in _by_key()["s_slack"]["note"]

@@ -33,7 +33,7 @@ def list_vm() -> dict:
                 "lines": [{"label": "S52", "kind": "regional"}, {"label": "IR16", "kind": "long"}],
                 "change_text": "Change at Bern · 10 min (official minimum 6) · planned track 13 → 12",
                 "verdict": SAFE,
-                "verdict_caption": "at least the official 6 min on 20 of 20 weekdays",
+                "verdict_caption": "planned 10 min on most weekdays",
             },
             {
                 "key": "S52#16223 07:19>07:26 | IR35#2361 07:38>09:06",
@@ -44,7 +44,7 @@ def list_vm() -> dict:
                 "lines": [{"label": "S52", "kind": "regional"}, {"label": "IR35", "kind": "long"}],
                 "change_text": "Change at Bern · 12 min (official minimum 6) · planned track 13 → 50",
                 "verdict": SAFE,
-                "verdict_caption": "at least the official 6 min on 20 of 20 weekdays",
+                "verdict_caption": "planned 12 min on most weekdays",
             },
             {
                 "key": "S5#15525 07:46>07:52 | IC81#809 08:02>08:58",
@@ -55,7 +55,7 @@ def list_vm() -> dict:
                 "lines": [{"label": "S5", "kind": "regional"}, {"label": "IC81", "kind": "long"}],
                 "change_text": "Change at Bern · 10 min (official minimum 6) · planned track 13 → 2",
                 "verdict": AT_RISK,
-                "verdict_caption": "under the official 6 min on 1 of 12 weekdays",
+                "verdict_caption": "planned 10 min on 9 of 12 weekdays",
             },
         ],
     }
@@ -80,13 +80,10 @@ def detail_vm() -> dict:
         "title": "07:19 → 08:54 · will I make the change at Bern?",
         "subtitle": "Bern Bümpliz Nord → Zürich HB · Fri 11 Dec 2026 · 1 h 35 · 1 change",
         "verdict": SAFE,
-        "verdict_headline": "On all 20 weekdays in October you had at least the official 6 minutes to change at Bern.",
-        "verdict_note": "Judged by the official minimum change time with 1 min grace: up to 1 min short counts as made, 3 or more min short as missed, in between partly. The data shows how much time you had, not whether you made it.",
+        "verdict_headline": "On most weekdays you get the planned 10 minutes to change at Bern.",
+        "verdict_note": None,
         "no_verdict_reason": None,
-        "plan_b_line": (
-            "If you do miss it: the IR35 leaves 2 min later from planned track 50 and reaches "
-            "Zürich HB at 09:06 (+12 min)."
-        ),
+        "plan_b_line": "Missed the IR16? Next train to Zürich HB: 07:38 (IR35, planned track 50), arrives 09:06 (+12 min).",
         "timeline": [
             {
                 "time": "07:19",
@@ -113,7 +110,7 @@ def detail_vm() -> dict:
         ],
         "change_box": {
             "title": "Change at Bern · 10 min",
-            "text": "Official minimum 6 min, so 4 min to spare. If the S52 arrives more than 4 min late and the IR16 leaves on time, you have less than the official 6 minutes. Planned track 13 → 12.",
+            "text": "10 min planned (official minimum 6). Any delay of the S52 cuts into it. Planned track 13 → 12.",
         },
         "track_note": "Tracks are planned tracks from the timetable; the actual platform may differ.",
         "change_time": {
@@ -121,22 +118,22 @@ def detail_vm() -> dict:
             "subtitle": "S52 actual arrival → IR16 actual departure, 20 weekdays in October 2026",
             "rows": [
                 {
-                    "label": "6 min or more (official minimum)",
-                    "count_text": "20 days",
-                    "share": 1.0,
+                    "label": "10 min or more (as planned)",
+                    "count_text": "17 days",
+                    "share": 0.85,
                     "tone": "good",
                 },
-                {"label": "5 to 6 min", "count_text": "0 days", "share": 0.0, "tone": "good"},
-                {"label": "4 to 5 min", "count_text": "0 days", "share": 0.0, "tone": "warn"},
-                {"label": "3 to 4 min", "count_text": "0 days", "share": 0.0, "tone": "warn"},
-                {"label": "under 3 min", "count_text": "0 days", "share": 0.0, "tone": "bad"},
+                {"label": "9 to 10 min", "count_text": "3 days", "share": 0.15, "tone": "good"},
+                {"label": "8 to 9 min", "count_text": "0 days", "share": 0.0, "tone": "warn"},
+                {"label": "7 to 8 min", "count_text": "0 days", "share": 0.0, "tone": "warn"},
+                {"label": "under 7 min", "count_text": "0 days", "share": 0.0, "tone": "bad"},
             ],
-            "note": "Your S52 arrived 1.2 min early to 6.5 min late (median 1.3 min late); the IR16 left 1.1 to 18.9 min late. On 12 Oct your S52 was 6.5 min late, but you still had the official 6 minutes: the IR16 left Bern 19 min late.",
+            "note": "Your S52 arrived 1.2 min early to 6.5 min late (median 1.3 min late); the IR16 left 1.1 to 18.9 min late.",
         },
         "what_if": {
             "title": "How late can your S52 be?",
             "subtitle": "Bern, 20 weekdays in October 2026",
-            "columns": ["S52", "How often it was", "You'd still have 6 min"],
+            "columns": ["S52", "How often it was", "You'd still have 9+ min"],
             "rows": [
                 {
                     "label": "on time",
@@ -145,37 +142,37 @@ def detail_vm() -> dict:
                     "share": 1.0,
                 },
                 {
-                    "label": "4 min late",
-                    "often_text": "1 of 20 days",
+                    "label": "1 min late",
+                    "often_text": "12 of 20 days",
                     "count_text": "20 of 20 days",
                     "share": 1.0,
                 },
                 {
-                    "label": "5 min late",
-                    "often_text": "1 of 20 days",
+                    "label": "2 min late",
+                    "often_text": "2 of 20 days",
                     "count_text": "20 of 20 days",
                     "share": 1.0,
                 },
                 {
-                    "label": "6 min late",
-                    "often_text": "1 of 20 days",
+                    "label": "3 min late",
+                    "often_text": "2 of 20 days",
                     "count_text": "12 of 20 days",
                     "share": 0.6,
                 },
                 {
-                    "label": "8 min late",
-                    "often_text": "0 of 20 days",
+                    "label": "5 min late",
+                    "often_text": "1 of 20 days",
                     "count_text": "4 of 20 days",
                     "share": 0.2,
                 },
                 {
-                    "label": "10 min late",
+                    "label": "7 min late",
                     "often_text": "0 of 20 days",
                     "count_text": "2 of 20 days",
                     "share": 0.1,
                 },
             ],
-            "note": 'How often it was: "on time" = under 1 min late, the other rows = at least that late. You\'d still have 6 min: uses how late the IR16 really left Bern on each day.',
+            "note": 'How often it was: "on time" = under 1 min late, the other rows = at least that late. You\'d still have 9+ min: uses how late the IR16 really left Bern on each day.',
         },
         "arrival": {
             "title": "Arrival in Zürich HB",
@@ -184,7 +181,7 @@ def detail_vm() -> dict:
         },
         "why": [
             {
-                "sentence": "On all 20 weekdays you had at least the official 6 minutes at Bern.",
+                "sentence": "On most weekdays you get the planned 10 minutes to change at Bern.",
                 "truth": None,
                 "n_text": "based on 20 observations",
                 "bar_html": None,
@@ -194,8 +191,8 @@ def detail_vm() -> dict:
         "days": [
             {
                 "day": "Thu 2026-10-01",
-                "status": "enough time to change",
-                "slack": "+7.1 min",
+                "status": "kept the planned time",
+                "slack": "+3.1 min",
                 "delay": "+0.2 min",
                 "caught": "IR16 #2163",
             },
@@ -203,7 +200,7 @@ def detail_vm() -> dict:
         "footer": FOOTER,
         "verdict_math": {
             "title": "How is this verdict computed?",
-            "share_text": "Share of the 20 counted weekdays counted as missed at Bern: p_miss = 0.00. A day up to 1 min short of the official 6 minutes counts as made, from 3 min short as missed, in between partly.",
+            "share_text": "Share of the 20 counted weekdays on which you lost the planned 10 minutes at Bern: p_miss = 0.00. Up to 1 min less counts as kept, 3 or more min less as lost, in between partly.",
             "rows": [
                 {
                     "label": "Safe",

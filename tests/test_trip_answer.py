@@ -22,12 +22,14 @@ from urban_computing.assistant.trip_answer import (
     LATE,
     MISSED_OFFICIAL,
     OFFICIAL_SLACK,
+    YARDSTICKS,
     grace_of,
     slack_words,
     trip_answer,
     trip_view_model,
     verdict_rule,
     verify_trip_answer,
+    yardstick,
 )
 from urban_computing.assistant.trip_contract import (
     DayReplay,
@@ -44,10 +46,14 @@ STUDY = yaml.safe_load((ROOT / "config" / "study.yaml").read_text())
 # The UC-088 tests pin the arrival rule (D-035 (7)); the change rule (D-036) is tested below.
 # Both pin the pre-registered slack words; the D-038 grace words (the app's setting) are
 # tested at the end (UC-095).
-OFFICIAL = {"slack_words": OFFICIAL_SLACK}
+OFFICIAL = {"slack_words": OFFICIAL_SLACK, "yardstick": "official"}
 CONFIG = {**STUDY, "exact_trip": {**STUDY["exact_trip"], "verdict": "arrival", **OFFICIAL}}
 CHANGE = {**STUDY, "exact_trip": {**STUDY["exact_trip"], "verdict": "change", **OFFICIAL}}
-GRACE = {**STUDY, "exact_trip": {**STUDY["exact_trip"], "verdict": "change"}}
+GRACE = {
+    **STUDY,
+    "exact_trip": {**STUDY["exact_trip"], "verdict": "change", "yardstick": "official"},
+}
+PLANNED = {**STUDY, "exact_trip": {**STUDY["exact_trip"], "verdict": "change"}}  # the app (D-039)
 VOCAB = load_vocabulary(ROOT / "config" / "vocabulary.yaml")
 MON, TUE, WED, THU, FRI, _SAT, CHANGED = factories.TRIP_DAYS
 
@@ -609,3 +615,46 @@ def test_grace_memberships_sentences_and_faithfulness():
     )
     assert verify_trip_answer(grace, VOCAB, GRACE) == []
     assert verify_trip_answer(grace, VOCAB, CHANGE)  # other words: p_miss and sentences differ
+
+
+# ---------------------------------------------------------------------------- planned (UC-097)
+
+
+def test_the_app_judges_against_the_planned_change_time():
+    assert yardstick(STUDY) == "planned" and yardstick({}) == "official"
+    assert YARDSTICKS == ("official", "planned")
+    with pytest.raises(ValueError):
+        yardstick({"exact_trip": {"yardstick": "fastest"}})
+
+
+def test_planned_yardstick_memberships_sentences_and_faithfulness():
+    """IR16 itinerary, planned change 10 min (official 6): lost 0.5 min (kept), 1.5 min
+    (0.25), 2 min (0.5), 4 min (missed although 6 >= the official 6), a real miss (4 min of
+    change, slack -2 against the official: missed); 15 days with the planned 10 min."""
+    plan = IR16_IT.planned_change_min
+    assert plan == 10.0
+    days = [_made(d, 6.0, 10.0, 0.0, IR16) for d in weekdays(20)]
+    for i, actual in ((1, 9.5), (2, 8.5), (3, 8.0), (4, 6.0)):
+        days[i] = _made(days[i].operating_day, 6.0, actual, 0.0, IR16)
+    days[5] = _plan_b_day(days[5].operating_day, 6.0, 4.0, 12.0)
+    ans = trip_answer(factories.trip_question(), IR16_IT, days, VOCAB, PLANNED)
+    assert ans.p_miss == pytest.approx((0 + 0.25 + 0.5 + 1 + 1) / 20)
+    official = trip_answer(factories.trip_question(), IR16_IT, days, VOCAB, GRACE)
+    assert official.p_miss == pytest.approx(0.5 / 20)  # only the real miss, 2 min short
+    count = [e for e in ans.explanations if e.summarizer == f"{GRACE_SLACK}:missed"][-1]
+    assert count.sentence == (
+        "You had at least 9 of the planned 10 minutes at Bern on 16 of 20 weekdays, and 3 or "
+        "more minutes less on 2. If you miss the IR16, the next train gets you there 12 min "
+        "later."
+    )
+    assert verify_trip_answer(ans, VOCAB, PLANNED) == []
+    assert verify_trip_answer(ans, VOCAB, GRACE)  # the other yardstick recomputes otherwise
+
+
+def test_planned_quantified_sentence_is_positive():
+    days = [_made(d, 6.0, 10.0, 0.0, IR16) for d in weekdays(30)]
+    ans = trip_answer(factories.trip_question(), IR16_IT, days, VOCAB, PLANNED)
+    first = ans.explanations[0]
+    assert first.summarizer == f"{GRACE_SLACK}:kept_planned" and first.quantifier == "most"
+    assert first.sentence == "On most weekdays you get the planned 10 minutes to change at Bern."
+    assert ans.decision == "safe" and verify_trip_answer(ans, VOCAB, PLANNED) == []

@@ -27,7 +27,12 @@ import streamlit as st  # noqa: E402
 
 from urban_computing.assistant.engine import CAUTION, decision_sets  # noqa: E402
 from urban_computing.assistant.render import DECISION_LABEL  # noqa: E402
-from urban_computing.assistant.trip_answer import GRACE_SLACK, grace_of, slack_words  # noqa: E402
+from urban_computing.assistant.trip_answer import (  # noqa: E402
+    GRACE_SLACK,
+    grace_of,
+    slack_words,
+    yardstick,
+)
 from urban_computing.fuzzy.vocabulary import Trapezoid, Vocabulary  # noqa: E402
 
 # Okabe-Ito colours (colour-blind safe) and a line style per word, so words are never told
@@ -168,7 +173,16 @@ def panels(vocab: Vocabulary, config: dict) -> list[dict]:
             "curves": _curves(vocab.summarizers[GRACE_SLACK], wide, "min"),
             "note": f"Not missed up to {grace:g} min short of the official minimum, partly "
             f"between {grace:g} and {full:g} min short, fully missed from {full:g} min short."
-            + (" This is what the exact-trip verdict counts." if used else ""),
+            + (
+                (
+                    " The Exact trip measures it against the planned change time (D-039): "
+                    "losing up to 1 min of it is fine."
+                    if yardstick(config) == "planned"
+                    else " This is what the exact-trip verdict counts."
+                )
+                if used
+                else ""
+            ),
             "extra": False,
         })  # fmt: skip
     late_for_me = vocab.late_for_my_transfer(EXAMPLE_MARGIN_MIN)
