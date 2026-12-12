@@ -1,0 +1,10 @@
+# D-040 (UC-099): the Exact trip's own data window, merged over config/study.yaml by
+# scripts/app_config.py into data/app/study.yaml. The study keeps 1-28 Oct 2026 (D-005); this
+# file changes no study value. The window ends on the newest published day and moves forward
+# with the nightly update (scripts/app_update.py).
+window_weeks: 13
+data:
+  raw_dir: data/app/raw/ist-daten
+  service_points_dir: data/app/raw/service-points
+  interim_dir: data/app/interim
+  processed_dir: data/app/processed

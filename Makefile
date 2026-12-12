@@ -2,7 +2,7 @@
 .PHONY: install check lint test test-realdata eval eval-sample board-dry-run clean-results \
 	realdata-status data-download data-verify data-ingest data-quality data-arrivals \
 	data-connections data-transfer-times data-hub-tracks mine questions questions-official questions-llm llm-collect ablations \
-	paper-numbers slack-grace example-answers dispatch-plan codex-next codex-loop
+	paper-numbers slack-grace app-config app-data example-answers dispatch-plan codex-next codex-loop
 
 install:
 	uv sync --locked --extra dev
@@ -84,6 +84,27 @@ data-transfer-times:
 data-hub-tracks:
 	$(call need,scripts/build_hub_tracks.py,UC-086)
 	uv run python scripts/build_hub_tracks.py $(if $(HRDF_ZIP),--hrdf-zip $(HRDF_ZIP),)
+
+# UC-099 (D-040): the Exact trip's own data window (13 weeks ending on the newest published
+# day) under data/app/, built with the study's own steps in parallel. END=YYYY-MM-DD pins the
+# window's end (default: newest published day). WORKERS defaults to SLURM_CPUS_PER_TASK or 8.
+APP_CONFIG := data/app/study.yaml
+WORKERS ?= $(or $(SLURM_CPUS_PER_TASK),8)
+HRDF_2026 := $(wildcard data/raw/hrdf/OeV_Sammlung_CH_HRDF_5_40_41_2026_*.zip)
+HRDF_FLAG = $(if $(HRDF_2026),--hrdf-zip $(firstword $(HRDF_2026)),)
+
+app-config:
+	uv run python scripts/app_config.py --end $(or $(END),latest)
+
+app-data: app-config
+	uv run python scripts/download_data.py --data-dir data/app --workers 4 \
+		--period $$(uv run python scripts/app_config.py --print-period)
+	uv run python scripts/download_data.py --data-dir data/app --verify
+	uv run python scripts/ingest.py --config $(APP_CONFIG) --workers $(WORKERS)
+	uv run python scripts/build_arrivals.py --config $(APP_CONFIG) --workers $(WORKERS)
+	uv run python scripts/build_connections.py --config $(APP_CONFIG)
+	uv run python scripts/build_transfer_times.py --config $(APP_CONFIG) --data-dir data/app $(HRDF_FLAG)
+	uv run python scripts/build_hub_tracks.py --config $(APP_CONFIG) --data-dir data/app $(HRDF_FLAG)
 
 mine:
 	$(call need,scripts/mine_summaries.py,UC-023)

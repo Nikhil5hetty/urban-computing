@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from collections import Counter
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -156,12 +157,32 @@ def build_arrivals(
     )
 
 
+def _arrivals_of_day(path: Path, atlas, config: dict, out: Path, threads: int) -> Counter:
+    """ARRIVALS of one interim day file into `out` (Parquet, _SCHEMA); returns its counts."""
+    counts: Counter = Counter()
+    with (
+        duckdb.connect(config={"threads": threads}) as connection,
+        pq.ParquetWriter(out, _SCHEMA) as writer,
+    ):
+        connection.execute(f"SET TimeZone = '{TZ}'")
+        for batch in connection.read_parquet(str(path)).to_arrow_reader(100_000):
+            frame = _build(batch.to_pandas(), atlas, config, counts)
+            writer.write_table(pa.Table.from_pandas(frame, schema=_SCHEMA, preserve_index=False))
+    return counts
+
+
 def build_arrivals_file(
-    interim_dir: Path, service_points_path: Path, config_path: Path, out_path: Path
+    interim_dir: Path,
+    service_points_path: Path,
+    config_path: Path,
+    out_path: Path,
+    workers: int = 1,
 ) -> Path:
     """Stream interim/ist Parquet to ARRIVALS and log row counts beside the output.
 
-    Read the atlas v2 CSV and study YAML. Return the written Parquet path.
+    Read the atlas v2 CSV and study YAML. Return the written Parquet path. `workers`: days
+    built in parallel processes and appended in file order (UC-099), same rows and order as
+    with one worker.
     """
     config = yaml.safe_load(config_path.read_text(encoding="utf-8"))
     atlas = _atlas_lookup(
@@ -183,14 +204,30 @@ def build_arrivals_file(
     with TemporaryDirectory(dir=out_path.parent) as staging:
         staged_parquet = Path(staging) / out_path.name
         staged_log = Path(staging) / "arrivals_log.json"
-        with duckdb.connect() as connection, pq.ParquetWriter(staged_parquet, _SCHEMA) as writer:
-            connection.execute(f"SET TimeZone = '{TZ}'")
-            for path in files:
-                for batch in connection.read_parquet(str(path)).to_arrow_reader(100_000):
-                    frame = _build(batch.to_pandas(), atlas, config, counts)
-                    writer.write_table(
-                        pa.Table.from_pandas(frame, schema=_SCHEMA, preserve_index=False)
-                    )
+        if workers > 1:
+            parts = [Path(staging) / f".day-{i:05d}.parquet" for i in range(len(files))]
+            with ProcessPoolExecutor(max_workers=workers) as pool:
+                futures = [pool.submit(_arrivals_of_day, path, atlas, config, part, 1)
+                           for path, part in zip(files, parts, strict=True)]  # fmt: skip
+                for future in futures:
+                    counts.update(future.result())
+            with pq.ParquetWriter(staged_parquet, _SCHEMA) as writer:
+                for part in parts:  # file order, as the serial build
+                    for batch in pq.ParquetFile(part).iter_batches(100_000):
+                        writer.write_batch(batch)
+                    part.unlink()
+        else:
+            with (
+                duckdb.connect() as connection,
+                pq.ParquetWriter(staged_parquet, _SCHEMA) as writer,
+            ):
+                connection.execute(f"SET TimeZone = '{TZ}'")
+                for path in files:
+                    for batch in connection.read_parquet(str(path)).to_arrow_reader(100_000):
+                        frame = _build(batch.to_pandas(), atlas, config, counts)
+                        writer.write_table(
+                            pa.Table.from_pandas(frame, schema=_SCHEMA, preserve_index=False)
+                        )
         total = counts["rows_out"]
         report = {
             "rows_in": counts["period_in"],
