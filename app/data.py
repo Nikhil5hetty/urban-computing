@@ -57,7 +57,7 @@ class AppData:
 
 def app_config_path(root: Path = ROOT) -> Path | None:
     """UC-099 (D-040): the app's derived config (`UC_APP_CONFIG`, else data/app/study.yaml)
-    if it exists and its processed data is built; else None (the study's October data)."""
+    if it exists and its processed data is built; else None (the study's own data)."""
     env = os.environ.get("UC_APP_CONFIG")
     path = Path(env) if env else root / "data" / "app" / "study.yaml"
     if not path.exists():

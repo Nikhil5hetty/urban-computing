@@ -12,6 +12,7 @@ import numpy as np
 import pytest
 import yaml
 
+from tests.factories import preregistered_period
 from tests.make_qc_answer_golden import GOLDEN, answers, questions, tables
 from tests.test_regression_snapshot import differences
 from urban_computing.assistant import engine
@@ -28,10 +29,11 @@ from urban_computing.fuzzy.evidence import evidence_interval
 from urban_computing.fuzzy.vocabulary import load_vocabulary
 
 ROOT = Path(__file__).resolve().parents[1]
-# The qc golden and the rule tests run on the fixed 2-min rule with Qc as the base (D-034).
-CONFIG = pin_preregistered(
+# The qc golden and the rule tests run on the fixed 2-min rule with Qc as the base (D-034),
+# on the October period the golden texts were recorded on (D-041).
+CONFIG = pin_preregistered(preregistered_period(
     yaml.safe_load((ROOT / "config" / "study.yaml").read_text(encoding="utf-8"))
-)
+))  # fmt: skip
 VOCAB = load_vocabulary(ROOT / "config" / "vocabulary.yaml")
 BETA = CONFIG["mining"]["beta"]
 

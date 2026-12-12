@@ -51,9 +51,14 @@ realdata-status:
 	  if [ -f scripts/$$f ]; then echo "ready    $$f ($$t)"; else echo "waiting  $$f ($$t)"; fi; \
 	done
 
+# D-041: the study period from config/study.yaml (start:end). Ingest and arrivals run one
+# day per process (same output as one worker); WORKERS = SLURM_CPUS_PER_TASK or 8.
+STUDY_PERIOD = $$(uv run python scripts/study_period.py)
+WORKERS ?= $(or $(SLURM_CPUS_PER_TASK),8)
+
 data-download:
 	$(call need,scripts/download_data.py,UC-010)
-	uv run python scripts/download_data.py --period 2026-10-01:2026-10-28
+	uv run python scripts/download_data.py --workers 4 --period $(STUDY_PERIOD)
 
 data-verify:
 	$(call need,scripts/download_data.py,UC-010)
@@ -61,7 +66,7 @@ data-verify:
 
 data-ingest:
 	$(call need,scripts/ingest.py,UC-011)
-	uv run python scripts/ingest.py
+	uv run python scripts/ingest.py --workers $(WORKERS)
 
 data-quality:
 	$(call need,scripts/data_quality.py,UC-012)
@@ -69,7 +74,7 @@ data-quality:
 
 data-arrivals:
 	$(call need,scripts/build_arrivals.py,UC-013)
-	uv run python scripts/build_arrivals.py
+	uv run python scripts/build_arrivals.py --workers $(WORKERS)
 
 data-connections:
 	$(call need,scripts/build_connections.py,UC-014)
@@ -89,7 +94,6 @@ data-hub-tracks:
 # day) under data/app/, built with the study's own steps in parallel. END=YYYY-MM-DD pins the
 # window's end (default: newest published day). WORKERS defaults to SLURM_CPUS_PER_TASK or 8.
 APP_CONFIG := data/app/study.yaml
-WORKERS ?= $(or $(SLURM_CPUS_PER_TASK),8)
 HRDF_2026 := $(wildcard data/raw/hrdf/OeV_Sammlung_CH_HRDF_5_40_41_2026_*.zip)
 HRDF_FLAG = $(if $(HRDF_2026),--hrdf-zip $(firstword $(HRDF_2026)),)
 

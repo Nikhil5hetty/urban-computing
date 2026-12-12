@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import json
 import subprocess
 import sys
@@ -22,6 +23,7 @@ OVERRIDES = yaml.safe_load((ROOT / "config" / "app_data.yaml").read_text(encodin
 
 def test_thirteen_weeks_ending_on_the_newest_day():
     assert app_window.window(date(2026, 12, 11), 13) == (date(2026, 9, 12), date(2026, 12, 11))
+    before = copy.deepcopy(STUDY)
     config = app_window.derive(STUDY, OVERRIDES, date(2026, 12, 11))
     assert config["data"]["period"] == {"start": date(2026, 9, 12), "end": date(2026, 12, 11)}
     assert config["exact_trip"]["window"] == config["data"]["period"]
@@ -30,7 +32,7 @@ def test_thirteen_weeks_ending_on_the_newest_day():
     first, second = config["data"]["halves"]["first"], config["data"]["halves"]["second"]
     assert first[0] == date(2026, 9, 12) and second[1] == date(2026, 12, 11)
     assert (second[0] - first[1]).days == 1
-    assert STUDY["data"]["period"]["start"] == date(2026, 10, 1)  # the study is untouched
+    assert STUDY == before  # the study config is untouched
     assert config["connections"] == STUDY["connections"]  # every other study value kept
 
 

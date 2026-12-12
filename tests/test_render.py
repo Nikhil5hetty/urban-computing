@@ -88,7 +88,7 @@ def test_footer_from_data_period_and_no_branding():
     other = ans.model_copy(
         update={"provenance": Provenance(period="2026-09-28..2026-10-04", config_hash="x")}
     )
-    assert footer_text(other) == "Data: opentransportdata.swiss (Ist-Daten, Sep 2026 to Oct 2026)"
+    assert footer_text(other) == "Data: opentransportdata.swiss (Ist-Daten, Sep to Oct 2026)"
     for path in [
         ROOT / "src/urban_computing/assistant/render.py",
         *sorted((ROOT / "app").glob("*.py")),
@@ -212,7 +212,7 @@ def test_app_runs_on_the_fixture(monkeypatch, view):
     at.run()
     assert not at.exception
     captions = [c.value for c in at.caption]
-    assert "Data: opentransportdata.swiss (Ist-Daten, Oct 2026)" in captions
+    assert "Data: opentransportdata.swiss (Ist-Daten, Sep to Dec 2026)" in captions
     hubs = at.sidebar.selectbox[0].options
     assert hubs == CONFIG["connections"]["hubs"]  # exact config names (PM review of #38)
     assert at.sidebar.selectbox[3].options == [b.replace("_", " ") for b in CONFIG["time_bands"]]

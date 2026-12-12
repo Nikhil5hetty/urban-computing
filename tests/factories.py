@@ -9,6 +9,7 @@ checks that.
 
 from __future__ import annotations
 
+import copy
 from collections.abc import Sequence
 from datetime import date, datetime, timedelta
 
@@ -44,6 +45,21 @@ def _coerce(df: pd.DataFrame, schema: dict[str, str]) -> pd.DataFrame:
             out[col] = s
         else:
             out[col] = s.astype(object)
+    return out
+
+
+PREREGISTERED_PERIOD = {"start": date(2026, 10, 1), "end": date(2026, 10, 28)}  # D-005
+PREREGISTERED_HALVES = {"first": [date(2026, 10, 1), date(2026, 10, 14)],
+                        "second": [date(2026, 10, 15), date(2026, 10, 28)]}  # fmt: skip
+
+
+def preregistered_period(config: dict) -> dict:
+    """A copy of `config` on the pre-registered 1-28 Oct 2026 (D-005) instead of the study's
+    13 weeks (D-041): for tests whose rows sit just outside October to test the period
+    filter, or that compare with texts recorded on October."""
+    out = copy.deepcopy(config)
+    out["data"]["period"] = dict(PREREGISTERED_PERIOD)
+    out["data"]["halves"] = {k: list(v) for k, v in PREREGISTERED_HALVES.items()}
     return out
 
 

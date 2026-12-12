@@ -94,7 +94,7 @@ def update_timetable(dry_run: bool) -> dict:
         return {"timetable": current, "would_build": rel["name"]}
     zip_path = download.download_release(APP / "raw", rel)
     download.write_manifest([zip_path], APP / "MANIFEST.json")
-    source = PROCESSED / "arrivals.parquet"  # the app window, else the study's October data
+    source = PROCESSED / "arrivals.parquet"  # the app window, else the study's data
     if not source.exists():
         source = Path("data") / "processed" / "arrivals.parquet"
     arrivals = pd.read_parquet(source, columns=["stop_id", "stop_name"])

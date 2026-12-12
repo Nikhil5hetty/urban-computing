@@ -18,6 +18,7 @@ import pandas as pd
 import yaml
 
 from tests import factories
+from tests.factories import preregistered_period
 
 ROOT = Path(__file__).resolve().parents[1]
 GOLDEN = ROOT / "tests" / "fixtures" / "regression" / "qc_answers_before_uc078.json"
@@ -77,7 +78,9 @@ def answers(config: dict | None = None) -> list[dict]:
 
     # the golden is the qc answer on the fixed 2-min rule (the defaults before D-034)
     config = config or pin_preregistered(
-        yaml.safe_load((ROOT / "config" / "study.yaml").read_text())
+        preregistered_period(  # recorded on October (D-041)
+            yaml.safe_load((ROOT / "config" / "study.yaml").read_text())
+        )
     )
     vocab = load_vocabulary(ROOT / "config" / "vocabulary.yaml")
     arrivals, connections = tables()
