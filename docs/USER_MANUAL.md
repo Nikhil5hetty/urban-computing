@@ -114,7 +114,11 @@ the connection.
   next train to your destination if you miss the connecting train ("Missed the IR35? Next
   train to Zürich HB: 15:02 (IC81, planned track 2), arrives 15:58, 8 min earlier."), or why
   there is no verdict.
-- **How is this verdict computed?** (opens on tap): the share of counted days with less than
+- **How is this verdict computed?** (opens on tap) starts with the **cluster graph**: one dot
+  per day at the real change time you had, stacked where days bunch up, on three zones:
+  kept the planned time (green circles), partly lost (orange triangles), lost (red squares).
+  Above it, the fuzzy word "missed" as a curve with the same days on it; the caption gives
+  the average membership, which decides the verdict. Then the share of counted days with less than
   the official change time (p_miss), its membership in each verdict word (Safe, At risk,
   Risky; the highest one is the verdict) and a link to the **Fuzzy words** view with your
   share marked.

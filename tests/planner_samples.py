@@ -227,5 +227,19 @@ def detail_vm() -> dict:
             "note": "Each verdict word is a fuzzy set over this share. The verdict is the word with the highest membership; a tie goes to the more cautious word.",
             "input": "p_miss",
             "value": 0.0,
+            "cluster": {
+                "n_unmeasured": 0,
+                "curve": {"slack": [-3.0, -1.0, 0.0], "mu": [1.0, 0.0, 0.0]},
+                "planned": 10.0,
+                "official": 6.0,
+                "grace": 1.0,
+                "full": 3.0,
+                "value": 0.0,
+                "word": "Safe",
+                "points": [
+                    {"day": "Thu 1 Oct", "change": 13.1, "mu": 0.0, "zone": "kept"},
+                    {"day": "Fri 2 Oct", "change": 9.6, "mu": 0.0, "zone": "kept"},
+                ],
+            },
         },
     }

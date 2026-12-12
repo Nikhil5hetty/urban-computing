@@ -1218,6 +1218,57 @@ VERDICT_RULE_TEXT = (
 TONE_OF = {"safe": "good", "at_risk": "warn", "risky": "bad"}
 
 
+ZONE_LABEL = {"kept": "kept the planned time", "partly": "partly lost", "lost": "lost"}
+CLUSTER_MARGIN = 8.0  # minutes around the planned time for the membership curve
+
+
+def _cluster(check: ConnectionCheck) -> dict | None:
+    """UC-098: the counted days of a planned-yardstick change for the cluster graph. Keys:
+    planned, official (minutes), grace, full (minutes less than planned where 'missed'
+    starts / is fully true), value (p_miss), word (verdict label), points: [{day ('Mon 5
+    Oct'), change (real change time, minutes), mu (membership in 'missed' of change -
+    planned), zone ('kept' | 'partly' | 'lost')}] by date, n_unmeasured (counted days
+    without a change time: membership 1), curve {slack, mu} (the word on change - planned
+    from -8 to +8 min). p_miss = mean of the mu with the unmeasured days as 1.
+    None without a planned yardstick or an answer."""
+    ans, it = check.answer, check.itinerary
+    if not _planned(check) or ans is None or check.p_miss is None or check.verdict is None:
+        return None
+    config = _default_study_config()
+    missed = _vocabulary().summarizers[slack_words(config)]["missed"]
+    grace, full = grace_of(missed)
+    planned = float(it.planned_change_min)  # type: ignore[arg-type]
+    points = []
+    for d in ans.counted_days():
+        if d.actual_change_min is None or d.cancelled:
+            continue
+        slack = float(d.actual_change_min) - planned
+        zone = "kept" if slack >= -grace else "lost" if slack <= -full else "partly"
+        points.append({
+            "day": f"{d.operating_day:%a} {d.operating_day.day} {d.operating_day:%b}",
+            "change": float(d.actual_change_min),
+            "mu": float(np.asarray(missed(np.asarray(slack)))),
+            "zone": zone,
+        })  # fmt: skip
+    unmeasured = sum(1 for d in ans.counted_days()
+                     if d.actual_change_min is None and not d.cancelled)  # fmt: skip
+    slack_axis = np.round(np.arange(-CLUSTER_MARGIN, CLUSTER_MARGIN + 0.05, 0.1), 1)
+    return {
+        "n_unmeasured": unmeasured,
+        "curve": {
+            "slack": [float(x) for x in slack_axis],
+            "mu": [float(m) for m in np.asarray(missed(slack_axis))],
+        },  # fmt: skip
+        "planned": planned,
+        "official": float(it.required_min),  # type: ignore[arg-type]
+        "grace": grace,
+        "full": full,
+        "value": float(check.p_miss),
+        "word": DECISION_LABEL[check.verdict],
+        "points": points,
+    }
+
+
 def _verdict_math(check: ConnectionCheck) -> dict | None:
     """How the verdict word follows from the share (docs/methods.md §5, §5.5): the share
     the rule decides on (p_miss under the change rule, p_late under the arrival rule), and
@@ -1274,6 +1325,7 @@ def _verdict_math(check: ConnectionCheck) -> dict | None:
         "note": VERDICT_RULE_TEXT,
         "input": "p_late" if arrival else "p_miss",
         "value": float(value),
+        "cluster": None if arrival else _cluster(check),
     }
 
 
