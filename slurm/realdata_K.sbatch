@@ -1,8 +1,9 @@
 #!/bin/bash
 # Real-data batch K3 (docs/REALDATA_RUNS.md; UC-103, D-041): the study's data on 13 weeks
 # (12 Sep - 11 Dec 2026) and the question sets drawn from it. Run K0-K2 first (backup of the
-# October outputs, download on the login node); the job verifies the raw files first. Ingest and arrivals run one day per
-# process (WORKERS = SLURM_CPUS_PER_TASK); connections in DuckDB on all cores.
+# October outputs, download on the login node); the job verifies the raw files first. Ingest
+# and arrivals run one day per process (WORKERS = SLURM_CPUS_PER_TASK); connections in DuckDB
+# on all cores.
 #SBATCH --job-name=uc-realdata-K
 #SBATCH --partition=epyc2
 #SBATCH --nodes=1

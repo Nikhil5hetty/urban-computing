@@ -11,6 +11,8 @@
 #SBATCH --array=0-11%2
 #SBATCH --output=slurm-uc040-%A_%a.out
 
+# Arguments after the script name go to run_llm.py; the Batch C (H3a-c) rerun of UC-103 needs
+# `--rules preregistered` (the config default is revised, D-034).
 set -euo pipefail
 cd "${SLURM_SUBMIT_DIR:?Submit from the repository root}"
 # Use uv from PATH and the prebuilt CUDA-enabled PyTorch from the llm extra.
@@ -19,4 +21,4 @@ cd "${SLURM_SUBMIT_DIR:?Submit from the repository root}"
 export HF_HUB_OFFLINE=1
 export CUBLAS_WORKSPACE_CONFIG=:4096:8
 exec uv run --locked --offline --extra llm python scripts/run_llm.py \
-    --array-index "${SLURM_ARRAY_TASK_ID:?This job must run as an array}"
+    --array-index "${SLURM_ARRAY_TASK_ID:?This job must run as an array}" "$@"
