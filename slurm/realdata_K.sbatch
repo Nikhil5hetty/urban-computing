@@ -4,13 +4,14 @@
 # October outputs, download on the login node); the job verifies the raw files first. Ingest
 # and arrivals run one day per process (WORKERS = SLURM_CPUS_PER_TASK); connections in DuckDB
 # on all cores.
+# Sized to the free QoS (job_gratis): at most 11,520 running CPU-minutes per user.
 #SBATCH --job-name=uc-realdata-K
 #SBATCH --partition=epyc2
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
-#SBATCH --cpus-per-task=64
-#SBATCH --mem=240G
-#SBATCH --time=06:00:00
+#SBATCH --cpus-per-task=32
+#SBATCH --mem=192G
+#SBATCH --time=05:00:00
 #SBATCH --output=logs/realdata_K_%j.log
 set -euo pipefail
 cd "$HOME/urban-computing"

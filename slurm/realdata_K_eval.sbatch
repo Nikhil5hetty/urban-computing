@@ -3,13 +3,14 @@
 # example answers that must match it, then the paper numbers with the October check
 # (results_october/results.json, K0). Submit with --dependency=afterok on both K4 arrays.
 # Do NOT add `make ablations`: it empties ablations.csv and overwrites results.json (#78).
+# Sized to the free QoS (job_gratis): at most 11,520 running CPU-minutes per user.
 #SBATCH --job-name=uc-realdata-K-eval
 #SBATCH --partition=epyc2
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
-#SBATCH --cpus-per-task=32
-#SBATCH --mem=192G
-#SBATCH --time=12:00:00
+#SBATCH --cpus-per-task=16
+#SBATCH --mem=128G
+#SBATCH --time=10:00:00
 #SBATCH --output=logs/realdata_K_eval_%j.log
 set -euo pipefail
 cd "$HOME/urban-computing"
