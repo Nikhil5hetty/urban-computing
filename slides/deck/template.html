@@ -1,0 +1,1083 @@
+<!doctype html>
+<!--
+  UC-102: seminar deck source. Build: python3 slides/build_deck.py -> deck/index.html.
+  Every result is a double-brace placeholder naming a macro of paper/numbers.tex;
+  `build_deck.py --check` enforces I6.
+  Keys: → / Space / PageDown next · ← / PageUp back · Home / End · F fullscreen · B blank.
+  Deep link: index.html#3 opens slide 3, #1.2 opens slide 1 at step 2. ?static shows every
+  step in its final state (screenshots, PDF). Stage is 1920 × 1080 and scales to the window.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Can I Trust My Connection?</title>
+<style>
+/* Layout: fixed 1920×1080 stage, 120 px margins, scaled to fit the window.
+   Look: Swiss railway website style: white ground, charcoal text, red used sparingly. */
+@font-face { font-family: "Inter"; src: url("fonts/inter-latin.woff2") format("woff2");
+  font-weight: 100 900; font-display: block; }
+@font-face { font-family: "Plex Mono"; src: url("fonts/plexmono-400-latin.woff2") format("woff2");
+  font-weight: 400; font-display: block; }
+@font-face { font-family: "Plex Mono"; src: url("fonts/plexmono-600-latin.woff2") format("woff2");
+  font-weight: 600; font-display: block; }
+
+:root {
+  /* Colour values follow the public Lyne design tokens of the Swiss federal railways'
+     website (@sbb-esta/lyne-design-tokens 2.1.3, ISC licence); Inter is Lyne's own
+     fallback face. No logo, operator name or proprietary typeface (AGENTS.md rule 8). */
+  color-scheme: light;
+  --paper: #ffffff;        /* white          page ground */
+  --panel: #f6f6f6;        /* milk           cards, platform */
+  --line: #dcdcdc;         /* silver         hairlines, sleepers */
+  --ink: #212121;          /* charcoal       headings, text */
+  --ink-2: #5a5a5a;        /* anthracite     secondary text */
+  --ink-3: #8d8d8d;        /* smoke          captions, wires */
+  --red: #eb0000;          /* red            primary: trains, sparse accents */
+  --red-125: #c60018;      /* red125         train shading, title accent */
+  --red-150: #a20013;      /* red150         doors */
+  --board: #2d327d;        /* blue           station signs */
+  --mine: var(--board);    /* the passenger's view ("my trip") */
+  --official: #686868;     /* granite        the official view */
+  --safe: #008233;  --at-risk: #fcbb00;  --risky: #c60018;   /* success / warning / error */
+  --glass: #212121;        /* train windows */
+  --skirt: #5a5a5a;        /* train lower band */
+  --display: "Inter", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --mono: "Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --radius: 16px;          /* cards */
+  --margin: 120px;
+}
+
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; background: var(--paper); color: var(--ink);
+  overflow: hidden; font-family: var(--display); }
+svg text { font-family: var(--display); }
+.stage { position: absolute; left: 50%; top: 50%; width: 1920px; height: 1080px;
+  transform: translate(-50%, -50%) scale(var(--s, 1)); transform-origin: 50% 50%; }
+.slide { position: absolute; inset: 0; padding: 96px var(--margin) 120px;
+  visibility: hidden; background: var(--paper); }
+.slide.is-active { visibility: visible; }
+.notes { display: none; }
+body.is-blank .stage { visibility: hidden; }
+
+/* type scale (stage px): 150 / 72 / 50 / 34 / 26 / 22 */
+.eyebrow { font-size: 24px; font-weight: 400; letter-spacing: 0.03em; color: var(--ink-2); }
+h1, h2 { margin: 0; font-weight: 700; text-wrap: balance; }
+h2 { font-size: 72px; line-height: 1.1; letter-spacing: -0.015em; }
+p { margin: 0; }
+
+/* step-wise builds: [data-step="n"] appears on the n-th advance */
+[data-step] { opacity: 0; transform: translateY(12px);
+  transition: opacity 0.45s ease, transform 0.45s ease; }
+[data-step].is-shown { opacity: 1; transform: none; }
+
+/* route line: one stop per main slide, like a line diagram */
+.route { position: absolute; left: var(--margin); right: var(--margin); bottom: 44px;
+  display: flex; align-items: center; gap: 0; }
+.route[hidden] { display: none; }
+.route .stop { width: 16px; height: 16px; border-radius: 50%; border: 3px solid var(--ink-3);
+  background: var(--paper); flex: none; }
+.route .seg { flex: 1; height: 4px; background: var(--line); }
+.route .stop.is-past { border-color: var(--ink); background: var(--ink); }
+.route .seg.is-past { background: var(--ink); }
+.route .stop.is-here { border-color: var(--red); background: var(--paper); border-width: 5px;
+  width: 22px; height: 22px; }
+.route .count { font-family: var(--mono); font-size: 20px; color: var(--ink-3);
+  margin-left: 28px; font-variant-numeric: tabular-nums; }
+
+/* pills: verdicts and views always carry a word, never colour alone */
+.pill { display: inline-flex; align-items: center; gap: 10px; padding: 8px 18px 8px 14px;
+  border-radius: 999px; font-size: 24px; font-weight: 600; line-height: 1.2; }
+.pill::before { content: ""; width: 12px; height: 12px; border-radius: 50%; background: currentColor; }
+.pill.is-safe { color: var(--safe); background: color-mix(in srgb, var(--safe) 10%, var(--paper)); }
+.pill.is-risky { color: var(--risky); background: color-mix(in srgb, var(--risky) 9%, var(--paper)); }
+
+/* ---------- slide 0: title ---------- */
+.s-title .top { display: flex; justify-content: space-between; align-items: center;
+  padding-bottom: 28px; border-bottom: 1px solid var(--line); }
+.s-title h1 { margin-top: 84px; font-size: 150px; line-height: 1.04; letter-spacing: -0.025em;
+  max-width: 1500px; }
+.s-title h1 .q { color: var(--red-125); }
+.s-title .sub { margin-top: 36px; font-size: 40px; line-height: 1.4; font-weight: 400;
+  color: var(--ink-2); max-width: 1180px; text-wrap: balance; letter-spacing: 0.01em; }
+.s-title .scene { position: absolute; left: 0; bottom: 0; width: 1920px; height: 360px; }
+.s-title .train { animation: arrive 3.4s cubic-bezier(0.15, 0.75, 0.25, 1) 0.3s both; }
+.s-title .reveal { stroke-dasharray: 1; stroke-dashoffset: 0;
+  animation: draw 1.3s ease-in-out 3.7s both; }
+.s-title .walker { animation: fade 0.5s ease 4.2s both; }
+.s-title .xfer-tag { animation: fade 0.6s ease 4.8s both; }
+@keyframes arrive { from { transform: translateX(-1700px); } to { transform: translateX(0); } }
+@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+
+/* ---------- content slides: 70 % words | 30 % animation ---------- */
+.split { display: grid; grid-template-columns: 7fr 3fr; gap: 64px; height: 100%; }
+.split .words { min-width: 0; display: flex; flex-direction: column; }
+.split .visual { min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 10px; }
+.split .visual svg { display: block; width: 100%; height: auto; }
+.split .visual figcaption { font-size: 18px; color: var(--ink-3); }
+.kicker { font-size: 24px; color: var(--ink-2); letter-spacing: 0.03em; }
+.words h2 { margin-top: 10px; }
+
+/* ---------- slide 1: the problem ---------- */
+.s-problem .ask { margin: 30px 0 0; font-size: 36px; line-height: 1.4; color: var(--ink-2);
+  max-width: 1050px; text-wrap: pretty; }
+.s-problem .points { list-style: none; margin: 56px 0 0; padding: 0; display: flex;
+  flex-direction: column; gap: 30px; max-width: 1060px; }
+.s-problem .points li { font-size: 38px; line-height: 1.35; padding-top: 26px;
+  border-top: 1px solid var(--line); }
+.s-problem .points b { font-weight: 700; }
+.s-problem .points .mine { color: var(--mine); }
+.journeys text { fill: var(--ink); }
+.journeys .tick text { font-family: var(--mono); font-size: 17px; fill: var(--ink-2); }
+.journeys .grow { transform-box: fill-box; transform-origin: left center; }
+
+/* ---------- slide 2: two answers ---------- */
+.pill.is-at-risk { color: color-mix(in srgb, var(--at-risk) 45%, var(--ink));
+  background: color-mix(in srgb, var(--at-risk) 22%, var(--paper)); }
+.pill.is-at-risk::before { background: var(--at-risk); }
+.s-answers .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; margin-top: 56px; }
+.s-answers .card { border-radius: var(--radius); padding: 32px 34px; display: flex;
+  flex-direction: column; gap: 14px; min-width: 0; }
+.s-answers .card.official { background: var(--panel); }
+.s-answers .card.mine { border: 2px solid var(--mine); }
+.s-answers .who { font-size: 21px; font-weight: 700; letter-spacing: 0.06em;
+  text-transform: uppercase; color: var(--official); }
+.s-answers .mine .who { color: var(--mine); }
+.s-answers .card .pill { align-self: flex-start; font-size: 30px; padding: 10px 22px 10px 18px; }
+.s-answers .reason { font-size: 30px; line-height: 1.35; margin-top: 6px; }
+.s-answers .reason b { font-size: 44px; color: var(--mine); }
+.s-answers .flag { margin-top: 32px; font-size: 32px; line-height: 1.4; background: var(--panel);
+  border-radius: 12px; padding: 22px 28px; }
+.scale text { fill: var(--ink); }
+.scale .tick text { font-family: var(--mono); font-size: 17px; fill: var(--ink-2); }
+
+/* ---------- slide 3: the idea ---------- */
+.s-idea .points { list-style: none; margin: 56px 0 0; padding: 0; display: flex;
+  flex-direction: column; gap: 30px; max-width: 1080px; }
+.s-idea .points li { font-size: 38px; line-height: 1.35; padding-top: 26px;
+  border-top: 1px solid var(--line); }
+.s-idea .points .mine { color: var(--mine); }
+.s-idea .rq { margin-top: auto; background: var(--panel); border-radius: 12px;
+  padding: 20px 26px; font-size: 27px; line-height: 1.4; max-width: 1080px; }
+.s-idea .rq b { display: block; font-size: 19px; letter-spacing: 0.06em; text-transform: uppercase;
+  color: var(--ink-2); margin-bottom: 4px; }
+.idea text { fill: var(--ink); }
+.idea .tick text { font-family: var(--mono); font-size: 17px; fill: var(--ink-2); }
+.s-idea .outs { display: flex; flex-direction: column; gap: 14px; }
+.s-idea .out { border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 22px; }
+.s-idea .out .lab { font-size: 17px; font-weight: 700; letter-spacing: 0.06em;
+  text-transform: uppercase; color: var(--ink-2); margin-bottom: 8px; }
+.s-idea .out .sent { font-size: 25px; line-height: 1.35; }
+.s-idea .out .sent .q { font-weight: 700; color: var(--mine); }
+.s-idea .out .truth { margin-top: 6px; font-family: var(--mono); font-size: 18px; color: var(--ink-2); }
+
+/* ---------- slide 4: the system ---------- */
+.s-system .srqs { list-style: none; margin: 56px 0 0; padding: 0; display: flex;
+  flex-direction: column; gap: 30px; max-width: 1080px; }
+.s-system .srqs li { font-size: 40px; line-height: 1.3; padding-top: 26px;
+  border-top: 1px solid var(--line); display: flex; gap: 22px; align-items: baseline; }
+.chip { flex: none; font-size: 20px; font-weight: 700; letter-spacing: 0.04em; color: var(--mine);
+  border: 2px solid var(--mine); border-radius: 999px; padding: 3px 12px; line-height: 1.2; }
+.s-system .note { margin-top: auto; font-size: 25px; line-height: 1.4; color: var(--ink-2);
+  background: var(--panel); border-radius: 12px; padding: 18px 24px; max-width: 1080px; }
+.pipe { position: relative; display: flex; flex-direction: column; gap: 20px; }
+.pipe::before { content: ""; position: absolute; left: 27px; top: 40px; bottom: 40px; width: 3px;
+  background: var(--line); }
+.pstage { position: relative; border: 1px solid var(--line); border-radius: 14px; background: var(--paper);
+  padding: 13px 16px 13px 58px; transition: border-color 0.3s ease, box-shadow 0.3s ease; }
+.pstage::before { content: ""; position: absolute; left: 20px; top: 50%; width: 12px; height: 12px;
+  margin-top: -8px; border-radius: 50%; border: 3px solid var(--ink-3); background: var(--paper); }
+.pstage h4 { margin: 0; font-size: 22px; line-height: 1.25; font-weight: 700; }
+.pstage p { margin: 3px 0 0; font-size: 18px; line-height: 1.35; color: var(--ink-2); }
+.pstage .chip { position: absolute; right: 12px; top: 12px; font-size: 15px; padding: 1px 9px;
+  border-width: 1.5px; }
+.pstage.chat { border-style: dashed; }
+.pstage.is-on { border-color: var(--mine); box-shadow: 0 0 0 3px color-mix(in srgb, var(--mine) 18%, transparent); }
+.pstage.is-on::before { border-color: var(--mine); background: var(--mine); }
+.pstage.is-on .chip { background: var(--mine); color: var(--paper); }
+.pipe .token { position: absolute; left: 19px; top: 0; width: 20px; height: 20px; border-radius: 50%;
+  background: var(--red); border: 3px solid var(--paper); z-index: 2; opacity: 0; }
+
+/* final state without motion: reduced-motion users, and ?static (screenshots, PDF export) */
+@media (prefers-reduced-motion: reduce) {
+  .slide *, .slide *::before { animation: none !important; transition: none !important; }
+}
+.static .slide *, .static .slide *::before { animation: none !important; transition: none !important; }
+</style>
+</head>
+<body>
+<main class="stage" id="stage">
+
+<!-- ===================== 0 · Title ===================== -->
+<section class="slide s-title" data-title="Title" data-chrome="none">
+  <div class="top">
+    <span class="eyebrow">Seminar Urban Computing · AS 2026</span>
+    <span class="eyebrow">Nikhil Shetty · Human-IST, University of Fribourg</span>
+  </div>
+  <h1>Can I trust my <span class="q">connection?</span></h1>
+  <p class="sub">Fuzzy linguistic summaries as the explainable core of a Swiss
+    public-transport assistant</p>
+
+  <!-- Side view, two tracks. Far track (scaled 0.72): your connection waits. Near track:
+       the IR35 pulls in. The dotted path is the change between the two doors. -->
+  <svg class="scene" viewBox="0 0 1920 360" role="img"
+       aria-label="Illustration: the IR35 pulls into Bern; a passenger changes across the platform to the connection waiting on the other track">
+    <defs>
+      <pattern id="sleepers" x="0" y="0" width="26" height="10" patternUnits="userSpaceOnUse">
+        <rect x="0" y="0" width="14" height="10" fill="var(--line)"/>
+      </pattern>
+      <linearGradient id="body" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="var(--red)"/>
+        <stop offset="1" stop-color="var(--red-125)"/>
+      </linearGradient>
+      <!-- red coach, 400 wide, rail at y = 238 -->
+      <g id="car">
+        <rect x="0" y="100" width="400" height="128" rx="12" fill="url(#body)"/>
+        <rect x="10" y="100" width="380" height="4" rx="2" fill="var(--paper)" opacity="0.55"/>
+        <rect x="14" y="122" width="372" height="38" rx="6" fill="var(--glass)"/>
+        <path d="M0 204 H400 V216 Q400 228 388 228 H12 Q0 228 0 216 Z" fill="var(--skirt)"/>
+        <g fill="var(--red-150)" stroke="var(--glass)" stroke-width="2">
+          <rect x="68" y="114" width="38" height="110" rx="3"/>
+          <rect x="294" y="114" width="38" height="110" rx="3"/>
+        </g>
+        <g stroke="var(--glass)" stroke-width="2">
+          <line x1="87" y1="116" x2="87" y2="222"/><line x1="313" y1="116" x2="313" y2="222"/>
+        </g>
+        <g fill="var(--skirt)" stroke="var(--paper)" stroke-width="3">
+          <circle cx="46" cy="235" r="9"/><circle cx="82" cy="235" r="9"/>
+          <circle cx="318" cy="235" r="9"/><circle cx="354" cy="235" r="9"/>
+        </g>
+      </g>
+      <!-- white coach with red band (your connection), same geometry -->
+      <g id="car-w">
+        <rect x="1.5" y="101.5" width="397" height="125" rx="12" fill="var(--paper)"
+              stroke="var(--ink-3)" stroke-width="3"/>
+        <rect x="14" y="122" width="372" height="38" rx="6" fill="var(--glass)"/>
+        <rect x="1.5" y="178" width="397" height="14" fill="var(--red)"/>
+        <path d="M1.5 204 H398.5 V214 Q398.5 226.5 386 226.5 H14 Q1.5 226.5 1.5 214 Z" fill="var(--skirt)"/>
+        <g fill="var(--panel)" stroke="var(--ink-3)" stroke-width="2">
+          <rect x="68" y="114" width="38" height="110" rx="3"/>
+          <rect x="294" y="114" width="38" height="110" rx="3"/>
+        </g>
+        <g fill="var(--skirt)" stroke="var(--paper)" stroke-width="3">
+          <circle cx="46" cy="235" r="9"/><circle cx="82" cy="235" r="9"/>
+          <circle cx="318" cy="235" r="9"/><circle cx="354" cy="235" r="9"/>
+        </g>
+      </g>
+    </defs>
+
+    <!-- overhead line and masts, behind everything -->
+    <line x1="0" y1="15" x2="1920" y2="15" stroke="var(--ink-3)" stroke-width="2"/>
+    <g stroke="var(--line)" stroke-width="8" stroke-linecap="round">
+      <line x1="300" y1="6" x2="300" y2="158"/><line x1="1660" y1="6" x2="1660" y2="158"/>
+    </g>
+
+    <!-- far track -->
+    <rect x="0" y="160" width="1920" height="6" fill="url(#sleepers)"/>
+    <rect x="0" y="156" width="1920" height="3" fill="var(--ink-3)"/>
+
+    <!-- your connection on the far track: two coaches + driving coach, scale 0.72 -->
+    <g transform="translate(560 -15.4) scale(0.72)">
+      <polyline points="966,100 1012,48 1058,100" fill="none" stroke="var(--ink-2)" stroke-width="5"/>
+      <line x1="986" y1="42" x2="1038" y2="42" stroke="var(--ink-2)" stroke-width="6"/>
+      <line x1="1012" y1="42" x2="1012" y2="48" stroke="var(--ink-2)" stroke-width="5"/>
+      <use href="#car-w" x="0"/>
+      <use href="#car-w" x="408"/>
+      <g transform="translate(816 0)">
+        <path d="M1.5 112 Q1.5 101.5 13 101.5 H400 Q468 106 490.5 190 V226.5 H1.5 Z"
+              fill="var(--paper)" stroke="var(--ink-3)" stroke-width="3"/>
+        <rect x="14" y="122" width="352" height="38" rx="6" fill="var(--glass)"/>
+        <path d="M412 116 Q452 122 468 166 H400 Z" fill="var(--glass)"/>
+        <path d="M1.5 178 H482 L486 192 H1.5 Z" fill="var(--red)"/>
+        <path d="M1.5 204 H490.5 V226.5 H14 Q1.5 226.5 1.5 214 Z" fill="var(--skirt)"/>
+        <rect x="68" y="114" width="38" height="110" rx="3" fill="var(--panel)"
+              stroke="var(--ink-3)" stroke-width="2"/>
+        <circle cx="476" cy="212" r="6" fill="var(--paper)"/>
+        <g fill="var(--skirt)" stroke="var(--paper)" stroke-width="3">
+          <circle cx="46" cy="235" r="9"/><circle cx="82" cy="235" r="9"/>
+          <circle cx="390" cy="235" r="9"/><circle cx="426" cy="235" r="9"/>
+        </g>
+      </g>
+    </g>
+
+    <!-- island platform between the tracks, safety line, station sign -->
+    <rect x="420" y="168" width="1500" height="66" fill="var(--panel)"/>
+    <line x1="420" y1="178" x2="1920" y2="178" stroke="var(--line)" stroke-width="3"
+          stroke-dasharray="18 12"/>
+    <line x1="1790" y1="200" x2="1790" y2="112" stroke="var(--ink-2)" stroke-width="5"/>
+    <rect x="1712" y="62" width="156" height="54" rx="4" fill="var(--board)"/>
+    <rect x="1717" y="67" width="146" height="44" rx="2" fill="none" stroke="var(--paper)" stroke-width="2"/>
+    <text x="1790" y="99" text-anchor="middle" font-size="30" font-weight="700" fill="var(--paper)">Bern</text>
+
+    <!-- the change: IR35 door (near) to the connection's door (far) -->
+    <defs>
+      <mask id="xfer-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="1920" height="360">
+        <path class="reveal" d="M1155 214 C1150 160 960 186 917 132" pathLength="1" fill="none"
+              stroke="#fff" stroke-width="16"/>
+      </mask>
+    </defs>
+    <path d="M1155 214 C1150 160 960 186 917 132" fill="none" stroke="var(--mine)"
+          stroke-width="5" stroke-linecap="round" stroke-dasharray="0 13" mask="url(#xfer-mask)"/>
+    <!-- walking pictogram on the platform -->
+    <g class="walker" transform="translate(1046 200)" fill="none" stroke="var(--mine)"
+       stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="2" cy="-40" r="6.5" fill="var(--mine)" stroke="none"/>
+      <path d="M1 -31 L-2 -14 M-2 -14 L-10 0 M-2 -14 L7 -1 M0 -27 L-9 -18 M0 -27 L9 -20"/>
+    </g>
+    <g class="xfer-tag">
+      <rect x="1176" y="170" width="200" height="28" rx="14" fill="var(--mine)"/>
+      <text x="1276" y="190" text-anchor="middle" font-size="18" font-weight="600"
+            fill="var(--paper)">{{ExampleMainMargin}} min to change</text>
+    </g>
+
+    <!-- near track -->
+    <rect x="0" y="342" width="1920" height="10" fill="url(#sleepers)"/>
+    <rect x="0" y="336" width="1920" height="5" fill="var(--ink-2)"/>
+
+    <!-- the IR35 on the near track: two coaches + driving coach, nose stops at x = 1560 -->
+    <g class="train">
+      <g transform="translate(-100 100)">
+        <use href="#car" x="352"/>
+        <use href="#car" x="760"/>
+        <g transform="translate(1168 0)">
+          <path d="M0 112 Q0 100 12 100 H400 Q470 104 492 190 V228 H0 Z" fill="url(#body)"/>
+          <path d="M10 100 H398 Q420 101 436 110" fill="none" stroke="var(--paper)"
+                stroke-width="4" stroke-linecap="round" opacity="0.55"/>
+          <rect x="14" y="122" width="352" height="38" rx="6" fill="var(--glass)"/>
+          <path d="M412 116 Q452 122 468 166 H400 Z" fill="var(--glass)"/>
+          <path d="M0 204 H492 V228 H12 Q0 228 0 216 Z" fill="var(--skirt)"/>
+          <rect x="68" y="114" width="38" height="110" rx="3" fill="var(--red-150)"
+                stroke="var(--glass)" stroke-width="2"/>
+          <line x1="87" y1="116" x2="87" y2="222" stroke="var(--glass)" stroke-width="2"/>
+          <circle cx="478" cy="192" r="5" fill="var(--paper)"/>
+          <g fill="var(--skirt)" stroke="var(--paper)" stroke-width="3">
+            <circle cx="46" cy="235" r="9"/><circle cx="82" cy="235" r="9"/>
+            <circle cx="390" cy="235" r="9"/><circle cx="426" cy="235" r="9"/>
+          </g>
+        </g>
+      </g>
+    </g>
+  </svg>
+
+  <aside class="notes">
+    One question from a commuter: will my connection work? A connection is two trains, one
+    station and a few minutes to change. (10 s)
+  </aside>
+</section>
+
+<!-- ===================== 1 · The problem ===================== -->
+<!-- Left: the problem in three builds. Right: "same delay, different journeys" plays once
+     when the slide opens and holds its last frame (script: scenes.journeys). The delay is the
+     smallest that breaks a 7-min change at a 6-min minimum: margin − minimum + 1. Walking
+     times are illustrative offsets from those two numbers, not measurements. -->
+<section class="slide s-problem" data-title="Problem" data-scene="journeys"
+         data-margin="{{ExampleMainMargin}}" data-minimum="{{ExampleMainOfficialMinimum}}">
+  <div class="split">
+    <div class="words">
+      <p class="kicker">The problem</p>
+      <h2>A delay is not the same for everyone</h2>
+      <p class="ask">“Bern, IR35, evening peak, {{ExampleMainMargin}} minutes to change.
+        Is my connection reliable?”</p>
+      <ul class="points">
+        <li data-step="1"><b>Officially:</b> <span data-fill="late"></span> min late is
+          punctual (under 3 min).</li>
+        <li data-step="2"><b class="mine">For me:</b> <span data-fill="left"></span> of
+          {{ExampleMainMargin}} minutes left, below Bern’s
+          {{ExampleMainOfficialMinimum}}&#8209;min minimum.</li>
+        <li data-step="3"><b>Chatbots:</b> confident, vague words. True for the data?</li>
+      </ul>
+    </div>
+
+    <figure class="visual" style="margin: 0">
+      <svg class="journeys" viewBox="0 0 480 810" role="img"
+           aria-label="Illustration: the IR35 arrives 2 minutes late. Five people walk to the connection at their own pace: a runner, a parent with a pram, a pregnant woman, an older person with a cane and a person on crutches. The connection leaves after 5 minutes; only the runner boards. On time, all five would have made it.">
+        <defs>
+          <clipPath id="j-clip"><rect x="0" y="0" width="480" height="330"/></clipPath>
+          <!-- pictograms (from Nikhil's slide demo), height about 90 at scale 1 -->
+          <g id="j-fig-runner" fill="none" stroke="var(--ink)" stroke-width="9" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="-77" r="10" fill="var(--ink)" stroke="none"/>
+            <path d="M6,-62 L-4,-36"/><path d="M5,-57 L18,-48 L27,-58"/><path d="M5,-57 L-8,-49 L-18,-56"/>
+            <path d="M-4,-36 L12,-20 L10,0"/><path d="M-4,-36 L-14,-18 L-30,-14"/>
+          </g>
+          <g id="j-fig-pram" fill="none" stroke="var(--ink)" stroke-width="9" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="0" cy="-78" r="10" fill="var(--ink)" stroke="none"/>
+            <path d="M0,-65 L-2,-36"/><path d="M-2,-36 L8,0"/><path d="M-2,-36 L-10,0"/><path d="M0,-60 L18,-46"/>
+            <path d="M18,-46 L28,-32" stroke-width="5"/>
+            <path d="M26,-36 L72,-36 Q72,-14 50,-14 L38,-14 Q26,-14 26,-36 Z" fill="var(--ink-3)" stroke-width="4"/>
+            <path d="M44,-36 Q52,-60 72,-36 Z" fill="var(--ink)" stroke-width="4"/>
+            <circle cx="36" cy="-6" r="6" fill="var(--paper)" stroke-width="4"/><circle cx="62" cy="-6" r="6" fill="var(--paper)" stroke-width="4"/>
+          </g>
+          <g id="j-fig-pregnant" fill="none" stroke="var(--ink)" stroke-width="9" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="0" cy="-78" r="10" fill="var(--ink)" stroke="none"/>
+            <path d="M0,-65 L0,-36"/><path d="M1,-58 Q24,-49 2,-35 Z" fill="var(--ink)" stroke-width="5"/>
+            <path d="M0,-36 L6,0"/><path d="M0,-36 L-6,0"/><path d="M0,-60 L-12,-49 L-6,-40"/>
+          </g>
+          <g id="j-fig-cane" fill="none" stroke="var(--ink)" stroke-width="9" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="7" cy="-74" r="10" fill="var(--ink)" stroke="none"/>
+            <path d="M4,-61 Q2,-48 -2,-34"/><path d="M-2,-34 L6,0"/><path d="M-2,-34 L-8,0"/>
+            <path d="M3,-56 L14,-43"/><path d="M3,-56 L-4,-40"/>
+            <path d="M12,-42 Q17,-49 21,-40 L24,0" stroke-width="4"/>
+          </g>
+          <g id="j-fig-crutches" fill="none" stroke="var(--ink)" stroke-width="9" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="2" cy="-78" r="10" fill="var(--ink)" stroke="none"/>
+            <path d="M1,-65 L-1,-36"/><path d="M-1,-36 L3,0"/><path d="M-1,-36 L-6,-18 L-20,-22"/>
+            <path d="M-5,-58 L13,0" stroke-width="4" stroke="var(--ink-3)"/><path d="M9,-59 L23,0" stroke-width="4"/>
+            <path d="M4,-60 L13,-58" stroke-width="5"/><path d="M1,-60 L17,-35"/>
+          </g>
+        </defs>
+
+        <!-- departure board (station blue) -->
+        <rect x="0" y="0" width="480" height="66" rx="8" fill="var(--board)"/>
+        <text x="20" y="42" font-size="24" font-weight="700" style="fill: var(--paper)">Your connection</text>
+        <text id="j-on" x="460" y="42" text-anchor="end" font-size="24" font-weight="700"
+              style="fill: var(--paper)">on time</text>
+        <g id="j-gone">
+          <rect x="326" y="16" width="140" height="34" rx="17" fill="var(--paper)"/>
+          <text x="396" y="41" text-anchor="middle" font-size="22" font-weight="700"
+                style="fill: var(--risky)">departed</text>
+        </g>
+
+        <!-- scene: arrival platform, underpass, departure platform -->
+        <g clip-path="url(#j-clip)">
+          <rect x="170" y="228" width="160" height="78" fill="var(--panel)"/>
+          <polyline points="170,228 176,228 176,245 182,245 182,262 188,262 188,279 194,279 194,296 200,296"
+                    fill="none" stroke="var(--line)" stroke-width="3"/>
+          <polyline points="300,296 306,296 306,279 312,279 312,262 318,262 318,245 324,245 324,228 330,228"
+                    fill="none" stroke="var(--line)" stroke-width="3"/>
+          <line x1="200" y1="298" x2="300" y2="298" stroke="var(--line)" stroke-width="3"/>
+
+          <!-- the IR35 (red), nose at x = 160 -->
+          <g id="j-ir35">
+            <path d="M-300 130 H120 Q150 132 160 190 V226 H-300 Z" fill="var(--red)"/>
+            <rect x="-300" y="146" width="410" height="30" rx="5" fill="var(--glass)"/>
+            <path d="M126 146 Q146 150 154 182 H124 Z" fill="var(--glass)"/>
+            <rect x="-300" y="206" width="460" height="20" fill="var(--skirt)"/>
+            <rect x="84" y="140" width="30" height="86" rx="3" fill="var(--red-150)" stroke="var(--glass)" stroke-width="2"/>
+            <g id="j-delay">
+              <rect x="40" y="92" width="76" height="34" rx="17" fill="var(--risky)"/>
+              <text id="j-delay-t" x="78" y="116" text-anchor="middle" font-size="21" font-weight="700"
+                    style="fill: var(--paper)"></text>
+            </g>
+          </g>
+          <!-- your connection (white, red band), door at x = 356..384 -->
+          <g id="j-conn">
+            <path d="M350 130 H600 V226 H340 V150 Q340 130 360 130 Z" fill="var(--paper)"
+                  stroke="var(--ink-3)" stroke-width="3"/>
+            <rect x="398" y="146" width="200" height="30" rx="5" fill="var(--glass)"/>
+            <rect x="341" y="190" width="259" height="9" fill="var(--red)"/>
+            <rect x="341" y="206" width="259" height="20" fill="var(--skirt)"/>
+            <rect x="356" y="140" width="30" height="86" rx="3" fill="var(--panel)" stroke="var(--ink-3)" stroke-width="2"/>
+          </g>
+        </g>
+        <!-- platforms in front of the trains -->
+        <rect x="0" y="228" width="170" height="40" fill="var(--panel)"/>
+        <rect x="330" y="228" width="150" height="40" fill="var(--panel)"/>
+        <line x1="0" y1="228" x2="170" y2="228" stroke="var(--ink-3)" stroke-width="3"/>
+        <line x1="330" y1="228" x2="480" y2="228" stroke="var(--ink-3)" stroke-width="3"/>
+        <!-- the five walkers (moved by the script) -->
+        <g id="j-walkers"></g>
+
+        <!-- time each person needs -->
+        <text x="0" y="372" font-size="24" font-weight="700">Time each person needs</text>
+        <g id="j-axis"></g>
+        <g id="j-rows"></g>
+        <g id="j-now">
+          <line y1="400" y2="770" stroke="var(--mine)" stroke-width="3"/>
+          <path d="M-7 772 H7 L0 784 Z" fill="var(--mine)"/>
+        </g>
+      </svg>
+      <figcaption>Minutes after the IR35 arrives. Illustration: walking times are not measured.</figcaption>
+    </figure>
+  </div>
+
+  <aside class="notes">
+    The commuter's question. Click: officially a train is punctual if it is less than three
+    minutes late, so two minutes late counts as on time. Click: but it leaves five of my seven
+    minutes, below the official six-minute minimum transfer time at Bern. On the right,
+    the same delay: the runner makes it, the other four do not; on time, all five would
+    have. Click: and chatbots answer such questions with confident vague words. (45 s)
+  </aside>
+</section>
+
+<!-- ===================== 2 · Two answers ===================== -->
+<!-- Left: the app's two answers to the slide-1 question on real data (example macros).
+     Right: the fuzzy decision words of config/vocabulary.yaml drawn to scale; on click 1 my
+     trip's fuzzy share of missed connections rises into its word (script: scenes.scale). -->
+<section class="slide s-answers" data-title="Answers" data-scene="scale"
+         data-p="{{ExampleMainPMiss}}" data-badge="{{ExampleMainBadge}}"
+         data-sets="{{config:DecisionSets}}">
+  <div class="split">
+    <div class="words">
+      <p class="kicker">Same question, real data (October 2026)</p>
+      <h2>Two views, two answers</h2>
+      <div class="cards">
+        <article class="card official">
+          <p class="who">Official view</p>
+          <span class="pill" data-verdict>{{ExampleMainOfficial}}</span>
+          <p class="reason">{{ExampleMainOfficialSentenceTwo}}</p>
+        </article>
+        <article class="card mine" data-step="1">
+          <p class="who">My trip · {{ExampleMainMargin}} min to change</p>
+          <span class="pill" data-verdict>{{ExampleMainBadge}}</span>
+          <p class="reason"><b>{{ExampleMainPMiss}}</b> of {{ExampleMainNOwn}} connections
+            missed.</p>
+        </article>
+      </div>
+      <p class="flag" data-step="2"><b>With {{ExampleFlagMargin}} min:</b> officially still
+        {{ExampleFlagOfficial}}. For me {{ExampleFlagBadge}}, and the change is not even
+        offered.</p>
+    </div>
+
+    <figure class="visual" style="margin: 0">
+      <svg class="scale" viewBox="0 0 480 790" role="img"
+           aria-label="The fuzzy decision words safe, at risk and risky over the share of my connections missed; my trip's share lies in at risk">
+        <text x="0" y="28" font-size="23" font-weight="700">Which word fits my trip?</text>
+        <text x="0" y="58" font-size="19" style="fill: var(--ink-2)">share of my connections missed</text>
+        <g id="sc-plot"></g>
+        <g id="sc-marker" style="opacity: 0">
+          <line id="sc-line" stroke="var(--mine)" stroke-width="3"/>
+          <text id="sc-label" font-size="21" font-weight="700" style="fill: var(--mine)"></text>
+        </g>
+        <g id="sc-dots"></g>
+      </svg>
+      <figcaption>Decision words from the project’s fuzzy vocabulary; real data,
+        {{ExampleMainNOwn}} connections.</figcaption>
+    </figure>
+  </div>
+
+  <aside class="notes">
+    Same question, real data, Bern, IR35, evening peak, 1 to 28 October 2026. The official
+    view counts trains: punctual means less than three minutes late, and my time to change is
+    not part of it. "{{ExampleMainOfficialSentenceOne}}" "{{ExampleMainOfficialSentenceTwo}}"
+    So it says {{ExampleMainOfficial}}. Click: my
+    view counts my connections at {{ExampleMainMargin}} minutes: {{ExampleMainPMiss}} of
+    {{ExampleMainNOwn}} are missed, to a degree; that share falls in "{{ExampleMainBadge}}".
+    Click: with {{ExampleFlagMargin}} minutes it is {{ExampleFlagBadge}}, and the timetable
+    does not even offer that change, yet the official view still says
+    {{ExampleFlagOfficial}}. (45 s)
+  </aside>
+</section>
+
+<!-- ===================== 3 · The idea ===================== -->
+<!-- Left: three builds and the main research question. Right: the core quantifiers of
+     config/vocabulary.yaml; on click 2 the share from slide 2 meets "few" at the answer's
+     truth, and the same number yields the verdict and the reason (script: scenes.idea). -->
+<section class="slide s-idea" data-title="Idea" data-scene="idea"
+         data-p="{{ExampleMainPMiss}}" data-truth="{{ExampleMainTruthOne}}"
+         data-q="{{config:Quantifiers}}">
+  <div class="split">
+    <div class="words">
+      <p class="kicker">The idea: Computing with Words</p>
+      <h2>One computation: the verdict and its reason</h2>
+      <ul class="points">
+        <li data-step="1"><b>Fuzzy words:</b> <i>few</i>, <i>most</i> fit a share to a
+          degree, from 0 to 1.</li>
+        <li data-step="2"><b>{{ExampleMainPMiss}} missed:</b> fits <i>at risk</i>, the verdict;
+          fits <i>few</i>, the reason.</li>
+        <li data-step="3"><b class="mine">Faithful by construction:</b> the reason cannot
+          contradict the verdict.</li>
+      </ul>
+      <p class="rq"><b>Research question</b>Can fuzzy summaries be the explainable core of a
+        citizen-facing public&#8209;transport assistant?</p>
+    </div>
+
+    <figure class="visual" style="margin: 0">
+      <svg class="idea" viewBox="0 0 480 440" role="img"
+           aria-label="The fuzzy quantifiers few, about half and most over a share; the share of my connections missed fits few to the answer's truth value">
+        <text x="0" y="46" font-size="52" font-weight="700" style="fill: var(--mine)">{{ExampleMainPMiss}}</text>
+        <text x="0" y="80" font-size="20" style="fill: var(--ink-2)">of my connections missed</text>
+        <g id="t-plot"></g>
+        <g id="t-marker" style="opacity: 0">
+          <line id="t-stem" stroke="var(--mine)" stroke-width="3"/>
+          <line id="t-level" stroke="var(--mine)" stroke-width="2" stroke-dasharray="5 6"/>
+          <circle id="t-dot" r="10" fill="var(--mine)" stroke="var(--paper)" stroke-width="3"/>
+          <text id="t-truth" font-size="19" font-weight="700" style="fill: var(--mine); font-family: var(--mono)"></text>
+        </g>
+      </svg>
+      <div class="outs">
+        <div class="out" id="t-verdict" style="opacity: 0">
+          <p class="lab">Verdict</p>
+          <span class="pill" data-verdict>{{ExampleMainBadge}}</span>
+        </div>
+        <div class="out" id="t-reason" style="opacity: 0">
+          <p class="lab">Reason</p>
+          <p class="sent" id="t-sent" data-sentence="{{ExampleMainSentenceOne}}"></p>
+          <p class="truth" id="t-tv">truth {{ExampleMainTruthOne}}</p>
+        </div>
+      </div>
+    </figure>
+  </div>
+
+  <aside class="notes">
+    Our idea is Computing with Words. Click: words like few or most are fuzzy sets, they fit a
+    share to a degree between zero and one. Click: the {{ExampleMainPMiss}} from the last slide
+    fits "at risk", which is the verdict, and fits "few" with truth {{ExampleMainTruthOne}},
+    which is the reason: "{{ExampleMainSentenceOne}}" Click: both
+    come from the same number, so the explanation is faithful by construction; it cannot
+    contradict the verdict. Our research question: can such fuzzy summaries be the
+    explainable core of an assistant for citizens? (60 s)
+  </aside>
+</section>
+
+<!-- ===================== 4 · The system ===================== -->
+<!-- Left: the three sub-questions (one per click) and the pre-registration line. Right: the
+     pipeline; on entry a token runs through it, each click lights the stage the sub-question
+     tests (script: scenes.system). -->
+<section class="slide s-system" data-title="System" data-scene="system">
+  <div class="split">
+    <div class="words">
+      <p class="kicker">The system</p>
+      <h2>From train data to an answer you can check</h2>
+      <ul class="srqs">
+        <li data-step="1"><span class="chip">SRQ1</span>Is the answer about my trip?</li>
+        <li data-step="2"><span class="chip">SRQ2</span>At risk for whom?</li>
+        <li data-step="3"><span class="chip">SRQ3</span>Can I trust the chatbot?</li>
+      </ul>
+      <p class="note">Hypotheses pre-registered first; later revisions are post hoc and
+        labelled.</p>
+    </div>
+
+    <figure class="visual" style="margin: 0">
+      <div class="pipe" id="p-pipe">
+        <span class="token" id="p-token"></span>
+        <div class="pstage"><h4><span data-group>{{IfiveArrivals}}</span> measured arrivals</h4>
+          <p>all operators, 1–28 October 2026</p></div>
+        <div class="pstage"><h4>Connections at three hubs</h4>
+          <p>Zürich HB · Bern · Olten</p></div>
+        <div class="pstage" data-srq="2"><span class="chip">SRQ2</span>
+          <h4>Official minimum transfer time</h4>
+          <p>{{HtwooneTcellZurichHB}} · {{HtwooneTcellBern}} · {{HtwooneTcellOlten}} min, from the
+            timetable</p></div>
+        <div class="pstage" data-srq="1"><span class="chip">SRQ1</span><h4>Fuzzy truth</h4>
+          <p>a sentence is shown only if the data back it</p></div>
+        <div class="pstage"><h4>Answer</h4><p>verdict and reason</p></div>
+        <div class="pstage chat" data-srq="3"><span class="chip">SRQ3</span>
+          <h4>Chatbot text, checked</h4><p>Apertus-8B, run locally; each checkable claim is
+            tested</p></div>
+      </div>
+    </figure>
+  </div>
+
+  <aside class="notes">
+    The system. Measured arrivals of all operators, 1 to 28 October 2026. We rebuild the
+    connections at Zürich, Bern and Olten, take each change's official minimum transfer time
+    from the timetable, compute fuzzy truth, and answer with a verdict and a reason. A
+    language model ({{LlmModelId}}) phrases answers, and we check its claims. Three
+    sub-questions. Click: is the answer about my trip, does the sentence hold for my own
+    line? Click: at risk for whom, the official view or my margin? Click: can I trust the
+    chatbot's claims? We pre-registered hypotheses first; the revisions came later and are
+    labelled as post hoc. (40 s)
+  </aside>
+</section>
+
+<nav class="route" id="route" aria-label="Progress"></nav>
+</main>
+
+<script>
+(() => {
+  const slides = [...document.querySelectorAll(".slide")];
+  const main = slides.filter((s) => !s.dataset.backup);   // stops on the route line
+  const route = document.getElementById("route");
+  const isStatic = new URLSearchParams(location.search).has("static");
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (isStatic) document.documentElement.classList.add("static");
+  let cur = 0, step = 0;
+
+  const maxStep = (s) => s.dataset.steps ? +s.dataset.steps
+    : Math.max(0, ...[...s.querySelectorAll("[data-step]")].map((e) => +e.dataset.step));
+
+  /* ---------- animated scenes: scenes[name](step, instant) sets a slide's step ---------- */
+  const NS = "http://www.w3.org/2000/svg";
+  const scenes = {};
+
+  // A timeline of keyed styles per element. track(el, [[ms, {style}], ...]) animates through
+  // the keys and leaves the last one as the element's style; instant jumps to it.
+  function timeline(instant) {
+    const anims = [];
+    const track = (el, keys) => {
+      const first = {};    // a property missing from early keys starts at its first value
+      keys.forEach(([, st]) => Object.entries(st).forEach(([k, v]) => { if (!(k in first)) first[k] = v; }));
+      const total = keys[keys.length - 1][0] || 1;
+      let carry = { ...first };
+      const frames = keys.map(([t, st, easing]) => {
+        carry = { ...carry, ...st };
+        return { ...carry, offset: t / total, easing: easing || "linear" };
+      });
+      Object.assign(el.style, Object.fromEntries(Object.entries(frames[frames.length - 1])
+        .filter(([k]) => k !== "offset" && k !== "easing")));
+      if (!instant) anims.push(el.animate(frames, { duration: total, fill: "backwards" }));
+    };
+    return { track, stop: () => anims.forEach((a) => a.cancel()) };
+  }
+
+  scenes.journeys = (() => {
+    const s = document.querySelector('[data-scene="journeys"]');
+    if (!s) return null;
+    const $ = (id) => s.querySelector("#" + id);
+    const M = +s.dataset.margin;           // my time to change (min)
+    const T = +s.dataset.minimum;          // official minimum transfer time (min)
+    const LATE = Math.max(1, M - T + 1);   // the smallest delay that breaks the change
+    const LEFT = M - LATE;                 // minutes left to change
+    s.querySelectorAll('[data-fill="late"]').forEach((e) => { e.textContent = LATE; });
+    s.querySelectorAll('[data-fill="left"]').forEach((e) => { e.textContent = LEFT; });
+    $("j-delay-t").textContent = `+${LATE}'`;
+
+    // Illustrative time each person needs (min): all fit the planned M minutes,
+    // only the runner fits the LEFT minutes after the delay.
+    const people = [
+      { id: "runner", name: "Runs", need: LEFT * 0.5, end: 370 },
+      { id: "pram", name: "With a pram", need: LEFT + 0.4, end: 398 },
+      { id: "pregnant", name: "Pregnant", need: (LEFT + M) / 2, end: 424 },
+      { id: "cane", name: "With a cane", need: M - 0.4, end: 450 },
+      { id: "crutches", name: "On crutches", need: M - 0.1, end: 344 },
+    ];
+    const SPAN = M + 1, BX0 = 40, BX1 = 470, U = (BX1 - BX0) / SPAN, bx = (m) => BX0 + m * U;
+    const ROW0 = 400, ROWH = 74;
+
+    // rows: icon, name, outcome, bar (grey part within LEFT, red part beyond)
+    const rows = $("j-rows"), walkers = $("j-walkers");
+    people.forEach((p, i) => {
+      const y = ROW0 + i * ROWH;
+      const made = p.need <= LEFT;
+      const outcome = made ? "makes it" : (p.need - LEFT < 0.5 ? "just misses" : "misses");
+      const inner = Math.min(p.need, LEFT);
+      rows.insertAdjacentHTML("beforeend", `
+        <use href="#j-fig-${p.id}" transform="translate(16 ${y + 30}) scale(0.3)"/>
+        <text x="${BX0 + 12}" y="${y + 22}" font-size="21">${p.name}</text>
+        <text id="j-out-${i}" x="${BX1}" y="${y + 22}" text-anchor="end" font-size="20" font-weight="700"
+              stroke="var(--paper)" stroke-width="7" stroke-linejoin="round" paint-order="stroke"
+              style="fill: var(${made ? "--safe" : "--risky"})">${outcome}</text>
+        <rect x="${BX0}" y="${y + 34}" width="${BX1 - BX0}" height="20" rx="10" fill="var(--panel)"/>
+        <rect id="j-in-${i}" class="grow" x="${BX0}" y="${y + 34}" width="${inner * U}" height="20" rx="10"
+              fill="var(${made ? "--safe" : "--ink-3"})"/>
+        ${made ? "" : `<rect id="j-over-${i}" class="grow" x="${bx(LEFT)}" y="${y + 34}"
+              width="${(p.need - LEFT) * U}" height="20" rx="10" fill="var(--risky)"/>`}`);
+      walkers.insertAdjacentHTML("beforeend",
+        `<g id="j-w-${i}"><use href="#j-fig-${p.id}" transform="scale(0.42)"/></g>`);
+      const path = document.createElementNS(NS, "path");
+      path.setAttribute("d", `M120 228 L170 228 L200 296 L300 296 L330 228 L${p.end} 228`);
+      p.path = path;
+    });
+    // markers: minutes left after the delay, planned minutes
+    const axis = $("j-axis");
+    axis.innerHTML = `
+      <line x1="${bx(LEFT)}" x2="${bx(LEFT)}" y1="392" y2="770" stroke="var(--ink)" stroke-width="3"/>
+      <text x="${bx(LEFT) - 8}" y="396" text-anchor="end" font-size="19" font-weight="700">${LEFT} min left</text>
+      <line x1="${bx(M)}" x2="${bx(M)}" y1="392" y2="770" stroke="var(--ink-3)" stroke-width="2" stroke-dasharray="6 6"/>
+      <text x="${bx(M) - 8}" y="396" text-anchor="end" font-size="19" style="fill: var(--ink-2)">planned ${M}</text>
+      <line x1="${BX0}" x2="${BX1}" y1="770" y2="770" stroke="var(--ink-2)" stroke-width="2"/>` +
+      Array.from({ length: SPAN + 1 }, (_, m) => `<g class="tick">
+        <line x1="${bx(m)}" x2="${bx(m)}" y1="770" y2="778" stroke="var(--ink-2)" stroke-width="2"/>
+        <text x="${bx(m)}" y="800" text-anchor="middle">${m}</text></g>`).join("");
+
+    // a point along each walker's route, through a detached path's geometry
+    const svg = s.querySelector("svg.journeys");
+    const probe = document.createElementNS(NS, "path");
+    probe.setAttribute("visibility", "hidden");
+    svg.append(probe);
+    const route = (p) => {
+      probe.setAttribute("d", p.path.getAttribute("d"));
+      const L = probe.getTotalLength();
+      return (f) => probe.getPointAtLength(f * L);
+    };
+    people.forEach((p) => {
+      const at = route(p);
+      p.points = Array.from({ length: 41 }, (_, k) => at(k / 40)).map((q) => ({ x: q.x, y: q.y }));
+    });
+
+    const K = 1000, A = 1500, W = 1900, DEP = W + LEFT * K;   // ms; 1 min = 1 s
+    const OFF = "translateX(-460px)", ON = "translateX(0px)";
+    let tl = timeline(true);
+    return (step, instant, entered) => {
+      if (!entered && !instant) return;    // builds on the left do not replay the animation
+      tl.stop();
+      tl = timeline(instant);
+      const { track } = tl;
+      track($("j-ir35"), [[0, { transform: OFF }, "cubic-bezier(0.15, 0.7, 0.3, 1)"], [A, { transform: ON }]]);
+      track($("j-delay"), [[0, { opacity: 0 }], [A - 500, { opacity: 0 }], [A - 200, { opacity: 1 }]]);
+      track($("j-conn"), [[0, { transform: ON }], [DEP, { transform: ON }, "cubic-bezier(0.55, 0, 0.9, 0.6)"],
+        [DEP + 1500, { transform: "translateX(320px)" }]]);
+      track($("j-on"), [[0, { opacity: 1 }], [DEP - 150, { opacity: 1 }], [DEP, { opacity: 0 }]]);
+      track($("j-gone"), [[0, { opacity: 0 }], [DEP, { opacity: 0 }], [DEP + 200, { opacity: 1 }]]);
+      track($("j-now"), [[0, { transform: `translateX(${bx(0)}px)`, opacity: 0 }], [W - 200, { opacity: 0 }],
+        [W, { opacity: 1 }], [W + SPAN * K, { transform: `translateX(${bx(SPAN)}px)` }]]);
+      if (instant) Object.assign($("j-now").style, { opacity: 0 });
+      people.forEach((p, i) => {
+        const dur = p.need * K, made = p.need <= LEFT;
+        const keys = [[0, { opacity: 0, transform: `translate(${p.points[0].x}px, ${p.points[0].y}px)` }],
+          [W - 150, { opacity: 0 }], [W, { opacity: 1 }]];
+        p.points.forEach((q, k) => keys.push([W + dur * k / 40, { transform: `translate(${q.x}px, ${q.y}px)` }]));
+        if (made) keys.push([W + dur + 300, { opacity: 0 }]);       // boards
+        track($("j-w-" + i), keys);
+        const inner = Math.min(p.need, LEFT) * K;
+        track($("j-in-" + i), [[0, { transform: "scaleX(0)" }], [W, { transform: "scaleX(0)" }],
+          [W + inner, { transform: "scaleX(1)" }]]);
+        if (!made) track($("j-over-" + i), [[0, { transform: "scaleX(0)" }], [W + inner, { transform: "scaleX(0)" }],
+          [W + dur, { transform: "scaleX(1)" }]]);
+        track($("j-out-" + i), [[0, { opacity: 0 }], [W + dur, { opacity: 0 }], [W + dur + 250, { opacity: 1 }]]);
+      });
+    };
+  })();
+
+  // Pills that carry a verdict word get its colour class (the word itself is the label).
+  document.querySelectorAll(".pill[data-verdict]").forEach((p) => {
+    const w = p.textContent.trim().toLowerCase();
+    p.classList.add({ safe: "is-safe", "at risk": "is-at-risk", risky: "is-risky" }[w] || "is-neutral");
+  });
+
+  // Trapezoid membership with open shoulders (null corners), as config/vocabulary.yaml.
+  const trapezoid = ([a, b, c, d]) => (x) => {
+    if (a === null && b === null) return x <= c ? 1 : x >= d ? 0 : (d - x) / (d - c);
+    if (c === null && d === null) return x >= b ? 1 : x <= a ? 0 : (x - a) / (b - a);
+    if (x <= a || x >= d) return 0;
+    return x < b ? (x - a) / (b - a) : x <= c ? 1 : (d - x) / (d - c);
+  };
+
+  scenes.scale = (() => {
+    const s = document.querySelector('[data-scene="scale"]');
+    if (!s) return null;
+    const $ = (id) => s.querySelector("#" + id);
+    const P = parseFloat(s.dataset.p) / 100;             // my trip's fuzzy share missed
+    const SETS = JSON.parse(s.dataset.sets);
+    const WORDS = [["safe", "Safe", "--safe"], ["at_risk", "At risk", "--at-risk"], ["risky", "Risky", "--risky"]];
+    const mu = Object.fromEntries(WORDS.map(([k]) => [k, trapezoid(SETS[k])]));
+    // argmax membership, ties to the more cautious word (engine.decide)
+    const best = Math.max(...WORDS.map(([k]) => mu[k](P)));
+    const win = WORDS.filter(([k]) => mu[k](P) >= best - 1e-9).pop();
+    if (win[1] !== s.dataset.badge) console.warn("scale: drawn word differs from the app's badge");
+
+    const TOP = Math.max(0.35, P + 0.05), Y0 = 690, Y1 = 110, X0 = 84, X1 = 300;
+    const y = (p) => Y0 - (p / TOP) * (Y0 - Y1), x = (m) => X0 + m * (X1 - X0);
+    const corner = (v, open) => (v === null ? open : v);
+    let svg = "";
+    WORDS.forEach(([k, , color]) => {          // each word as a filled membership shape
+      const [a, b, c, d] = SETS[k];
+      const pts = [[0, corner(a, 0)], [1, corner(b, 0)], [1, corner(c, TOP)], [0, corner(d, TOP)]];
+      svg += `<polygon points="${pts.map(([m, p]) => `${x(m)},${y(p)}`).join(" ")}"
+        fill="var(${color})" fill-opacity="0.16" stroke="var(${color})" stroke-width="3" stroke-linejoin="round"/>`;
+    });
+    svg += `<line x1="${X0}" x2="${X0}" y1="${Y1 - 10}" y2="${Y0}" stroke="var(--ink-2)" stroke-width="2"/>
+      <line x1="${X0}" x2="${X1}" y1="${Y0}" y2="${Y0}" stroke="var(--ink-2)" stroke-width="2"/>`;
+    for (let t = 0; t <= TOP + 1e-9; t += 0.1) {
+      svg += `<g class="tick"><line x1="${X0 - 8}" x2="${X0}" y1="${y(t)}" y2="${y(t)}" stroke="var(--ink-2)" stroke-width="2"/>
+        <text x="${X0 - 14}" y="${y(t) + 6}" text-anchor="end">${Math.round(t * 100)}%</text></g>`;
+    }
+    [[0, "0"], [1, "1"]].forEach(([m, l]) => {
+      svg += `<g class="tick"><line x1="${x(m)}" x2="${x(m)}" y1="${Y0}" y2="${Y0 + 8}" stroke="var(--ink-2)" stroke-width="2"/>
+        <text x="${x(m)}" y="${Y0 + 30}" text-anchor="middle">${l}</text></g>`;
+    });
+    svg += `<text x="${(X0 + X1) / 2}" y="${Y0 + 62}" text-anchor="middle" font-size="19" style="fill: var(--ink-2)">how well the word fits</text>`;
+    const mid = { safe: [0, SETS.safe[2]], at_risk: [SETS.at_risk[1], SETS.at_risk[2]], risky: [SETS.risky[1], TOP] };
+    WORDS.forEach(([k, label, color]) => {
+      const py = y((mid[k][0] + mid[k][1]) / 2);
+      svg += `<g id="sc-word-${k}"><rect x="314" y="${py - 22}" width="${label.length * 13 + 30}" height="40" rx="20"
+          fill="var(${color})" fill-opacity="0.16" style="opacity: 0"/>
+        <text x="329" y="${py + 7}" font-size="23" font-weight="700"
+          style="fill: color-mix(in srgb, var(${color}) ${k === "at_risk" ? 45 : 100}%, var(--ink))">${label}</text></g>`;
+    });
+    $("sc-plot").innerHTML = svg;
+    const line = $("sc-line");
+    Object.entries({ x1: X0 - 4, x2: X1 + 12, y1: 0, y2: 0 }).forEach(([k, v]) => line.setAttribute(k, v));
+    const lab = $("sc-label");
+    lab.setAttribute("x", X0 + 10); lab.setAttribute("y", -10);
+    lab.textContent = `my trip: ${s.dataset.p}`;
+    $("sc-dots").innerHTML = WORDS.filter(([k]) => mu[k](P) > 0).map(([k, , color]) =>
+      `<circle cx="${x(mu[k](P))}" cy="${y(P)}" r="9" fill="var(${color})" stroke="var(--paper)" stroke-width="3"/>`).join("");
+    const winBg = $("sc-word-" + win[0]).querySelector("rect");
+
+    let tl = timeline(true), last = 0;
+    const run = (instant) => {
+      tl.stop();
+      tl = timeline(instant);
+      const R = 2000;
+      tl.track($("sc-marker"), [[0, { opacity: 0, transform: `translateY(${y(0)}px)` }],
+        [150, { opacity: 1 }, "cubic-bezier(0.2, 0.7, 0.3, 1)"], [R, { transform: `translateY(${y(P)}px)` }]]);
+      tl.track($("sc-dots"), [[0, { opacity: 0 }], [R, { opacity: 0 }], [R + 250, { opacity: 1 }]]);
+      tl.track(winBg, [[0, { opacity: 0 }], [R + 150, { opacity: 0 }], [R + 450, { opacity: 1 }]]);
+    };
+    return (step, instant) => {
+      if (step === 0) {
+        tl.stop();
+        [$("sc-marker"), $("sc-dots"), winBg].forEach((e) => { e.style.opacity = 0; });
+      } else if (instant || last !== 0 || step !== 1) run(true);
+      else run(false);
+      last = step;
+    };
+  })();
+
+  scenes.idea = (() => {
+    const s = document.querySelector('[data-scene="idea"]');
+    if (!s) return null;
+    const $ = (id) => s.querySelector("#" + id);
+    const Q = JSON.parse(s.dataset.q);
+    const truth = parseFloat(s.dataset.truth);
+    const P = parseFloat(s.dataset.p) / 100;
+    const few = trapezoid(Q.few);
+    // the share at which "few" has the answer's truth (on the side of P): exact, not rounded
+    const [, , c, d] = Q.few;
+    const at = P > c && d !== null ? d - truth * (d - c) : P;
+    if (Math.abs(few(at) - truth) > 1e-6) console.warn("idea: truth not on the few curve");
+
+    const X0 = 66, X1 = 460, Y0 = 390, Y1 = 150;
+    const x = (v) => X0 + v * (X1 - X0), y = (m) => Y0 - m * (Y0 - Y1);
+    const curve = (z) => Array.from({ length: 201 }, (_, i) => `${x(i / 200)},${y(trapezoid(z)(i / 200))}`).join(" ");
+    let svg = `<line x1="${X0}" x2="${X1}" y1="${Y0}" y2="${Y0}" stroke="var(--ink-2)" stroke-width="2"/>
+      <line x1="${X0}" x2="${X0}" y1="${Y1 - 12}" y2="${Y0}" stroke="var(--ink-2)" stroke-width="2"/>`;
+    [["about_half", "about half", 0.5], ["most", "most", 0.93]].forEach(([k, l, lx]) => {
+      svg += `<polyline points="${curve(Q[k])}" fill="none" stroke="var(--ink-3)" stroke-width="2.5" stroke-linejoin="round"/>
+        <text x="${x(lx)}" y="${y(1) - 12}" text-anchor="middle" font-size="20" style="fill: var(--ink-2)">${l}</text>`;
+    });
+    svg += `<polyline points="${curve(Q.few)}" fill="none" stroke="var(--ink)" stroke-width="4" stroke-linejoin="round"/>
+      <text x="${x(0.02)}" y="${y(1) - 12}" font-size="22" font-weight="700">few</text>`;
+    [[0, "0%"], [0.5, "50%"], [1, "100%"]].forEach(([v, l]) => {
+      svg += `<g class="tick"><line x1="${x(v)}" x2="${x(v)}" y1="${Y0}" y2="${Y0 + 8}" stroke="var(--ink-2)" stroke-width="2"/>
+        <text x="${x(v)}" y="${Y0 + 30}" text-anchor="${v === 0 ? "start" : v === 1 ? "end" : "middle"}">${l}</text></g>`;
+    });
+    [[0, "0"], [1, "1"]].forEach(([m, l]) => {
+      svg += `<g class="tick"><text x="${X0 - 10}" y="${y(m) + 6}" text-anchor="end">${l}</text></g>`;
+    });
+    $("t-plot").innerHTML = svg;
+
+    const xp = x(at), yt = y(truth);
+    const set = (el, attrs) => Object.entries(attrs).forEach(([k, v]) => el.setAttribute(k, v));
+    set($("t-stem"), { x1: xp, x2: xp, y1: Y0, y2: yt });
+    set($("t-level"), { x1: X0, x2: xp, y1: yt, y2: yt });
+    set($("t-dot"), { cx: xp, cy: yt });
+    set($("t-truth"), { x: X0 - 10, y: yt + 7, "text-anchor": "end" });
+    $("t-truth").textContent = s.dataset.truth;
+    $("t-stem").style.transformBox = "fill-box";
+    $("t-stem").style.transformOrigin = "bottom";
+
+    // the reason sentence, one word at a time; the quantifier word is highlighted
+    const sent = $("t-sent");
+    const words = sent.dataset.sentence.split(" ");
+    sent.innerHTML = words.map((w) => `<span class="${/^few$/i.test(w) ? "q" : ""}">${w}</span>`).join(" ");
+    const spans = [...sent.querySelectorAll("span")];
+
+    let tl = timeline(true), last = 0;
+    const parts = () => [$("t-marker"), $("t-verdict"), $("t-reason"), $("t-tv"), ...spans];
+    const run = (instant) => {
+      tl.stop();
+      tl = timeline(instant);
+      const { track } = tl;
+      track($("t-marker"), [[0, { opacity: 0 }], [200, { opacity: 1 }]]);
+      track($("t-stem"), [[0, { transform: "scaleY(0)" }, "cubic-bezier(0.2, 0.7, 0.3, 1)"], [1200, { transform: "scaleY(1)" }]]);
+      track($("t-dot"), [[0, { opacity: 0 }], [1150, { opacity: 0 }], [1350, { opacity: 1 }]]);
+      track($("t-level"), [[0, { opacity: 0 }], [1350, { opacity: 0 }], [1600, { opacity: 1 }]]);
+      track($("t-truth"), [[0, { opacity: 0 }], [1400, { opacity: 0 }], [1650, { opacity: 1 }]]);
+      track($("t-verdict"), [[0, { opacity: 0 }], [1900, { opacity: 0 }], [2200, { opacity: 1 }]]);
+      track($("t-reason"), [[0, { opacity: 0 }], [2300, { opacity: 0 }], [2550, { opacity: 1 }]]);
+      spans.forEach((w, i) => track(w, [[0, { opacity: 0 }], [2550 + i * 110, { opacity: 0 }], [2700 + i * 110, { opacity: 1 }]]));
+      const end = 2700 + spans.length * 110;
+      track($("t-tv"), [[0, { opacity: 0 }], [end, { opacity: 0 }], [end + 250, { opacity: 1 }]]);
+    };
+    return (step, instant) => {
+      if (step < 2) {
+        tl.stop();
+        parts().forEach((e) => { e.style.opacity = 0; });
+      } else if (instant || last !== 1 || step !== 2) run(true);
+      else run(false);
+      last = step;
+    };
+  })();
+
+  // Large counts from the numbers file, grouped for reading (3810367 -> 3,810,367).
+  document.querySelectorAll("[data-group]").forEach((e) => {
+    const n = Number(e.textContent.trim());
+    if (Number.isFinite(n)) e.textContent = n.toLocaleString("en-US");
+  });
+
+  scenes.system = (() => {
+    const s = document.querySelector('[data-scene="system"]');
+    if (!s) return null;
+    const token = s.querySelector("#p-token");
+    const stages = [...s.querySelectorAll(".pstage")];
+    let tl = timeline(true);
+    return (step, instant, entered) => {
+      stages.forEach((st) => st.classList.toggle("is-on", +st.dataset.srq === step));
+      if (!entered && !instant) return;
+      tl.stop();
+      tl = timeline(instant);
+      const keys = [[0, { opacity: 0, transform: `translateY(${stages[0].offsetTop + stages[0].offsetHeight / 2 - 10}px)` }],
+        [200, { opacity: 1 }]];
+      stages.forEach((st, i) => {
+        const t = 300 + i * 520;
+        tl.track(st, [[0, { opacity: 0.25 }], [t, { opacity: 0.25 }], [t + 250, { opacity: 1 }]]);
+        keys.push([t, { transform: `translateY(${st.offsetTop + st.offsetHeight / 2 - 10}px)` }, "ease-in-out"]);
+      });
+      keys.push([300 + stages.length * 520, { opacity: 1 }], [300 + stages.length * 520 + 400, { opacity: 0 }]);
+      tl.track(token, keys);
+    };
+  })();
+
+  /* ---------- deck engine ---------- */
+  function fit() {
+    const s = Math.min(innerWidth / 1920, innerHeight / 1080);
+    document.documentElement.style.setProperty("--s", s);
+  }
+
+  function drawRoute() {
+    route.innerHTML = "";
+    main.forEach((_, i) => {
+      if (i) route.append(Object.assign(document.createElement("span"), { className: "seg" }));
+      route.append(Object.assign(document.createElement("span"), { className: "stop" }));
+    });
+    route.append(Object.assign(document.createElement("span"), { className: "count" }));
+  }
+
+  let shown = -1;                          // slide index last shown (scenes play on entry)
+  function show(i, st) {
+    const backward = i < cur || (i === cur && st < step);
+    cur = Math.max(0, Math.min(slides.length - 1, i));
+    const s = slides[cur];
+    step = Math.max(0, Math.min(maxStep(s), st));
+    slides.forEach((x, k) => {
+      x.classList.toggle("is-active", k === cur);
+      x.setAttribute("aria-hidden", String(k !== cur));
+    });
+    s.querySelectorAll("[data-step]").forEach((e) => e.classList.toggle("is-shown", +e.dataset.step <= step));
+    const scene = scenes[s.dataset.scene];
+    if (scene) scene(step, isStatic || reduced || (backward && shown !== cur), shown !== cur);
+    shown = cur;
+    const at = main.indexOf(s);
+    route.hidden = s.dataset.chrome === "none";
+    route.querySelectorAll(".stop").forEach((e, k) => {
+      e.classList.toggle("is-here", k === at);
+      e.classList.toggle("is-past", at >= 0 && k < at);
+    });
+    route.querySelectorAll(".seg").forEach((e, k) => e.classList.toggle("is-past", at >= 0 && k < at));
+    route.querySelector(".count").textContent = at >= 0 ? `${at} / ${main.length - 1}` : "backup";
+    history.replaceState(null, "", location.search + "#" + cur + (step ? "." + step : ""));
+  }
+
+  const next = () => step < maxStep(slides[cur]) ? show(cur, step + 1) : show(cur + 1, 0);
+  const prev = () => step > 0 ? show(cur, step - 1) : show(cur - 1, cur > 0 ? maxStep(slides[cur - 1]) : 0);
+  const fromHash = () => {
+    const [n, st] = location.hash.slice(1).split(".").map((v) => parseInt(v, 10));
+    return [isNaN(n) ? 0 : n, isNaN(st) ? 0 : st];
+  };
+
+  addEventListener("keydown", (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    const k = e.key;
+    if (["ArrowRight", "ArrowDown", "PageDown", " ", "Enter"].includes(k)) next();
+    else if (["ArrowLeft", "ArrowUp", "PageUp", "Backspace"].includes(k)) prev();
+    else if (k === "Home") show(0, 0);
+    else if (k === "End") show(main.length - 1, 0);
+    else if (k === "f" || k === "F") document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.().catch(() => {});
+    else if (k === "b" || k === "B" || k === ".") document.body.classList.toggle("is-blank");
+    else return;
+    e.preventDefault();
+  });
+  document.getElementById("stage").addEventListener("click", next);
+  addEventListener("resize", fit);
+  addEventListener("hashchange", () => { const [n, st] = fromHash(); if (n !== cur || st !== step) show(n, st); });
+
+  fit();
+  drawRoute();
+  show(...fromHash());
+})();
+</script>
+</body>
+</html>

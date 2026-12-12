@@ -554,10 +554,12 @@ def _example_file(meta: dict, sample: bool = False) -> dict:
                 "decision_label": badge, "official_label": "Safe",
                 "official_min_transfer_min": 6.0, "below_official_minimum": flag,
                 "official_note": "not offered" if flag else None, "fallback": False,
+                "p_miss": 0.173, "official_sentences": ["Most IR35 arrivals are punctual.",
+                                                        "5 of 78 arrivals were late."],
                 "explanations": explanations}  # fmt: skip
 
     own = {"sentence": "With 7 minutes to change, few of your connections at Bern are missed.",
-           "truth": 0.9, "n": 40, "evidence": None}  # fmt: skip
+           "truth": 0.9, "n": 40, "evidence": None, "restriction": "own_connections"}  # fmt: skip
     extra = {"sentence": "Few of the IR35 arrivals are late_ok & 50% on time.", "truth": 1.0,
              "n": 60, "evidence": {"lo": 0.031, "hi": 0.0904, "v_low": 0.9, "n_clusters": 40,
                                    "level": 0.95, "interval": "cr1_t"}}  # fmt: skip
@@ -724,6 +726,11 @@ def test_real_export_with_complete_results(tmp_path):
     # UC-083: the app's range format (one decimal below 1 %), with a TeX dash
     assert (m["ExampleMainRangeThree"], m["ExampleMainRangeFour"]) == ("0.7--0.9\\%", "0.4--2\\%")
     assert m["ExampleFlagSentenceTwo"] == "" and m["ExampleFlagRangeTwo"] == ""
+    # UC-102: what each verdict rests on (slides)
+    assert m["ExampleMainPMiss"] == "17\\%"
+    assert (m["ExampleMainNOwn"], m["ExampleFlagNOwn"]) == ("40", "40")
+    assert m["ExampleMainOfficialSentenceOne"] == "Most IR35 arrivals are punctual."
+    assert m["ExampleMainOfficialSentenceTwo"] == "5 of 78 arrivals were late."
     # generated tables
     tables = out.parent / "tables"
     flips = (tables / "h21_flips.tex").read_text()

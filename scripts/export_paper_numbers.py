@@ -755,6 +755,22 @@ def _example_macros(sink: _Sink, results: Mapping[str, Any], tables_dir: Path | 
         sink.text(f"{base}Fallback", None if not ok else ("yes" if a.get("fallback") else "no"),
                   hint)  # fmt: skip
         sink.text(f"{base}OfficialNote", (a.get("official_note") or "") if ok else None, hint)
+        # UC-102 (slides): what each verdict rests on. PMiss = the fuzzy share "missed" that
+        # decides the badge; NOwn = observations behind the passenger's own sentence (its
+        # connections, or its line's arrivals when the change is not offered); the official
+        # view's sentences.
+        sink.pct(f"{base}PMiss", a.get("p_miss") if ok else None, hint)
+        official = a.get("official_sentences") or []
+        for i, slot in enumerate(SLOTS[:2]):
+            sink.text(
+                f"{base}OfficialSentence{slot}",
+                (official[i] if i < len(official) else "") if ok else None,
+                hint,
+            )
+        own_kinds = ("own_connections", "own_arrivals")
+        own = next((e for e in a.get("explanations") or []
+                    if e.get("restriction") in own_kinds), None)  # fmt: skip
+        sink.num(f"{base}NOwn", (own or {}).get("n") if ok else None, hint)
         explanations = a.get("explanations") or []
         sink.num(f"{base}NSentences", len(explanations) if ok else None, hint)
         for i, slot in enumerate(SLOTS):
