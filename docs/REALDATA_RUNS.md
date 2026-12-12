@@ -309,6 +309,41 @@ connections 47,205, HRDF hub trips 4,427, hub journeys 4,435), 46 s.
 On macOS, cron needs Full Disk Access (System Settings → Privacy & Security → Full Disk
 Access → add /usr/sbin/cron) to read a repository under ~/Documents.
 
+## Batch K — the study on 13 weeks (UC-103, D-041; after batch G and J)
+
+The study's own data, questions, language-model runs and evaluation on 12 Sep – 11 Dec 2026
+(91 days); hypotheses, rules and seeds unchanged. The batch-G October results stay as the
+pre-registered check (`results_october/`, the paper's `tables/october_check.tex`). On UBELIX,
+as one chain of Slurm jobs; each job fits the free QoS (11,520 running CPU-minutes per user).
+
+```bash
+# K0 backup (login node; never overwrite an existing results_october/ or data/october/)
+cp -r results results_october && cp paper/numbers.tex results_october/numbers.tex
+mkdir -p data/october/interim && mv data/processed data/october/processed
+mv data/interim/llm data/interim/llm_revised data/october/interim/   # the runner resumes per question id
+cp data/MANIFEST.json data/october/ && cp -r eval data/october/eval
+mkdir -p data/processed && git checkout -- data/processed/.gitkeep
+# K1 code, K2 download (login node: compute nodes may not reach the portal)
+git checkout uc-103-study-13-weeks && make data-download
+# K3 -> K4 (both Apertus runs, 24 GPU tasks) -> K5, chained (HF_HOME exported for K4)
+export HF_HOME="$PWD/data/interim/hf-cache"
+K3=$(sbatch --parsable slurm/realdata_K.sbatch)
+KA=$(sbatch --parsable --dependency=afterok:$K3 --partition=gpu-invest --qos=job_gpu_preemptable \
+     --requeue --array=0-11%12 slurm/run_llm.sbatch --rules preregistered)
+KB=$(sbatch --parsable --dependency=afterok:$K3 --partition=gpu-invest --qos=job_gpu_preemptable \
+     --requeue --array=0-11%12 slurm/run_llm_revised.sbatch)
+sbatch --dependency=afterok:$KA:$KB slurm/realdata_K_eval.sbatch
+```
+
+| ✓ | Step | Command | Ticket | Expected output | Summary |
+|---|---|---|---|---|---|
+| [x] | K0 backup | above | UC-103 | `results_october/` (batch G, git `f778592`), `data/october/{processed,interim/llm,interim/llm_revised,MANIFEST.json,eval}` | UBELIX, 12 Dec 2026 |
+| [x] | K2 download | `make data-download` | UC-103 | Sep and Nov archives, 1–11 Dec daily files; `data/MANIFEST.json` | UBELIX login node, 12 Dec 2026: under 2 min for the new files, about 57 GB raw in all |
+| [ ] | K3 data + questions | `sbatch slurm/realdata_K.sbatch` | UC-103 | I3 pass; arrivals, connections (laptop app build of the same days: 4,053,693, SJYID match 95.4 %), quality, transfer times, hub tracks, summaries; `eval/questions*.jsonl` + manifests (540 / 450 / 452) to commit; `docs/data-quality.md` to commit | jobs K3 24944113 |
+| [ ] | K4 LLM | the two arrays above | UC-103 | `data/interim/llm/` and `data/interim/llm_revised/`: 12 files each, rows per `parse_status` | arrays 24944114 (preregistered), 24944115 (revised) |
+| [ ] | K5 eval, examples, numbers | `sbatch slurm/realdata_K_eval.sbatch` | UC-103 | `results.json` (I1–I5 pass), example answers, `paper/numbers.tex` with the October check, I6 pass | job 24944116 |
+| [ ] | K6 back | rsync `results/`, `results_october/`, `paper/numbers.tex`, `paper/tables/`, `paper/figures/`, `eval/questions*`, `docs/data-quality.md`, `data/interim/llm_revised/fuzzy_grounded/` to the laptop | UC-103 | the paper compiles; the app's chatbot page shows the 13-week answers | |
+
 ## Rules
 
 - Never edit `data/raw/`. If a step fails because of the data, open an issue with the

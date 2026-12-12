@@ -8,13 +8,18 @@ read-only (AGENTS.md §4). Cite the source in the paper, README and prototype fo
 - Dataset page (current month): https://data.opentransportdata.swiss/dataset/ist-daten-v2
 - Archive (daily files bundled per month as ZIP, 2016 → last complete month):
   [Ist-Daten archive index](https://archive.opentransportdata.swiss/istdaten.php).
-  The v2 path is `/istdaten/YYYY/ist-daten-v2-YYYY-MM.zip`. The study uses
-  [ist-daten-v2-2026-10.zip](https://archive.opentransportdata.swiss/istdaten/2026/ist-daten-v2-2026-10.zip).
+  The v2 path is `/istdaten/YYYY/ist-daten-v2-YYYY-MM.zip`. The study uses the archives of
+  September, October and November 2026 (e.g.
+  [ist-daten-v2-2026-10.zip](https://archive.opentransportdata.swiss/istdaten/2026/ist-daten-v2-2026-10.zip))
+  and, for 1–11 December (no archive yet), the daily files of the opendata.swiss catalogue
+  (`ist-daten-v2`), recorded with their own URLs in the manifest (D-041).
   The ZIP lists `2026-10-DD_IstDaten.csv` for days 01–28, except day 12, which is
   `2026-10-12_istdaten.csv`. The downloader keeps the ZIP and extracts the requested days.
 - Cookbook (field definitions): https://opentransportdata.swiss/en/cookbook/historic-and-statistics-cookbook/actual-data/
 - Terms: "Open use. Must provide the source." (opendata.swiss listing)
-- Period used: 1–28 Oct 2026 (D-005). Size: several hundred MB per day as CSV.
+- Period used: 12 Sep – 11 Dec 2026, 91 days, 13 weeks on the 2026 timetable (D-041; the
+  pre-registered 1–28 Oct 2026 of D-005 is kept as a check). Size: several hundred MB per
+  day as CSV (about 57 GB for the period).
 
 ### Fields used
 
@@ -65,7 +70,7 @@ UC-010 writes `data/MANIFEST.json`:
 Paths are relative to the manifest directory. Daily CSV entries point to their source ZIP.
 Run `make data-download` and `make data-verify` on the real-data machine (A1–A2 in
 [REALDATA_RUNS.md](REALDATA_RUNS.md)). Preview the two source URLs with
-`uv run python scripts/download_data.py --period 2026-10-01:2026-10-28 --dry-run`.
+`uv run python scripts/download_data.py --period $(uv run python scripts/study_period.py) --dry-run`.
 Downloads are staged outside `data/raw/` and published as read-only files. A rerun
 reuses files that match the manifest. A checksum mismatch stops the run and identifies
 the existing file for review. The manifest records the direct
