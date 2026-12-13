@@ -34,7 +34,7 @@ from zoneinfo import ZoneInfo
 import pandas as pd
 import streamlit as st
 
-from app import cluster_view
+from app import chrome, cluster_view
 from app.data import AppData, app_config
 from urban_computing.assistant import itinerary as itin
 from urban_computing.assistant import planner
@@ -45,7 +45,8 @@ CONTAINER = "trip_planner"  # st.container key -> CSS class st-key-trip_planner
 
 # ------------------------------------------------------------------ texts
 
-TITLE = "Will I make my connection?"
+TITLE = "Strict vs fuzzy connection"
+HEADING = "Will I make my connection?"
 INTRO = (
     "Search like in a journey planner. The assistant checks the change on past runs of the "
     "same trains."
@@ -104,25 +105,26 @@ def search_caption(hubs: list[str], period: str = "the past") -> str:
 
 # ------------------------------------------------------------------ palette and CSS
 
+_T = chrome.THEME  # UC-108: the app's one set of colours
 PALETTE = {
-    "ground": "#F4F4F1",
-    "card": "#FFFFFF",
-    "text": "#17181A",
-    "text2": "#4A4C50",
-    "text3": "#5C5F66",
-    "accent": "#1F4FA8",
-    "change": "#EEF3FB",
+    "ground": _T["ground"],
+    "card": _T["card"],
+    "text": _T["ink"],
+    "text2": _T["ink2"],
+    "text3": _T["ink3"],
+    "accent": _T["navy"],
+    "change": _T["tint"],
 }
 # verdict word -> (background, text); None = no verdict
 VERDICT_STYLE: dict[str | None, tuple[str, str]] = {
     "safe": ("#E3F1E7", "#1A6B30"),
     "at_risk": ("#FCEBD7", "#8A4B00"),
     "risky": ("#F9E0E0", "#A11F1F"),
-    None: ("#ECECEA", "#3F4145"),
+    None: ("#ECEDEF", "#4A4A4A"),
 }
 TONE_COLOR = {"good": "#2E7D4F", "warn": "#B26A00", "bad": "#A11F1F"}
-WHAT_IF_COLOR = "#1F4FA8"
-BAR_TRACK = "#ECECE8"
+WHAT_IF_COLOR = "#04378B"
+BAR_TRACK = "#ECEDEF"
 
 FONTS = (
     "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700"
@@ -132,16 +134,19 @@ _K = f".st-key-{CONTAINER}"
 CSS = f"""<style>
 @import url('{FONTS}');
 {_K} {{
-  background: transparent; padding: 0; margin: 0 auto; color: #17181A; box-sizing: border-box;
+  background: transparent; padding: 0; margin: 0 auto; color: #212121; box-sizing: border-box;
   font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }}
-.tp-hero {{ background: #1F4FA8; color: #FFFFFF; border-radius: 16px;
+.tp-hero {{ background: linear-gradient(135deg, {_T["navy"]} 0%, {_T["navy_dark"]} 100%);
+  color: #FFFFFF; border-radius: 16px; border-top: 4px solid {_T["amber"]};
   padding: 26px 24px 70px; }}
+.tp-hero .tp-kicker {{ color: #FFFFFF; opacity: .85; font-size: .8rem; font-weight: 600;
+  letter-spacing: .06em; text-transform: uppercase; margin-bottom: 4px; }}
 .tp-hero .tp-h1, .tp-hero .tp-sub {{ color: #FFFFFF; }}
 {_K} div.st-key-trip_search {{ margin: -66px 14px 0; width: calc(100% - 28px) !important;
   position: relative; z-index: 1;
   box-shadow: 0 2px 4px rgba(23,24,26,.06), 0 10px 28px rgba(23,24,26,.12); }}
-{_K} div[class*="st-key-tripcard_"] {{ position: relative; border-left: 6px solid #8A8C91;
+{_K} div[class*="st-key-tripcard_"] {{ position: relative; border-left: 6px solid #8D8D8D;
   transition: box-shadow .15s ease; }}
 {_K} div[class*="st-key-tripcard_"]:has(.tp-v-safe) {{ border-left-color: #2E7D4F; }}
 {_K} div[class*="st-key-tripcard_"]:has(.tp-v-at_risk) {{ border-left-color: #B26A00; }}
@@ -149,110 +154,116 @@ CSS = f"""<style>
 {_K} [class*="st-key-tripcard_"]:hover {{
   box-shadow: 0 2px 4px rgba(23,24,26,.08), 0 10px 24px rgba(23,24,26,.12); }}
 {_K} [class*="st-key-tripcard_"]:has(button:focus-visible) {{
-  outline: 3px solid #1F4FA8; outline-offset: 2px; }}
+  outline: 3px solid #04378B; outline-offset: 2px; }}
 {_K} [class*="st-key-trip_pick_"] {{ position: absolute; inset: 0; z-index: 2; margin: 0; }}
 {_K} [class*="st-key-trip_pick_"] div, {_K} [class*="st-key-trip_pick_"] button {{
   width: 100%; height: 100%; }}
 {_K} [class*="st-key-trip_pick_"] button {{ opacity: 0; cursor: pointer; }}
 .tp-chev {{ position: absolute; right: 16px; top: 50%; transform: translateY(-50%);
-  font-size: 1.8rem; color: #5C5F66; line-height: 1; }}
-{_K} [data-testid="stWidgetLabel"] p, {_K} label {{ color: #17181A !important; font-weight: 500; }}
+  font-size: 1.8rem; color: #5A5A5A; line-height: 1; }}
+{_K} [data-testid="stWidgetLabel"] p, {_K} label {{ color: #212121 !important; font-weight: 500; }}
 {_K} [data-testid="stCaptionContainer"], {_K} [data-testid="stCaptionContainer"] * {{
-  color: #4A4C50 !important; opacity: 1 !important; }}
+  color: #4A4A4A !important; opacity: 1 !important; }}
 {_K} [data-testid="stDateInput"] div, {_K} [data-testid="stTimeInput"] div,
 {_K} [data-testid="stTextInput"] div {{
-  background-color: #FFFFFF !important; color: #17181A !important; }}
-{_K} [data-testid="stMarkdownContainer"] {{ color: #17181A; }}
+  background-color: #FFFFFF !important; color: #212121 !important; }}
+{_K} [data-testid="stMarkdownContainer"] {{ color: #212121; }}
 {_K} .stButton button {{ min-height: 44px; border-radius: 10px; }}
 {_K} .stButton button p {{ font-weight: 600; font-size: 1rem; }}
 {_K} [data-testid="stBaseButton-secondary"] {{
-  background: #FFFFFF; border: 1.5px solid #C9CAC4;
+  background: #FFFFFF; border: 1.5px solid #C4C8CE;
 }}
 {_K} [data-testid="stBaseButton-secondary"], {_K} [data-testid="stBaseButton-secondary"] p {{
-  color: #17181A !important; }}
-{_K} [data-testid="stBaseButton-secondary"]:hover {{ border-color: #1F4FA8; }}
-{_K} [data-testid="stBaseButton-primary"] {{ background: #1F4FA8; border-color: #1F4FA8; }}
+  color: #212121 !important; }}
+{_K} [data-testid="stBaseButton-secondary"]:hover {{ border-color: #04378B; }}
+{_K} [data-testid="stBaseButton-primary"] {{ background: #04378B; border-color: #04378B; }}
 {_K} [data-testid="stBaseButton-primary"], {_K} [data-testid="stBaseButton-primary"] p {{
   color: #FFFFFF !important; }}
 {_K} [data-testid="stBaseButton-tertiary"] {{ padding-left: 0; }}
 {_K} [data-testid="stBaseButton-tertiary"], {_K} [data-testid="stBaseButton-tertiary"] p {{
-  color: #1F4FA8 !important; }}
+  color: #04378B !important; }}
 {_K} [data-baseweb="input"], {_K} [data-baseweb="base-input"], {_K} input {{
-  background-color: #FFFFFF !important; color: #17181A !important;
-  -webkit-text-fill-color: #17181A; border-color: #C9CAC4 !important; }}
+  background-color: #FFFFFF !important; color: #212121 !important;
+  -webkit-text-fill-color: #212121; border-color: #C4C8CE !important; }}
 {_K} input {{ min-height: 44px; }}
-{_K} input::placeholder {{ color: #5C5F66 !important; -webkit-text-fill-color: #5C5F66; }}
-{_K} [data-baseweb="input"] svg {{ fill: #4A4C50; color: #4A4C50; }}
+{_K} input::placeholder {{ color: #5A5A5A !important; -webkit-text-fill-color: #5A5A5A; }}
+{_K} [data-baseweb="input"] svg {{ fill: #4A4A4A; color: #4A4A4A; }}
 {_K} .st-key-trip_earlier button, {_K} .st-key-trip_later button {{
-  border: 1.5px dashed #C9CAC4; background: transparent; }}
+  border: 1.5px dashed #C4C8CE; background: transparent; }}
 {_K} .st-key-trip_earlier button p, {_K} .st-key-trip_later button p {{
-  color: #1F4FA8 !important; }}
+  color: #04378B !important; }}
 {_K} .st-key-trip_search, {_K} [class*="st-key-tripcard_"], {_K} .st-key-trip_why,
 {_K} [data-testid="stExpander"] {{
-  background: #FFFFFF; border-radius: 14px; border: 1px solid #E4E4DF;
+  background: #FFFFFF; border-radius: 14px; border: 1px solid #DCDCDC;
   box-shadow: 0 1px 2px rgba(23,24,26,.05), 0 4px 14px rgba(23,24,26,.05);
 }}
 {_K} .st-key-trip_search, {_K} [class*="st-key-tripcard_"], {_K} .st-key-trip_why {{
   padding: 16px 18px;
 }}
 {_K} [data-testid="stExpander"] details {{ border: 0; }}
-{_K} [data-testid="stExpander"] summary {{ color: #17181A; min-height: 44px; }}
+{_K} [data-testid="stExpander"] summary {{ color: #212121; min-height: 44px; }}
 .tp {{
   font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  color: #17181A; line-height: 1.45; overflow-wrap: anywhere;
+  color: #212121; line-height: 1.45; overflow-wrap: anywhere;
 }}
 .tp * {{ box-sizing: border-box; }}
 .tp-h1, .tp-h2, .tp-h3, .tp-time {{ font-family: "Space Grotesk", Inter, sans-serif; }}
 .tp-h1 {{ font-size: 2.1rem; font-weight: 700; letter-spacing: -0.01em; line-height: 1.15; }}
 .tp-h2 {{ font-size: 1.35rem; font-weight: 600; line-height: 1.25; }}
 .tp-h3 {{ font-size: 1.05rem; font-weight: 600; line-height: 1.3; margin-bottom: 2px; }}
-.tp-sub {{ color: #4A4C50; font-size: .95rem; margin-top: 4px; }}
-.tp-note {{ color: #5C5F66; font-size: .85rem; margin-top: 10px; }}
-.tp-footer {{ color: #5C5F66; font-size: .8rem; border-top: 1px solid #DDDDD7;
+.tp-sub {{ color: #4A4A4A; font-size: .95rem; margin-top: 4px; }}
+.tp-note {{ color: #5A5A5A; font-size: .85rem; margin-top: 10px; }}
+.tp-footer {{ color: #5A5A5A; font-size: .8rem; border-top: 1px solid #DCDCDC;
   padding-top: 12px; margin-top: 8px; }}
 .tp-sr {{ position: absolute; width: 1px; height: 1px; overflow: hidden;
   clip: rect(0 0 0 0); white-space: nowrap; }}
 .tp-chip {{ display: inline-block; font-weight: 700; font-size: .8rem; line-height: 1;
-  padding: 4px 7px; border-radius: 6px; border: 1.5px solid #17181A; white-space: nowrap; }}
-.tp-chip-regional {{ background: #FFFFFF; color: #17181A; }}
-.tp-chip-long {{ background: #17181A; color: #FFFFFF; }}
-.tp-sep {{ color: #5C5F66; margin: 0 4px; }}
+  padding: 4px 7px; border-radius: 6px; border: 1.5px solid #212121; white-space: nowrap; }}
+.tp-chip-regional {{ background: #FFFFFF; color: #212121; }}
+.tp-chip-long {{ background: #212121; color: #FFFFFF; }}
+.tp-sep {{ color: #5A5A5A; margin: 0 4px; }}
 .tp-verdict {{ display: inline-block; font-weight: 700; font-size: .9rem; line-height: 1.2;
-  padding: 6px 12px; border-radius: 999px; white-space: nowrap; }}
+  padding: 6px 14px; border-radius: 999px; white-space: nowrap; margin: 2px 0; }}
 .tp-verdict-big {{ font-size: 1.15rem; padding: 8px 16px; }}
-.tp-conn {{ padding-right: 28px; }}
+.tp-conn {{ padding-right: 28px; padding-bottom: 14px; }}
 .tp-conn-lines {{ display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }}
 .tp-conn-top {{ display: flex; justify-content: space-between; align-items: center;
   gap: 6px 16px; flex-wrap: wrap; margin-top: 8px; }}
 .tp-conn-times {{ display: flex; align-items: center; gap: 12px; flex: 1 1 280px;
-  max-width: 520px; min-width: 0; }}
+  max-width: 520px; min-width: 0; padding-bottom: 12px; }}
 .tp-time {{ font-size: 1.65rem; font-weight: 600; font-variant-numeric: tabular-nums;
   line-height: 1.1; }}
-.tp-time-line {{ flex: 1 1 auto; min-width: 24px; height: 3px; background: #17181A;
+.tp-time-line {{ flex: 1 1 auto; min-width: 24px; height: 3px; background: #212121;
   border-radius: 2px; position: relative; }}
 .tp-time-line::before, .tp-time-line::after {{ content: ""; position: absolute; top: 50%;
-  width: 9px; height: 9px; border-radius: 50%; background: #17181A;
+  width: 9px; height: 9px; border-radius: 50%; background: #212121;
   transform: translateY(-50%); }}
 .tp-time-line::before {{ left: -2px; }}
 .tp-time-line::after {{ right: -2px; }}
 .tp-xdot {{ position: absolute; left: 50%; top: 50%; width: 11px; height: 11px;
-  border-radius: 50%; background: #FFFFFF; border: 3px solid #17181A;
-  transform: translate(-50%, -50%); }}
+  border-radius: 50%; background: #FFFFFF; border: 3px solid #212121;
+  transform: translate(-50%, -50%); z-index: 1; }}
+.tp-time-line.tp-split {{ background: transparent; }}
+.tp-leg {{ position: absolute; top: 0; height: 3px; background: #212121; border-radius: 2px; }}
+.tp-gap {{ position: absolute; top: 0; height: 3px;
+  background: repeating-linear-gradient(90deg, #8D8D8D 0 3px, transparent 3px 6px); }}
+.tp-xname {{ position: absolute; top: 9px; transform: translateX(-50%); font-size: .75rem;
+  color: #4A4A4A; white-space: nowrap; line-height: 1.2; }}
 .tp-conn-verdict {{ display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px;
-  margin-top: 12px; padding-top: 12px; border-top: 1px solid #ECECE8; }}
-.tp-vcap {{ color: #4A4C50; font-size: .88rem; flex: 1 1 240px; min-width: 0; }}
-.tp-dur {{ color: #17181A; font-size: .95rem; font-weight: 600; white-space: nowrap;
+  margin-top: 12px; padding-top: 12px; border-top: 1px solid #ECEDEF; }}
+.tp-vcap {{ color: #4A4A4A; font-size: .88rem; flex: 1 1 240px; min-width: 0; }}
+.tp-dur {{ color: #212121; font-size: .95rem; font-weight: 600; white-space: nowrap;
   font-variant-numeric: tabular-nums; }}
-.tp-conn-change {{ color: #4A4C50; font-size: .9rem; margin-top: 8px; }}
-.tp-card {{ background: #FFFFFF; border-radius: 14px; border: 1px solid #E4E4DF;
+.tp-conn-change {{ color: #4A4A4A; font-size: .9rem; margin-top: 8px; }}
+.tp-card {{ background: #FFFFFF; border-radius: 14px; border: 1px solid #DCDCDC;
   box-shadow: 0 1px 2px rgba(23,24,26,.05), 0 4px 14px rgba(23,24,26,.05);
   padding: 16px 18px; min-width: 0; }}
 .tp-detail {{ display: flex; flex-direction: column; gap: 16px; margin-bottom: 12px; }}
 .tp-verdict-row {{ display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }}
 .tp-vhead {{ font-size: 1.05rem; font-weight: 600; flex: 1 1 220px; min-width: 0; }}
-.tp-planb {{ margin-top: 12px; color: #17181A; font-size: .95rem; }}
+.tp-planb {{ margin-top: 12px; color: #212121; font-size: .95rem; }}
 .tp-tag {{ display: inline-block; font-weight: 700; font-size: .75rem; letter-spacing: .02em;
-  text-transform: uppercase; color: #1F4FA8; margin-right: 6px; }}
+  text-transform: uppercase; color: #04378B; margin-right: 6px; }}
 .tp-grid {{ display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px;
   align-items: start; }}
 .tp-grid-one {{ grid-template-columns: minmax(0, 1fr); }}
@@ -263,41 +274,50 @@ CSS = f"""<style>
 .tp-tl-time {{ font-weight: 600; font-variant-numeric: tabular-nums; padding-top: 1px; }}
 .tp-tl-rail {{ position: relative; }}
 .tp-tl-rail::before {{ content: ""; position: absolute; left: 50%; top: 0; bottom: 0;
-  border-left: 3px solid #17181A; transform: translateX(-50%); }}
+  border-left: 3px solid #212121; transform: translateX(-50%); }}
 .tp-tl-start .tp-tl-rail::before {{ top: .7rem; }}
 .tp-tl-end .tp-tl-rail::before {{ bottom: auto; height: .7rem; }}
-.tp-tl-walk .tp-tl-rail::before {{ border-left: 3px dotted #8A8C91; }}
+.tp-tl-walk .tp-tl-rail::before {{ border-left: 3px dotted #8D8D8D; }}
 .tp-dot {{ position: absolute; left: 50%; top: .3rem; width: .8rem; height: .8rem;
-  border-radius: 50%; background: #FFFFFF; border: 3px solid #17181A;
+  border-radius: 50%; background: #FFFFFF; border: 3px solid #212121;
   transform: translateX(-50%); }}
 .tp-tl-body {{ padding-bottom: 16px; min-width: 0; }}
 .tp-tl-end .tp-tl-body {{ padding-bottom: 0; }}
 .tp-tl-stop {{ font-weight: 600; }}
-.tp-tl-detail {{ color: #4A4C50; font-size: .9rem; margin-top: 3px; display: flex;
+.tp-tl-detail {{ color: #4A4A4A; font-size: .9rem; margin-top: 3px; display: flex;
   flex-wrap: wrap; align-items: center; gap: 6px; }}
-.tp-change {{ background: #EEF3FB; border-radius: 10px; padding: 10px 12px;
-  border-left: 4px solid #1F4FA8; }}
-.tp-change-title {{ font-weight: 700; color: #17181A; }}
-.tp-change-text {{ color: #17181A; font-size: .9rem; margin-top: 2px; }}
+.tp-change {{ background: #EAF0FA; border-radius: 10px; padding: 10px 12px;
+  border-left: 4px solid #04378B; }}
+.tp-change-title {{ font-weight: 700; color: #212121; }}
+.tp-change-said {{ font-weight: 600; color: #212121; font-size: 1rem; margin-top: 4px; }}
+.tp-change-planb {{ color: #4A4A4A; font-size: .85rem; margin-top: 6px; }}
+.tp-change-safe {{ border-left-color: #2E7D4F; }}
+.tp-change-at_risk {{ border-left-color: #B26A00; }}
+.tp-change-risky {{ border-left-color: #A11F1F; }}
+.tp-head-row {{ display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 10px 16px; }}
+.tp-head-text {{ flex: 1 1 280px; min-width: 0; }}
+.tp-know {{ margin: 8px 0 4px; }}
+.tp-change-text {{ color: #212121; font-size: .9rem; margin-top: 2px; }}
 .tp-bars {{ display: flex; flex-direction: column; gap: 12px; margin-top: 12px; }}
 .tp-bar-text {{ display: flex; justify-content: space-between; align-items: baseline;
   gap: 4px 12px; flex-wrap: wrap; font-size: .9rem; }}
 .tp-count {{ font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }}
-.tp-bar-track {{ background: #ECECE8; border-radius: 6px; height: 10px; margin-top: 5px;
+.tp-bar-track {{ background: #ECEDEF; border-radius: 6px; height: 10px; margin-top: 5px;
   overflow: hidden; }}
 .tp-bar-fill {{ height: 10px; border-radius: 6px; }}
-.tp-vnote {{ color: #4A4C50; font-size: .85rem; margin-top: 8px; }}
+.tp-vnote {{ color: #4A4A4A; font-size: .85rem; margin-top: 8px; }}
 .tp-wi {{ width: 100%; border-collapse: collapse; margin-top: 12px; font-size: .9rem;
   font-variant-numeric: tabular-nums; }}
-.tp-wi th {{ text-align: left; font-weight: 600; color: #4A4C50; font-size: .8rem;
+.tp-wi th {{ text-align: left; font-weight: 600; color: #4A4A4A; font-size: .8rem;
   padding: 0 6px 6px 0; vertical-align: bottom; }}
-.tp-wi tbody th {{ font-weight: 400; color: #17181A; font-size: .9rem; padding: 6px 6px 6px 0;
-  border-top: 1px solid #ECECE8; vertical-align: top; }}
-.tp-wi td {{ padding: 6px 6px 6px 0; border-top: 1px solid #ECECE8; vertical-align: top; }}
+.tp-wi tbody th {{ font-weight: 400; color: #212121; font-size: .9rem; padding: 6px 6px 6px 0;
+  border-top: 1px solid #ECEDEF; vertical-align: top; }}
+.tp-wi td {{ padding: 6px 6px 6px 0; border-top: 1px solid #ECEDEF; vertical-align: top; }}
 .tp-wi td.tp-wi-n {{ white-space: nowrap; }}
 .tp-wi .tp-bar-track {{ min-width: 48px; }}
 .tp table.tp-wi, .tp table.tp-wi th, .tp table.tp-wi td {{ border: 0; background: none; }}
-.tp table.tp-wi tbody th, .tp table.tp-wi tbody td {{ border-top: 1px solid #ECECE8; }}
+.tp table.tp-wi tbody th, .tp table.tp-wi tbody td {{ border-top: 1px solid #ECEDEF; }}
 .tp-card.tp-v-safe {{ border-left: 5px solid #2E7D4F; }}
 .tp-card.tp-v-at_risk {{ border-left: 5px solid #B26A00; }}
 .tp-card.tp-v-risky {{ border-left: 5px solid #A11F1F; }}
@@ -390,10 +410,58 @@ def verdict_chip(verdict: dict | None, big: bool = False) -> str:
 
 
 def hero_html() -> str:
-    """Screen 1 heading."""
+    """Screen 1 heading: the view's name as a kicker, the question, the intro."""
     return (
-        f'<div class="tp tp-hero"><div class="tp-h1" role="heading" aria-level="1">{_e(TITLE)}'
+        f'<div class="tp tp-hero"><div class="tp-kicker">{_e(TITLE)}</div>'
+        f'<div class="tp-h1" role="heading" aria-level="1">{_e(HEADING)}'
         f'</div><div class="tp-sub">{_e(INTRO)}</div></div>'
+    )
+
+
+def _minutes(hhmm: str) -> int:
+    hour, minute = str(hhmm).split(":")[:2]
+    return int(hour) * 60 + int(minute)
+
+
+def leg_fractions(dep: str, change_arr: str, change_dep: str, arr: str) -> tuple[float, float]:
+    """UC-108: where the change sits on a card's time line. Input: planned HH:MM of the
+    departure, the arrival and departure at the hub, and the final arrival (a time earlier
+    than the one before it is on the next day). Output: (f1, f2), the hub arrival and hub
+    departure as shares of the trip time, 0 <= f1 <= f2 <= 1."""
+    t = [_minutes(x) for x in (dep, change_arr, change_dep, arr)]
+    for i in range(1, 4):  # after midnight
+        while t[i] < t[i - 1]:
+            t[i] += 24 * 60
+    total = t[3] - t[0]
+    if total <= 0:
+        return 0.5, 0.5
+    f1, f2 = (t[1] - t[0]) / total, (t[2] - t[0]) / total
+    return min(max(f1, 0.0), 1.0), min(max(f2, f1), 1.0)
+
+
+def time_line_html(card: dict) -> str:
+    """The line between departure and arrival on a card: one solid line for a direct trip;
+    with a change, leg 1 solid, the change dotted and leg 2 solid, each as long as its
+    share of the trip time, and the hub dot and name in the middle of the change
+    (UC-108)."""
+    sr = '<span class="tp-sr"> to </span>'
+    if not card.get("change_arr") or not card.get("change_dep"):
+        dot = '<span class="tp-xdot"></span>' if card.get("change_text") else ""
+        return f'<span class="tp-time-line">{dot}{sr}</span>'
+    f1, f2 = leg_fractions(card["dep"], card["change_arr"], card["change_dep"], card["arr"])
+    mid = (f1 + f2) / 2
+
+    def pct(x: float) -> str:
+        return f"{100 * x:.1f}%"
+
+    name = card.get("change_at")
+    label = f'<span class="tp-xname" style="left:{pct(mid)}">{_e(name)}</span>' if name else ""
+    return (
+        '<span class="tp-time-line tp-split">'
+        f'<span class="tp-leg" style="left:0;width:{pct(f1)}"></span>'
+        f'<span class="tp-gap" style="left:{pct(f1)};width:{pct(f2 - f1)}"></span>'
+        f'<span class="tp-leg" style="left:{pct(f2)};right:0"></span>'
+        f'<span class="tp-xdot" style="left:{pct(mid)}"></span>{label}{sr}</span>'
     )
 
 
@@ -407,20 +475,20 @@ def list_header_html(vm: dict) -> str:
 
 def card_html(card: dict) -> str:
     """One connection card (the HTML part; the pick button is a Streamlit widget laid over the
-    whole card by CSS). Shows line chips, dep → arr with a dot for the change, duration ·
+    whole card by CSS). Shows line chips, dep → arr with the change placed by time
+    (`time_line_html`), duration ·
     changes, the change text, and the verdict chip with its caption. The class tp-v-<word>
     colours the card's left edge by verdict."""
     meta = " · ".join(_e(x) for x in (card.get("duration"), card.get("changes")) if x)
     change = card.get("change_text")
     change_html = f'<div class="tp-conn-change">{_e(change)}</div>' if change else ""
-    xdot = '<span class="tp-xdot"></span>' if change else ""
     word = (card.get("verdict") or {}).get("word") or "none"
     return (
         '<div class="tp tp-conn">'
         f'<div class="tp-conn-lines">{line_chips(card.get("lines", []))}</div>'
         '<div class="tp-conn-top">'
         f'<div class="tp-conn-times"><span class="tp-time">{_e(card["dep"])}</span>'
-        f'<span class="tp-time-line">{xdot}<span class="tp-sr"> to </span></span>'
+        f"{time_line_html(card)}"
         f'<span class="tp-time">{_e(card["arr"])}</span></div>'
         f'<span class="tp-dur">{meta}</span></div>{change_html}'
         f'<div class="tp-conn-verdict tp-v-{_e(word)}">{verdict_chip(card.get("verdict"))}'
@@ -439,26 +507,6 @@ def note_html(text: str) -> str:
     return f'<div class="tp tp-card">{_e(text)}</div>'
 
 
-def verdict_card_html(vm: dict) -> str:
-    """Verdict card: big chip, headline, and plan B line or the no-verdict reason."""
-    extra = ""
-    if vm.get("verdict") is None and vm.get("no_verdict_reason"):
-        extra = f'<div class="tp-planb">{_e(vm["no_verdict_reason"])}</div>'
-    elif vm.get("plan_b_line"):
-        extra = (
-            f'<div class="tp-planb"><span class="tp-tag">Plan B</span>{_e(vm["plan_b_line"])}</div>'
-        )
-    note = f'<div class="tp-vnote">{_e(vm["verdict_note"])}</div>' if vm.get("verdict_note") else ""
-    word = (vm.get("verdict") or {}).get("word") or "none"
-    return (
-        f'<section class="tp-card tp-v-{_e(word)}" aria-label="Verdict">'
-        '<div class="tp-verdict-row">'
-        f"{verdict_chip(vm.get('verdict'), big=True)}"
-        f'<div class="tp-vhead">{_e(vm.get("verdict_headline"))}</div></div>{note}{extra}'
-        "</section>"
-    )
-
-
 def _timeline_row(kind: str, time_text: str, body: str, dot: bool = True) -> str:
     dot_html = '<span class="tp-dot"></span>' if dot else ""
     return (
@@ -469,9 +517,30 @@ def _timeline_row(kind: str, time_text: str, body: str, dot: bool = True) -> str
     )
 
 
+def change_box_html(vm: dict) -> str:
+    """The box at the change (UC-108): 'Change at Bern · 10 min', the answer in one sentence
+    (the verdict headline, e.g. 'On most weekend days you get the planned 10 minutes to
+    change at Bern.', or the no-verdict reason), the planned / official minutes and tracks,
+    and the plan B line in small type. The left edge takes the verdict colour."""
+    box = vm.get("change_box") or {}
+    word = (vm.get("verdict") or {}).get("word") or "none"
+    said = vm.get("verdict_headline") if vm.get("verdict") else vm.get("no_verdict_reason")
+    said_html = f'<div class="tp-change-said">{_e(said)}</div>' if said else ""
+    plan_b = (
+        f'<div class="tp-change-planb"><span class="tp-tag">Plan B</span>{_e(vm["plan_b_line"])}'
+        "</div>" if vm.get("plan_b_line") else ""
+    )  # fmt: skip
+    return (
+        f'<div class="tp-change tp-change-{_e(word)}">'
+        f'<div class="tp-change-title">{_e(box.get("title"))}</div>{said_html}'
+        f'<div class="tp-change-text">{_e(box.get("text"))}</div>{plan_b}</div>'
+    )
+
+
 def timeline_html(vm: dict) -> str:
     """Journey timeline: time column, rail with dots, stop, line chip and detail; the change
-    box (light blue) right after the arrival at the change station; the track note below."""
+    box (`change_box_html`) right after the arrival at the change station; the track note
+    below."""
     rows = []
     box = vm.get("change_box")
     entries = vm.get("timeline", [])
@@ -484,10 +553,7 @@ def timeline_html(vm: dict) -> str:
             body += f'<div class="tp-tl-detail">{detail}</div>'
         rows.append(_timeline_row(t.get("kind", "depart"), t["time"], body))
         if box and i == after:
-            change = (
-                f'<div class="tp-change"><div class="tp-change-title">{_e(box["title"])}</div>'
-                f'<div class="tp-change-text">{_e(box.get("text"))}</div></div>'
-            )
+            change = change_box_html(vm)
             rows.append(_timeline_row("walk", "", change, dot=False))
     note = f'<div class="tp-note">{_e(vm["track_note"])}</div>' if vm.get("track_note") else ""
     return (
@@ -502,7 +568,7 @@ def bars_html(block: dict, what_if: bool = False) -> str:
     entry with label, count text and a bar of width `share`, note."""
     rows = []
     for r in block.get("rows", []):
-        color = WHAT_IF_COLOR if what_if else TONE_COLOR.get(r.get("tone"), "#5C5F66")
+        color = WHAT_IF_COLOR if what_if else TONE_COLOR.get(r.get("tone"), "#5A5A5A")
         width = f"{100 * max(0.0, min(1.0, float(r['share']))):.1f}%"
         rows.append(
             f'<div class="tp-bar-row"><div class="tp-bar-text"><span>{_e(r["label"])}</span>'
@@ -555,27 +621,29 @@ def arrival_html(block: dict) -> str:
     )
 
 
-def detail_html(vm: dict) -> str:
-    """Screen 2 above the Why entries: title, subtitle, verdict card, and the two columns
-    (timeline | real change time, what-if, arrival), one column on narrow screens or if the
-    right column is empty (direct trip without arrival card)."""
-    right = []
-    if vm.get("change_time"):
-        right.append(bars_html(vm["change_time"]))
-    if vm.get("what_if"):
-        right.append(what_if_html(vm["what_if"]))
-    if vm.get("arrival"):
-        right.append(arrival_html(vm["arrival"]))
-    grid = "tp-grid" if right else "tp-grid tp-grid-one"
-    right_col = f'<div class="tp-col">{"".join(right)}</div>' if right else ""
+def header_html(vm: dict) -> str:
+    """The detail's header card (UC-108), as a journey planner's: times and question, the
+    trip line (stops, date, duration, changes), the verdict chip; under it the verdict note
+    (recently better / worse, thin history) and, for a direct trip, the headline."""
+    word = (vm.get("verdict") or {}).get("word") or "none"
+    note = f'<div class="tp-vnote">{_e(vm["verdict_note"])}</div>' if vm.get("verdict_note") else ""
+    direct = not vm.get("change_box")
+    said = vm.get("verdict_headline") if vm.get("verdict") else vm.get("no_verdict_reason")
+    said_html = f'<div class="tp-planb">{_e(said)}</div>' if direct and said else ""
     return (
-        '<div class="tp tp-detail"><div>'
+        f'<section class="tp-card tp-head tp-v-{_e(word)}" aria-label="Your connection">'
+        '<div class="tp-head-row"><div class="tp-head-text">'
         f'<div class="tp-h2" role="heading" aria-level="1">{_e(vm["title"])}</div>'
         f'<div class="tp-sub">{_e(vm.get("subtitle"))}</div></div>'
-        f"{verdict_card_html(vm)}"
-        f'<div class="{grid}"><div class="tp-col">{timeline_html(vm)}</div>{right_col}</div>'
-        "</div>"
+        f"{verdict_chip(vm.get('verdict'), big=True)}</div>{said_html}{note}</section>"
     )
+
+
+def detail_html(vm: dict) -> str:
+    """Screen 2 as the official journey planner opens it (UC-108): the header card and the
+    journey with the answer at the change. Everything else is in the collapsed "How we
+    know" cards below (`_detail_page`)."""
+    return f'<div class="tp tp-detail">{header_html(vm)}{timeline_html(vm)}</div>'
 
 
 def explanation_blocks(e: dict) -> list[tuple[str, str]]:
@@ -832,21 +900,108 @@ def verdict_math_blocks(math_: dict) -> list[tuple[str, str]]:
             ("html", f'<div class="tp tp-note">{link}</div>')]  # fmt: skip
 
 
-def _detail_page(vm: dict) -> None:
+KNOW_TITLE = "How we know"
+KNOW_SUB = "Each card shows one step of how the answer was computed. All are closed; open any."
+
+
+def q_caption(fp: dict) -> str:
+    """Text under the Q chart: the share of days that kept the planned time, the word and
+    its truth (numbers of the view model's fuzzy_parts)."""
+    q = fp["q"]
+    return (
+        f"Share of the counted days on which you kept the planned change time: "
+        f"{q['share']:.2f} (recent days weigh more). The quantifier with the highest truth is "
+        f"“{q['label'].lower()}” (truth {q['truth']:.2f}); a sentence is only said if its "
+        f"truth reaches β."
+    )
+
+
+def r_text(fp: dict) -> str:
+    """R in words: which days the share is taken over (crisp: a day counts or not)."""
+    r = fp["r"]
+    text = (
+        f"**R = the {r['n']} counted {r['unit']} from {r['period']}** on which these trains "
+        "ran at these planned times (the same kind of day as your travel date)."
+    )
+    if r["cancelled"]:
+        text += f" {r['cancelled']} cancelled day(s) are left out and listed in Day by day."
+    if r.get("half_life_days"):
+        text += (
+            f" Recent days count more: a day's weight halves every {r['half_life_days']:g} days."
+        )
+    return text + " R is crisp: a day is in or out (membership 1 or 0)."
+
+
+def know_items(vm: dict) -> list[str]:
+    """Labels of the "How we know" expanders the detail shows, in order (UC-108)."""
+    labels = []
+    vmath, fp = vm.get("verdict_math"), vm.get("fuzzy_parts")
+    if vmath and vmath.get("cluster"):
+        labels.append("S · Each day at the change: kept or lost the planned time")
+    if fp:
+        labels.append(f"Q · How many days: “{fp['q']['label'].lower()}”")
+        labels.append("R · Which days count")
+    if vmath:
+        labels.append("Verdict · from the share of lost days to safe, at risk or risky")
+    for key in ("change_time", "what_if", "arrival"):
+        if vm.get(key):
+            labels.append(vm[key]["title"])
+    if vm.get("why"):
+        labels.append("Why · the sentences and their evidence")
+    if vm.get("days"):
+        labels.append("Day by day")
+    return labels
+
+
+def _word_figure(data: AppData | None, key: str, marker: float, label: str) -> None:
+    import matplotlib.pyplot as plt
+
+    from app import words_view
+
+    if data is None:
+        return
+    panel = next(p for p in words_view.panels(data.vocab, data.config) if p["key"] == key)
+    fig = words_view.figure(panel, marker, marker_label=label)
+    st.pyplot(fig, width="stretch")
+    plt.close(fig)
+
+
+def _detail_page(vm: dict, data: AppData | None = None) -> None:
     st.button("‹ All connections", key="trip_back", type="tertiary", on_click=_back)
     st.markdown(detail_html(vm), unsafe_allow_html=True)
-    if vm.get("verdict_math"):
-        with st.expander(vm["verdict_math"]["title"]):
-            if vm["verdict_math"].get("cluster"):  # UC-098: the days, then the share
-                cluster_view.render(vm["verdict_math"]["cluster"])
-            for kind, text in verdict_math_blocks(vm["verdict_math"]):
+    items = know_items(vm)
+    labels = iter(items)
+    if items:
+        st.markdown(
+            f'<div class="tp tp-know"><div class="tp-h3" role="heading" aria-level="2">'
+            f'{_e(KNOW_TITLE)}</div><div class="tp-sub">{_e(KNOW_SUB)}</div></div>',
+            unsafe_allow_html=True,
+        )
+    vmath, fp = vm.get("verdict_math"), vm.get("fuzzy_parts")
+    if vmath and vmath.get("cluster"):
+        with st.expander(next(labels)):
+            cluster_view.render(vmath["cluster"])
+    if fp:
+        with st.expander(next(labels)):
+            _word_figure(data, "q_core", fp["q"]["share"], f"your share = {fp['q']['share']:.2f}")
+            st.caption(q_caption(fp))
+        with st.expander(next(labels)):
+            st.markdown(r_text(fp))
+    if vmath:
+        with st.expander(next(labels)):
+            if vmath.get("input") == "p_miss":
+                _word_figure(
+                    data, "d_verdict", vmath["value"], f"your p_miss = {vmath['value']:.2f}"
+                )
+            for kind, text in verdict_math_blocks(vmath):
                 st.markdown(text, unsafe_allow_html=kind == "html")
+    renderers = {"change_time": bars_html, "what_if": what_if_html, "arrival": arrival_html}
+    for key, draw in renderers.items():
+        if vm.get(key):
+            with st.expander(next(labels)):
+                st.markdown(f'<div class="tp">{draw(vm[key])}</div>', unsafe_allow_html=True)
     if vm.get("why"):
-        with st.container(key="trip_why"):
-            st.markdown(
-                '<div class="tp"><div class="tp-h3" role="heading" aria-level="2">Why</div></div>',
-                unsafe_allow_html=True,
-            )
+        with st.expander(next(labels)):
             for e in vm["why"]:
                 for kind, text in explanation_blocks(e):
                     if kind == "caption":
@@ -854,7 +1009,7 @@ def _detail_page(vm: dict) -> None:
                     else:
                         st.markdown(text, unsafe_allow_html=kind == "html")
     if vm.get("days"):
-        with st.expander("Day by day"):
+        with st.expander(next(labels)):
             st.dataframe(day_table(vm["days"]), hide_index=True)
     st.markdown(footer_html(vm["footer"]), unsafe_allow_html=True)
 
@@ -915,7 +1070,7 @@ def render(data: AppData) -> None:
                 detail = None
                 notes.append(("info", NOT_READY_NOTE))
             if detail is not None:
-                _detail_page(detail)
+                _detail_page(detail, data)
                 return
             if not notes:
                 notes.append(("caption", PICK_GONE_NOTE))

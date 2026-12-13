@@ -1024,7 +1024,7 @@ in 2023 per SRF), passenger-weighted with an unpublished method. TODO(verify): p
 source for both before citing them; whether official minimum transfer times contain a
 reserve is not documented in our sources.
 
-### 5.7 Strict vs fuzzy punctuality: the passenger builds R (app only, D-043, UC-107)
+### 5.7 Strict vs fuzzy punctuality: the passenger builds R (app only, D-043, D-044, UC-107)
 
 Implementation: `urban_computing.assistant.explore` (pure) and `app/explore_view.py`.
 Rows: the app window's arrivals with a measured delay (cancelled and unmeasured left out, as
@@ -1068,7 +1068,7 @@ limited to the lines calling at the chosen station and vice versa.
   delay change on the way, delay at B − delay at A (positive: time lost). The To list holds
   the stations reached after A on the same run (`destinations`); the map shows A, B and the
   stops in between (`od_route`).
-- **Route lines.** Between two stations, each line is drawn as a path through its
+- **Route lines** (D-044). Between two stations, each line is drawn as a path through its
   stops: the line's run with the most measured stops between A and B, in planned-time order
   (`od_paths`). A chosen line in the other mode is drawn through the stops of its run with the
   most measured stops (`line_path`). The paths join stations with straight segments (no

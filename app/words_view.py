@@ -239,9 +239,10 @@ def parse_share(value: str | None) -> float | None:
     return x if 0.0 <= x <= 1.0 else None
 
 
-def figure(panel: dict, marker: float | None = None):
+def figure(panel: dict, marker: float | None = None, marker_label: str | None = None):
     """Matplotlib figure of one panel: one labelled line per word (colour + line style),
-    membership 0..1, optional vertical marker (a share on the verdict chart)."""
+    membership 0..1, optional vertical marker (a share on the verdict chart) labelled
+    `marker_label` (default 'your p_miss = 0.08'; UC-108 marks the Q chart too)."""
     fig, ax = plt.subplots(figsize=(6.4, 2.9), dpi=150)
     x = panel["x"]
     scale = 100.0 if panel["unit"] == "%" else 1.0
@@ -257,10 +258,12 @@ def figure(panel: dict, marker: float | None = None):
                         xytext=(0, 5), ha="center", fontsize=8.5, color=color,
                         fontweight="bold")  # fmt: skip
     if marker is not None:
-        ax.axvline(marker * scale, color="#17181A", linewidth=1.2, linestyle="--")
-        ax.annotate(f"your p_miss = {marker:.2f}", (marker * scale, 0.5),
-                    textcoords="offset points", xytext=(6, 0), fontsize=8.5,
-                    color="#17181A")  # fmt: skip
+        ax.axvline(marker * scale, color="#212121", linewidth=1.2, linestyle="--")
+        text = marker_label or f"your p_miss = {marker:.2f}"
+        right = marker > 0.75 * float(x.max())  # near the right edge: label on the left
+        ax.annotate(text, (marker * scale, 0.5), ha="right" if right else "left",
+                    textcoords="offset points", xytext=(-6 if right else 6, 0), fontsize=8.5,
+                    color="#212121")  # fmt: skip
     ax.set_ylim(-0.03, 1.18)
     ax.set_yticks([0, 0.5, 1])
     ax.set_ylabel("membership μ", fontsize=9)

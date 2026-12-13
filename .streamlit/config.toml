@@ -1,17 +1,17 @@
 # Look of the Streamlit prototype (UC-098): always light, own neutral palette, no operator
-# branding (AGENTS.md §4.8). The colours match PALETTE in app/trip_view.py and app/chrome.py.
+# branding (AGENTS.md §4.8). The colours match THEME in app/chrome.py (UC-108, D-044).
 
 [client]
 toolbarMode = "minimal"          # no Deploy button / developer menu for viewers
 
 [theme]
 base = "light"
-primaryColor = "#1F4FA8"
-backgroundColor = "#F4F4F1"
+primaryColor = "#04378B"
+backgroundColor = "#F7F8F9"
 secondaryBackgroundColor = "#FFFFFF"
-textColor = "#17181A"
-linkColor = "#1F4FA8"
-borderColor = "#D9D9D3"
+textColor = "#212121"
+linkColor = "#04378B"
+borderColor = "#DCDCDC"
 showWidgetBorder = true
 font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
 headingFontWeights = [700, 600]
@@ -21,5 +21,5 @@ paddingTop = "0rem"
 
 [theme.sidebar]
 backgroundColor = "#FFFFFF"
-secondaryBackgroundColor = "#F4F4F1"
-borderColor = "#D9D9D3"
+secondaryBackgroundColor = "#F7F8F9"
+borderColor = "#DCDCDC"
