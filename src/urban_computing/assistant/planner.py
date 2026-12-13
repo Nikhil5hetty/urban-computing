@@ -8,7 +8,10 @@ the same kind of day (weekday / weekend).
 
 Rules (D-036, design board accepted by Nikhil on 11 Dec 2026):
 - verdict = decide(p_miss) on the CHANGE (`exact_trip.verdict: change`; `arrival` keeps the
-  UC-088 rule); a direct trip is judged on cancellations;
+  UC-088 rule); a direct trip has no change and gets no verdict (D-037);
+- days on which a train of the connection was cancelled are not counted (D-037): a journey
+  planner shows a cancelled train, so the passenger would not have planned that connection.
+  They are listed separately (`cancelled_days`, caption, headline, day table);
 - no verdict below `exact_trip.min_days` (10) counted days of history;
 - the change is identified at the hub (feeder train + planned hub arrival, connecting train
   + planned hub departure): days on which only the destination arrival time differed
@@ -111,11 +114,14 @@ class ConnectionCheck(BaseModel):
     """One listed connection and its check.
 
     itinerary: the variant shown (most frequent destination arrival). change_days /
-    change_made / change_missed: counted days of the change pattern over all its variants.
-    verdict: None = no verdict (fewer than min_days counted days); no_verdict_reason then
-    says why ("only 3 Saturdays of history (minimum 10)"). answer: the UC-088 answer of the
-    shown variant (Why sentences, plan B, tracks), None without a verdict. feeder / what_if:
-    None for a direct trip."""
+    change_made / change_missed: counted days of the change pattern over all its variants,
+    without the days on which a train was cancelled (D-037). verdict: None = no verdict
+    (fewer than min_days counted days, or a direct trip); no_verdict_reason then says why
+    ("only 3 Saturdays of history (minimum 10)"). answer: the UC-088 answer of the shown
+    variant over the counted days (Why sentences, plan B, tracks), None below min_days.
+    feeder / what_if: None for a direct trip. cancelled_days: the days with a counted
+    status on which a leg was cancelled (Ist-Daten FAELLT_AUS), left out of every count
+    above and shown separately (D-037)."""
 
     itinerary: Itinerary
     day_type: DayType
@@ -130,6 +136,7 @@ class ConnectionCheck(BaseModel):
     tracks: TrackInfo | None = None
     feeder: FeederEvidence | None = None
     what_if: list[WhatIfRow] = Field(default_factory=list)
+    cancelled_days: list[DayReplay] = Field(default_factory=list)
 
 
 # ---------------------------------------------------------------------------- constants
@@ -150,6 +157,7 @@ FOOTER = (
     "A student seminar prototype, not an official service."
 )
 NO_VERDICT_HEADLINE = "No verdict for this connection yet."
+DIRECT_REASON = "direct train, no change to check"
 
 
 # ---------------------------------------------------------------------------- day types
@@ -293,28 +301,29 @@ def _check(
 ) -> ConnectionCheck:
     """The ConnectionCheck of one change pattern (shown variant first)."""
     shown = variants[0]
-    days = _merge_days([itin.replay(v, q, arrivals, connections, config, hub_trips)
-                        for v in variants])  # fmt: skip
+    all_days = _merge_days([itin.replay(v, q, arrivals, connections, config, hub_trips)
+                            for v in variants])  # fmt: skip
+    cancelled = [d for d in all_days if d.counted and d.cancelled]  # D-037: not counted
+    days = [d for d in all_days if not (d.counted and d.cancelled)]
     counted = [d for d in days if d.counted]
     n = len(counted)
     made = sum(d.status == "made" for d in counted)
     direct = len(shown.legs) == 1
     pb = None if direct else itin.plan_b(shown, q, arrivals, connections, config, tracks)
-    tr = None if tracks is None else itin.planned_tracks(shown, days, tracks)
+    tr = None if tracks is None else itin.planned_tracks(shown, all_days, tracks)
     answer: TripAnswer | None = None
     if n:
         try:
             answer = trip_answer(q, shown, days, vocab, config, pb, tr)
         except NoDataError:
             answer = None
-    if direct:
-        p_miss = sum(d.cancelled for d in counted) / n if n else None
-    else:
-        p_miss = None if answer is None else answer.p_miss
+    p_miss = None if direct or answer is None else answer.p_miss
     min_days = int((config.get("exact_trip") or {}).get("min_days", 10))
     unit = _day_unit([d.operating_day for d in counted], q.weekday_group, n)
     reason = None
-    if n < min_days:
+    if direct:
+        reason = DIRECT_REASON
+    elif n < min_days:
         plural = _day_unit([d.operating_day for d in counted], q.weekday_group, 2)
         reason = (
             f"no {plural} of history (minimum {min_days})" if n == 0
@@ -332,11 +341,12 @@ def _check(
         p_miss=p_miss,
         verdict=None if reason else answer.decision,  # type: ignore[union-attr]
         no_verdict_reason=reason,
-        answer=None if reason else answer,
+        answer=answer if direct or not reason else None,
         plan_b=pb,
         tracks=tr,
         feeder=feeder,
         what_if=what_if,
+        cancelled_days=cancelled,
     )
 
 
@@ -497,37 +507,58 @@ def _counted_unit(check: ConnectionCheck, n: int) -> str:
     return _day_unit(days, check.day_type, n)
 
 
-def _cancel_note(check: ConnectionCheck) -> str:
-    """' (IC81 cancelled)' if every missed day was a cancelled connecting train (a miss
-    with a plan B and a cancelled leg), ' (a train cancelled)' / ' (trains cancelled)' if
-    every miss was a cancellation, ' (2 because a train was cancelled)' if some were."""
-    if check.answer is None or check.change_missed == 0:
+def _cancelled_train(check: ConnectionCheck) -> str:
+    """'the IC81' if every cancelled day was a cancelled connecting train (a replay with a
+    plan B: the feeder ran), 'the RE' for a direct trip, else 'a train'."""
+    legs = check.itinerary.legs
+    if len(legs) == 1:
+        return f"the {legs[0].line}"
+    if all(d.status == "missed_plan_b" for d in check.cancelled_days):
+        return f"the {legs[1].line}"
+    return "a train"
+
+
+def _cancel_caption(check: ConnectionCheck) -> str:
+    """'; IC81 cancelled on 1 more weekday (not counted)' or '' without a cancelled day
+    (D-037)."""
+    k = len(check.cancelled_days)
+    if not k:
         return ""
-    counted = check.answer.counted_days()
-    k = sum(d.cancelled for d in counted)
-    second = sum(d.cancelled and d.status == "missed_plan_b" for d in counted)
-    if k == check.change_missed and len(check.itinerary.legs) == 2 and second == k:
-        return f" ({check.itinerary.legs[1].line} cancelled)"
-    if k == check.change_missed:
-        return " (a train cancelled)" if k == 1 else " (trains cancelled)"
-    return f" ({k} because a train was cancelled)" if k else ""
+    unit = _day_unit([d.operating_day for d in check.cancelled_days], check.day_type, k)
+    train = _cancelled_train(check).removeprefix("the ")
+    return f"; {train} cancelled on {k} more {unit} (not counted)"
+
+
+def _cancel_sentence(check: ConnectionCheck) -> str:
+    """' The IC81 was cancelled on 1 more weekday (13 Oct); cancelled days are not counted.'
+    or '' (D-037). Up to three dates are named."""
+    k = len(check.cancelled_days)
+    if not k:
+        return ""
+    unit = _day_unit([d.operating_day for d in check.cancelled_days], check.day_type, k)
+    train = _cancelled_train(check)
+    days = [d.operating_day for d in check.cancelled_days]
+    when = f" ({', '.join(f'{d.day} {d:%b}' for d in days)})" if k <= 3 else ""
+    return (
+        f" {train[0].upper()}{train[1:]} was cancelled on {k} more {unit}{when}; "
+        "cancelled days are not counted."
+    )
 
 
 def _caption(check: ConnectionCheck) -> str:
-    """'made the change on 20 of 20 weekdays', 'missed on 1 of 12 weekdays (IC81
-    cancelled)', direct 'ran on 20 of 20 weekdays' / 'cancelled on 1 of 20 weekdays', or the
-    no-verdict reason."""
-    if check.verdict is None:
-        return check.no_verdict_reason or ""
+    """'made the change on 20 of 20 weekdays', 'missed on 1 of 12 weekdays', plus
+    '; IC81 cancelled on 1 more weekday (not counted)' (D-037); direct 'direct train, no
+    change to check; ran on 20 weekdays'; or the no-verdict reason."""
     n = check.change_days
     unit = _counted_unit(check, n)
     if len(check.itinerary.legs) == 1:
-        if check.change_missed == 0:
-            return f"ran on {check.change_made} of {n} {unit}"
-        return f"cancelled on {check.change_missed} of {n} {unit}"
+        ran = f"; ran on {n} {unit}" if n else ""
+        return f"{DIRECT_REASON}{ran}{_cancel_caption(check)}"
+    if check.verdict is None:
+        return check.no_verdict_reason or ""
     if check.change_missed == 0:
-        return f"made the change on {check.change_made} of {n} {unit}"
-    return f"missed on {check.change_missed} of {n} {unit}{_cancel_note(check)}"
+        return f"made the change on {check.change_made} of {n} {unit}{_cancel_caption(check)}"
+    return f"missed on {check.change_missed} of {n} {unit}{_cancel_caption(check)}"
 
 
 def _track_pair(t: TrackInfo | None) -> str | None:
@@ -614,23 +645,20 @@ def list_view_model(query: PlannerQuery, checks: list[ConnectionCheck]) -> dict:
 
 def _headline(check: ConnectionCheck) -> str:
     """'You made this change on 20 of 20 weekdays in October.' (missed: 'You missed this
-    change on 1 of 12 weekdays in October (IC81 cancelled).'); direct 'The IC1 ran on ...'."""
-    if check.verdict is None:
-        return NO_VERDICT_HEADLINE
+    change on 1 of 12 weekdays in October.'), plus the cancelled days (D-037); direct 'No
+    change on this trip. The RE ran on 11 weekdays in October.'"""
     n, it = check.change_days, check.itinerary
     unit = _counted_unit(check, n)
     month = _month([check], "%B")
+    cancelled = _cancel_sentence(check)
     if len(it.legs) == 1:
-        line = it.legs[0].line
-        if check.change_missed == 0:
-            return f"The {line} ran on {check.change_made} of {n} {unit} in {month}."
-        return f"The {line} was cancelled on {check.change_missed} of {n} {unit} in {month}."
+        ran = f" The {it.legs[0].line} ran on {n} {unit} in {month}." if n else ""
+        return f"No change on this trip.{ran}{cancelled}"
+    if check.verdict is None:
+        return NO_VERDICT_HEADLINE
     if check.change_missed == 0:
-        return f"You made this change on {check.change_made} of {n} {unit} in {month}."
-    return (
-        f"You missed this change on {check.change_missed} of {n} {unit} in {month}"
-        f"{_cancel_note(check)}."
-    )
+        return f"You made this change on {check.change_made} of {n} {unit} in {month}.{cancelled}"
+    return f"You missed this change on {check.change_missed} of {n} {unit} in {month}.{cancelled}"
 
 
 def _plan_b_line(check: ConnectionCheck) -> str | None:
@@ -812,12 +840,30 @@ def _arrival_block(check: ConnectionCheck) -> dict | None:
         of = f"the {n}" if clause else f"{n}"
         text = f"On {ok} of {of} {unit} {tail}{comma} you arrived at most {lo:g} min late; {rest}."
     rule_change = bool(ans.explanations) and ans.explanations[0].summarizer != LATE
-    about = "the change" if two else "cancellations"
     note = (
-        f"Shown for information; the verdict is about {about}." if rule_change
+        "Shown for information; a direct trip gets no verdict." if not two
+        else "Shown for information; the verdict is about the change." if rule_change
         else "The verdict is about this arrival."
     )  # fmt: skip
     return {"title": f"Arrival in {last.to_stop}", "text": text, "note": note}
+
+
+def _day_rows(check: ConnectionCheck, trip_days: list[dict]) -> list[dict]:
+    """Day table: the answer's days plus the cancelled days marked 'cancelled (not
+    counted)' (D-037), by date. Keys day, status, slack, delay, caught."""
+    keys = ("day", "status", "slack", "delay", "caught")
+    rows = [{k: d[k] for k in keys} for d in trip_days]
+    train = _cancelled_train(check)
+    for d in check.cancelled_days:
+        delay = d.arrival_delay_min
+        rows.append({
+            "day": d.operating_day.strftime("%a ") + d.operating_day.isoformat(),
+            "status": f"{train.removeprefix('the ')} cancelled (not counted)",
+            "slack": None,
+            "delay": None if delay is None else f"{round(delay, 1):+g} min",
+            "caught": None if d.caught is None else f"{d.caught.line} #{d.caught.train_no}",
+        })  # fmt: skip
+    return sorted(rows, key=lambda r: r["day"][4:])
 
 
 def detail_view_model(query: PlannerQuery, check: ConnectionCheck) -> dict:
@@ -837,7 +883,7 @@ def detail_view_model(query: PlannerQuery, check: ConnectionCheck) -> dict:
     first, last = it.legs[0], it.legs[-1]
     question = (
         f"will I make the change at {it.change_at}?" if len(it.legs) == 2
-        else f"will the {first.line} run?"
+        else f"direct {first.line}, no change"
     )  # fmt: skip
     travel = f"{query.travel_date:%a} {query.travel_date.day} {query.travel_date:%b %Y}"
     trip = trip_view_model(check.answer) if check.answer is not None else None
@@ -857,10 +903,6 @@ def detail_view_model(query: PlannerQuery, check: ConnectionCheck) -> dict:
         "what_if": _what_if_block(check),
         "arrival": _arrival_block(check),
         "why": [] if trip is None else trip["explanations"],
-        "days": []
-        if trip is None
-        else [
-            {k: d[k] for k in ("day", "status", "slack", "delay", "caught")} for d in trip["days"]
-        ],  # fmt: skip
+        "days": [] if trip is None else _day_rows(check, trip["days"]),
         "footer": _footer([check]),
     }

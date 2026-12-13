@@ -232,10 +232,11 @@ def test_search_window_max_results_and_unknown_stop(sc):
 
 def test_change_pattern_merges_timetable_variants(sc):
     """IR16 08:54 (10 days) and 09:09 (12/13 Oct) are one change at Bern: shown variant =
-    most days, counted days of both; days equal the replays on the full tables."""
+    most days, counted days of both; days equal the replays on the full tables, without
+    the day the IR16 was cancelled (14 Oct, D-037: listed in cancelled_days)."""
     ir16 = _by_line(_search(sc))["IR16"]
     assert ir16.itinerary.key == IR16_KEY and ir16.itinerary.n_days == 10
-    assert (ir16.change_days, ir16.change_made, ir16.change_missed) == (12, 10, 2)
+    assert (ir16.change_days, ir16.change_made, ir16.change_missed) == (11, 10, 1)
     q = TripQuestion(origin="Bern Bümpliz Nord", destination="Zürich HB", change_at="Bern",
                      depart_from="07:15", depart_to="23:59")  # fmt: skip
     its = {it.key: it for it in itin.find_itineraries(q, sc["arrivals"], sc["connections"], CONFIG)}
@@ -246,17 +247,18 @@ def test_change_pattern_merges_timetable_variants(sc):
             if d.counted or d.operating_day not in days:
                 days[d.operating_day] = d
     assert ir16.answer is not None
-    assert ir16.answer.days == [days[k] for k in sorted(days)]
+    assert ir16.answer.days == [days[k] for k in sorted(days) if k != IR16_CANCELLED]
+    assert ir16.cancelled_days == [days[IR16_CANCELLED]]
+    assert days[IR16_CANCELLED].cancelled and days[IR16_CANCELLED].status == "missed_plan_b"
     statuses = {d.operating_day: d.status for d in ir16.answer.days}
     assert statuses[date(2026, 10, 8)] == "missed_plan_b"  # S52 +7: plan B IR35
-    assert statuses[IR16_CANCELLED] == "missed_plan_b"
     assert all(statuses[d] == "made" for d in VARIANT_DAYS)
 
 
 def test_change_verdict_is_decide_p_miss_and_faithful(sc):
     ir16 = _by_line(_search(sc))["IR16"]
     ans = ir16.answer
-    assert ir16.p_miss == pytest.approx(2 / 12) and ans.p_miss == ir16.p_miss
+    assert ir16.p_miss == pytest.approx(1 / 11) and ans.p_miss == ir16.p_miss
     assert ir16.verdict == decide(ir16.p_miss, decision_sets(CONFIG)) == "at_risk"
     assert ans.decision == ir16.verdict and ir16.no_verdict_reason is None
     assert verify_trip_answer(ans, VOCAB, CONFIG) == []
@@ -285,19 +287,45 @@ def test_no_verdict_below_min_days(sc):
     assert ir16.feeder is not None and ir16.feeder.n_days == 2  # evidence still shown
     weekday = _by_line(_search(sc, config=_cfg(min_days=13)))["IR16"]
     assert weekday.verdict is None
-    assert weekday.no_verdict_reason == "only 12 weekdays of history (minimum 13)"
-    exactly = _by_line(_search(sc, config=_cfg(min_days=12)))["IR16"]
+    assert weekday.no_verdict_reason == "only 11 weekdays of history (minimum 13)"
+    exactly = _by_line(_search(sc, config=_cfg(min_days=11)))["IR16"]
     assert exactly.verdict == "at_risk"
 
 
-def test_direct_trip_is_judged_on_cancellations(sc):
+def test_direct_trip_gets_no_verdict_and_cancelled_days_are_not_counted(sc):
+    """D-037: a direct trip has no change to check; its cancelled day (6 Oct) is left out of
+    the counts and listed separately; the answer (Why, arrival) is still shown."""
     re_ = _by_line(_search(sc))["RE"]
     assert re_.itinerary.change_at is None and re_.feeder is None and re_.what_if == []
-    assert (re_.change_days, re_.change_made, re_.change_missed) == (12, 11, 1)
-    assert re_.p_miss == pytest.approx(1 / 12) and re_.answer.p_miss is None
-    assert re_.verdict == decide(1 / 12, decision_sets(CONFIG)) == "at_risk"
-    assert re_.answer.explanations[0].sentence == "The RE was cancelled on 1 of 12 weekdays."
+    assert (re_.change_days, re_.change_made, re_.change_missed) == (11, 11, 0)
+    assert re_.p_miss is None and re_.verdict is None
+    assert re_.no_verdict_reason == "direct train, no change to check"
+    assert [d.operating_day for d in re_.cancelled_days] == [RE_CANCELLED]
+    assert re_.answer is not None and RE_CANCELLED not in [d.operating_day for d in re_.answer.days]
+    assert re_.answer.explanations[0].sentence == "The RE ran on all 11 weekdays."
     assert verify_trip_answer(re_.answer, VOCAB, CONFIG) == []
+
+
+def test_cancelled_days_do_not_change_the_verdict(sc):
+    """D-037: cancelling the connecting train on more days leaves p_miss and the verdict as
+    they are without those days; the days move to cancelled_days."""
+    cfg = _cfg(min_days=5)  # 12 - 3 days stays above the minimum
+    base = _by_line(_search(sc, config=cfg))["IR35"]
+    days = [date(2026, 10, 1), date(2026, 10, 2), date(2026, 10, 5)]
+    conns = sc["connections"].copy()
+    arr = sc["arrivals"].copy()
+    on = pd.to_datetime(conns["operating_day"]).dt.date.isin(days)
+    hit = conns["dep_line"].eq("IR35") & on
+    conns.loc[hit, "b_cancelled"] = True
+    conns.loc[hit, ["actual_gap_min", "dep_delay_min"]] = np.nan
+    hit = arr["line"].eq("IR35") & pd.to_datetime(arr["operating_day"]).dt.date.isin(days)
+    arr.loc[hit, "cancelled"] = True
+    arr.loc[hit, ["actual_arrival"]] = pd.NaT
+    arr.loc[hit, ["delay_min"]] = np.nan
+    ir35 = _by_line(_search({**sc, "arrivals": arr, "connections": conns}, config=cfg))["IR35"]
+    assert [d.operating_day for d in ir35.cancelled_days] == days
+    assert ir35.change_days == base.change_days - 3 and ir35.change_missed == base.change_missed
+    assert ir35.p_miss == pytest.approx(base.p_miss) and ir35.verdict == base.verdict == "safe"
 
 
 # ---------------------------------------------------------------------------- late feeder
@@ -305,9 +333,9 @@ def test_direct_trip_is_judged_on_cancellations(sc):
 
 def test_feeder_evidence(sc):
     fe = _by_line(_search(sc))["IR16"].feeder
-    assert (fe.feeder_line, fe.hub, fe.n_days, fe.spare_min) == ("S52", "Bern", 12, 4.0)
+    assert (fe.feeder_line, fe.hub, fe.n_days, fe.spare_min) == ("S52", "Bern", 11, 4.0)
     assert [(b.label, b.days, b.tone) for b in fe.buckets] == [
-        ("on time or up to 2 min late", 9, "good"),
+        ("on time or up to 2 min late", 8, "good"),
         ("2 to 4 min late", 1, "warn"),
         ("more than your 4 spare min", 2, "bad"),
     ]
@@ -377,10 +405,16 @@ def test_list_view_model_matches_the_sample_shape(sc):
         "lines": [{"label": "S52", "kind": "regional"}, {"label": "IR16", "kind": "long"}],
         "change_text": "Change at Bern · 10 min (official minimum 6) · planned track 4 → 6",
         "verdict": samples.AT_RISK,
-        "verdict_caption": "missed on 2 of 12 weekdays (1 because a train was cancelled)",
+        "verdict_caption": (
+            "missed on 1 of 11 weekdays; IR16 cancelled on 1 more weekday (not counted)"
+        ),
     }  # fmt: skip
     assert vm["cards"][2]["changes"] == "direct" and vm["cards"][2]["change_text"] is None
-    assert vm["cards"][2]["verdict_caption"] == "cancelled on 1 of 12 weekdays"
+    assert vm["cards"][2]["verdict"] is None
+    assert vm["cards"][2]["verdict_caption"] == (
+        "direct train, no change to check; ran on 11 weekdays; RE cancelled on 1 more weekday "
+        "(not counted)"
+    )
     assert vm["cards"][2]["lines"] == [{"label": "RE", "kind": "regional"}]
 
 
@@ -409,7 +443,8 @@ def test_detail_view_model(sc):
     assert vm["subtitle"] == "Bern Bümpliz Nord → Zürich HB · Fri 11 Dec 2026 · 1 h 34 · 1 change"
     assert vm["verdict"] == samples.AT_RISK
     assert vm["verdict_headline"] == (
-        "You missed this change on 2 of 12 weekdays in October (1 because a train was cancelled)."
+        "You missed this change on 1 of 11 weekdays in October. The IR16 was cancelled on 1 "
+        "more weekday (14 Oct); cancelled days are not counted."
     )
     assert vm["no_verdict_reason"] is None
     assert vm["plan_b_line"] == (
@@ -426,9 +461,9 @@ def test_detail_view_model(sc):
     assert vm["track_note"] == samples.detail_vm()["track_note"]
     fd = vm["feeder"]
     assert (fd["title"], fd["subtitle"]) == ("How late was your S52 at Bern?",
-                                             "12 weekdays, October 2026")  # fmt: skip
+                                             "11 weekdays, October 2026")  # fmt: skip
     assert [(r["count_text"], r["share"], r["tone"]) for r in fd["rows"]] == [
-        ("9 days", 0.75, "good"), ("1 day", 1 / 12, "warn"), ("2 days", 2 / 12, "bad")
+        ("8 days", 8 / 11, "good"), ("1 day", 1 / 11, "warn"), ("2 days", 2 / 11, "bad")
     ]  # fmt: skip
     assert fd["note"] == (
         "On 7 Oct your S52 was 6.5 min late, and you still made the change: the IR16 left "
@@ -454,7 +489,12 @@ def test_detail_view_model(sc):
     }
     trip = trip_view_model(ir16.answer)
     assert vm["why"] == trip["explanations"]
-    assert [d["day"] for d in vm["days"]] == [d["day"] for d in trip["days"]]
+    assert [d["day"] for d in vm["days"]] == sorted(
+        [d["day"] for d in trip["days"]] + ["Wed 2026-10-14"], key=lambda x: x[4:]
+    )
+    assert next(d for d in vm["days"] if d["day"] == "Wed 2026-10-14")["status"] == (
+        "IR16 cancelled (not counted)"
+    )
     assert set(vm["days"][0]) == {"day", "status", "slack", "delay", "caught"}
     assert vm["footer"] == samples.FOOTER
 
@@ -468,14 +508,18 @@ def test_detail_view_model_without_verdict_and_direct(sc):
     assert vm["arrival"] is None and vm["feeder"]["subtitle"] == "2 weekend days, October 2026"
     re_ = _by_line(_search(sc))["RE"]
     vm = detail_view_model(_query(), re_)
-    assert vm["title"] == "07:35 → 08:59 · will the RE run?"
-    assert vm["verdict_headline"] == "The RE was cancelled on 1 of 12 weekdays in October."
+    assert vm["title"] == "07:35 → 08:59 · direct RE, no change"
+    assert vm["verdict"] is None and vm["no_verdict_reason"] == "direct train, no change to check"
+    assert vm["verdict_headline"] == (
+        "No change on this trip. The RE ran on 11 weekdays in October. The RE was cancelled on "
+        "1 more weekday (6 Oct); cancelled days are not counted."
+    )
     assert [r["kind"] for r in vm["timeline"]] == ["start", "end"]
     assert vm["change_box"] is vm["feeder"] is vm["what_if"] is vm["plan_b_line"] is None
     assert vm["arrival"]["text"] == (
         "On all 11 weekdays the RE ran, you arrived at most 3 min late."
     )
-    assert vm["arrival"]["note"] == "Shown for information; the verdict is about cancellations."
+    assert vm["arrival"]["note"] == "Shown for information; a direct trip gets no verdict."
 
 
 def _numbers(text: str) -> set[str]:
@@ -525,6 +569,7 @@ def _allowed(query: PlannerQuery, checks: list[ConnectionCheck]) -> set[str]:
                 if e.evidence is not None:
                     allowed |= {percent_bound(e.evidence.lo), percent_bound(e.evidence.hi),
                                 f"{100 * e.evidence.level:.0f}"}  # fmt: skip
+        allowed |= {str(len(c.cancelled_days))}
         for d, _, _ in c.feeder.late_days_made if c.feeder else []:
             allowed |= {str(d.day)}
     return allowed
@@ -603,7 +648,11 @@ def test_design_board_on_october_data():
     for key, word, caption in [
         (ir16, "safe", "made the change on 20 of 20 weekdays"),
         (ir35, "safe", "made the change on 20 of 20 weekdays"),
-        (ic81, "at_risk", "missed on 1 of 12 weekdays (IC81 cancelled)"),
+        (
+            ic81,
+            "safe",
+            "made the change on 11 of 11 weekdays; IC81 cancelled on 1 more weekday (not counted)",
+        ),  # D-037: 13 Oct (IC81 cancelled) is not counted
     ]:
         assert cards[key]["verdict"]["word"] == word and cards[key]["verdict_caption"] == caption
     assert cards[ir16]["change_text"] == samples.list_vm()["cards"][0]["change_text"]

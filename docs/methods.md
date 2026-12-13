@@ -812,13 +812,28 @@ another variant the arrival delay is measured against that variant's planned arr
 timetable of that day). change_days = counted days, change_made = made days, change_missed =
 missed_* days.
 
+**Cancelled days are not counted** (D-037). A day with a counted status on which a leg was
+cancelled (Ist-Daten `FAELLT_AUS_TF`; `DayReplay.cancelled`) is removed from the days before
+`trip_answer` and from change_days, p_miss, the "Why" sentences, the feeder evidence, the
+what-if and the arrival box. Reason: a journey planner shows a cancelled train, so the
+passenger would not have planned that connection; the question "will I make this change?"
+is about the transfer, not about whether the train runs. The days are kept in
+`ConnectionCheck.cancelled_days` and shown separately: caption "…; {line} cancelled on {k}
+more {weekdays} (not counted)", headline "The {line} was cancelled on {k} more {weekdays}
+({dates}); cancelled days are not counted.", and a day-table row "{line} cancelled (not
+counted)". {line} is the connecting train when the feeder ran on every such day (replay
+status missed_plan_b), else "a train". Limit: Ist-Daten does not say whether a cancellation
+was announced in advance (construction, known to the journey planner) or happened at short
+notice (the passenger is affected); both are left out.
+
 **Verdict on the change** (`exact_trip.verdict: change`): `trip_answer` on the merged days;
 decision = `engine.decide(p_miss)` with p_miss of §5.4 (fuzzy share of μ_missed(slack),
-cancelled = 1); a direct trip = decide(share of counted days with a cancelled train).
+cancelled = 1, but cancelled days are removed before, D-037). A direct trip has no change
+and gets no verdict ("direct train, no change to check", D-037); its answer is kept for
+"Why" ("The {line} ran on all {n} {weekdays}.") and the arrival box.
 `exact_trip.verdict: arrival` keeps decide(p_late) of §5.4. Under the change rule "Why"
-lists the change sentences (§5.4 sentences 3, 4; a direct trip: "The {line} was cancelled on
-{c} of {n} {weekdays}." or "The {line} ran on all {n} {weekdays}.") before the arrival
-sentences (1, 2), which stay as information. `verify_trip_answer` recomputes the decision
+lists the change sentences (§5.4 sentences 3, 4) before the arrival sentences (1, 2), which
+stay as information. `verify_trip_answer` recomputes the decision
 with the configured rule.
 
 **No verdict.** Fewer than `min_days` counted change days → verdict None, no answer, and
@@ -846,13 +861,15 @@ feeder → connecting row.
 
 **Views.** `list_view_model` (cards: times, duration, lines regional / long, change text with
 official minimum and planned tracks, verdict and caption "made the change on {k} of {n}
-{weekdays}" / "missed on {k} of {n} {weekdays} ({line} cancelled)" / the no-verdict reason)
+{weekdays}" / "missed on {k} of {n} {weekdays}", plus the cancelled days, / the no-verdict
+reason)
 and `detail_view_model` (headline, plan-B line, timeline with planned tracks, change box,
 feeder, what-if, arrival, "Why" and days of §5.4). Every number shown is a field of the
 ConnectionCheck or its answer, or a count / rounding of those fields (faithfulness test,
 tests/test_planner.py). Real data (Bern Bümpliz Nord → Zürich HB, Fri 11 Dec 2026, from
 07:15): S52→IR16 safe, change made on 20 of 20 weekdays (15 days 08:54 + 5 construction
-days); S52→IR35 safe, 20 of 20; S5→IC81 at risk, missed on 1 of 12 (IC81 cancelled 13 Oct);
+days); S52→IR35 safe, 20 of 20; S5→IC81 safe, made on 11 of 11 (IC81 cancelled on 13 Oct,
+not counted; under D-036 alone it was at risk, missed on 1 of 12);
 S52→IC1 (5 min < 6) not listed; what-if for S52→IR16: 20/20 up to 5 min late, 12/20 at 6,
 4/20 at 8, 2/20 at 10.
 
