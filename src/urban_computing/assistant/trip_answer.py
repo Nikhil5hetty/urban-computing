@@ -3,16 +3,44 @@
 Interfaces frozen by UC-085 (tests/test_exact_trip_interfaces.py); bodies are UC-088.
 Pure: works on the replayed days (`itinerary.replay`), no data access.
 
-Engine pieces reused (docs/methods.md §5): mu_missed of `connection_slack_minutes`
+Engine pieces reused (docs/methods.md §5, §5.4): mu_missed of `connection_slack_minutes`
 (config/vocabulary.yaml) on slack_min (cancelled leg = 1), late / very_late of
 `arrival_delay_minutes` on arrival_delay_min, the fuzzy proportion (fuzzy/truth.py), the
 decision sets and `engine.decide`, the core quantifiers, and the H1.1 evidence check
 (`fuzzy/evidence.py`, clusters = operating days).
+
+Verdict (D-035 (7), decided by the PM on 11 Dec 2026): arrival-based, decision =
+decide(p_late). p_miss never sets the verdict but is always explained, so a change that is
+often missed but cheap to miss (the next train arrives only a few minutes later) can be safe.
 """
 
 from __future__ import annotations
 
+import math
+from dataclasses import dataclass
+
+import numpy as np
+
+from urban_computing.assistant.contract import Evidence, Explanation, Provenance
+from urban_computing.assistant.engine import (
+    COUNT,
+    NoDataError,
+    _best_quantifier,
+    _config_hash,
+    decide,
+    decision_sets,
+)
+from urban_computing.assistant.render import (
+    DECISION_COLOR,
+    DECISION_LABEL,
+    EVIDENCE_NOTE,
+    evidence_text,
+    footer_text,
+    truth_badge,
+    truth_bar_html,
+)
 from urban_computing.assistant.trip_contract import (
+    NOT_OFFERED_MIN,
     DayReplay,
     Itinerary,
     PlanB,
@@ -20,7 +48,329 @@ from urban_computing.assistant.trip_contract import (
     TripAnswer,
     TripQuestion,
 )
+from urban_computing.fuzzy.evidence import DEFAULT_INTERVAL, evidence_interval, passes_evidence
+from urban_computing.fuzzy.miner import QUANTIFIER_TEXT
+from urban_computing.fuzzy.truth import fuzzy_proportion
 from urban_computing.fuzzy.vocabulary import Vocabulary
+
+# Explanation.summarizer / .restriction markers of the exact-trip sentences.
+MISSED = "connection_slack_minutes:missed"
+LATE = "arrival_delay_minutes:late|very_late"  # max(mu_late, mu_very_late)
+CANCELLED = "leg_cancelled"  # count sentence of a direct trip with cancelled days
+TRIP_ARRIVAL = "trip_arrival"  # restriction: the counted days with a measured arrival
+TRIP_CHANGE = "trip_change"  # restriction: the counted days (change at the hub)
+MISSED_STATUSES = ("missed_plan_b", "missed_no_plan_b")
+SKIPPED_STATUSES = ("not_planned", "timetable_changed", "no_data")
+
+_DAYS = {"weekday": "weekdays", "monday": "Mondays", "friday": "Fridays",
+         "weekend": "weekend days", "all": "days"}  # fmt: skip
+_DAY = {"weekday": "weekday", "monday": "Monday", "friday": "Friday",
+        "weekend": "weekend day", "all": "day"}  # fmt: skip
+STATUS_LABEL = {
+    "made": "change made",
+    "missed_plan_b": "missed, took the next train",
+    "missed_no_plan_b": "missed, no later train found",
+    "not_planned": "not planned (skipped)",
+    "timetable_changed": "timetable changed (skipped)",
+    "no_data": "no data (skipped)",
+}
+
+
+# ---------------------------------------------------------------------------- statistics
+
+
+@dataclass(frozen=True)
+class _Stats:
+    """Everything the verdict and the sentences use, recomputed from the days."""
+
+    direct: bool
+    n: int  # counted days
+    mu_miss: np.ndarray  # one membership per counted day (empty for a direct trip)
+    miss_days: np.ndarray  # cluster ids (day ordinals) of mu_miss
+    p_miss: float | None
+    k_miss: int  # counted days with status missed_*
+    k_cancelled: int  # counted days with a cancelled leg
+    k_no_plan_b: int  # counted days with status missed_no_plan_b
+    miss_costs: tuple[float, ...]  # arrival delays on missed days that have one
+    mu_late: np.ndarray  # one membership per counted day with an arrival delay
+    late_days: np.ndarray
+    p_late: float
+    n_late: int
+    k_late_full: int  # arrival delay >= full lateness (late fully true)
+    k_late_part: int  # arrival delay strictly between the late rise's ends
+
+
+def _late_bounds(vocab: Vocabulary) -> tuple[float, float]:
+    """(from, full): `late` rises from `from` minutes and is fully true from `full`."""
+    late = vocab.summarizers["arrival_delay_minutes"]["late"]
+    return float(late.a), float(late.b)  # type: ignore[arg-type]
+
+
+def _stats(itinerary: Itinerary, days: list[DayReplay], vocab: Vocabulary) -> _Stats:
+    """Memberships and counts of the counted days. Raises NoDataError if no day counts or
+    no counted day has an arrival delay at the destination."""
+    counted = [d for d in days if d.counted]
+    if not counted:
+        statuses = sorted({d.status for d in days})
+        raise NoDataError(
+            f"no counted day for itinerary {itinerary.key!r} (day statuses: {statuses})"
+        )
+    direct = len(itinerary.legs) == 1
+    missed_fn = vocab.summarizers["connection_slack_minutes"]["missed"]
+    mu_miss: list[float] = []
+    if not direct:
+        for d in counted:
+            if d.cancelled or (d.slack_min is None and d.status in MISSED_STATUSES):
+                mu_miss.append(1.0)
+            elif d.slack_min is None:  # change made, slack unknown
+                mu_miss.append(0.0)
+            else:
+                mu_miss.append(float(np.asarray(missed_fn(np.asarray(d.slack_min)))))
+    timed = [d for d in counted if d.arrival_delay_min is not None]
+    if not timed:
+        raise NoDataError(
+            f"no counted day of itinerary {itinerary.key!r} has an arrival delay at the destination"
+        )
+    arr = vocab.summarizers["arrival_delay_minutes"]
+    delays = np.array([d.arrival_delay_min for d in timed], dtype=np.float64)
+    mu_late = np.maximum(arr["late"](delays), arr["very_late"](delays))
+    lo, full = _late_bounds(vocab)
+    missed = [d for d in counted if d.status in MISSED_STATUSES]
+    mu_m = np.array(mu_miss, dtype=np.float64)
+    return _Stats(
+        direct=direct,
+        n=len(counted),
+        mu_miss=mu_m,
+        miss_days=np.array([d.operating_day.toordinal() for d in counted]),
+        p_miss=None if direct else fuzzy_proportion(mu_m),
+        k_miss=len(missed),
+        k_cancelled=sum(d.cancelled for d in counted),
+        k_no_plan_b=sum(d.status == "missed_no_plan_b" for d in counted),
+        miss_costs=tuple(
+            float(d.arrival_delay_min) for d in missed if d.arrival_delay_min is not None
+        ),
+        mu_late=mu_late,
+        late_days=np.array([d.operating_day.toordinal() for d in timed]),
+        p_late=fuzzy_proportion(mu_late),
+        n_late=len(timed),
+        k_late_full=int((delays >= full).sum()),
+        k_late_part=int(((delays > lo) & (delays < full)).sum()),
+    )
+
+
+# ---------------------------------------------------------------------------- sentences
+
+
+def _days_word(question: TripQuestion, n: int) -> str:
+    return (_DAY if n == 1 else _DAYS)[question.weekday_group]
+
+
+def _on(question: TripQuestion, q: str) -> str:
+    """'On few weekdays', 'On about half of the weekdays', 'On most weekdays'."""
+    days = _DAYS[question.weekday_group]
+    if q == "about_half":
+        return f"On about half of the {days}"
+    return f"On {QUANTIFIER_TEXT.get(q, q.replace('_', ' ')).lower()} {days}"
+
+
+def _minutes(x: float) -> int:
+    """Whole minutes, half up (2.5 -> 3)."""
+    return int(math.floor(x + 0.5))
+
+
+def change_quantifier_sentence(question: TripQuestion, hub: str, q: str) -> str:
+    """'On few weekdays you miss the change at Bern.'"""
+    return f"{_on(question, q)} you miss the change at {hub}."
+
+
+def arrival_quantifier_sentence(
+    question: TripQuestion, destination: str, q: str, vocab: Vocabulary
+) -> str:
+    """'On few weekdays you reach Zürich HB 5 or more minutes late.' (5 = where `late` is
+    fully true in config/vocabulary.yaml)."""
+    _, full = _late_bounds(vocab)
+    return f"{_on(question, q)} you reach {destination} {full:g} or more minutes late."
+
+
+def arrival_count_sentence(
+    question: TripQuestion, destination: str, s: _Stats, vocab: Vocabulary
+) -> str:
+    """Crisp counts behind p_late, e.g. 'You reached Zürich HB 5 or more minutes late on 2
+    of 6 weekdays.' (+ '(3 to 5 minutes late on 1 more)' for partly late days, + '; 1
+    weekday with no measured arrival is left out' for counted days without arrival delay),
+    or 'You reached Zürich HB at most 3 minutes late on all 4 weekdays.'"""
+    lo, full = _late_bounds(vocab)
+    n, unit = s.n_late, _days_word(question, s.n_late)
+    if s.k_late_full == 0 and s.k_late_part == 0:
+        span = f"all {n} {unit}" if n > 1 else f"1 of 1 {unit}"
+        text = f"You reached {destination} at most {lo:g} minutes late on {span}"
+    else:
+        text = (
+            f"You reached {destination} {full:g} or more minutes late on {s.k_late_full} "
+            f"of {n} {unit}"
+        )
+        if s.k_late_part:
+            text += f" ({lo:g} to {full:g} minutes late on {s.k_late_part} more)"
+    left_out = s.n - s.n_late
+    if left_out:
+        verb = "is" if left_out == 1 else "are"
+        text += (
+            f"; {left_out} {_days_word(question, left_out)} with no measured arrival {verb} "
+            "left out"
+        )
+    return text + "."
+
+
+def change_count_sentence(
+    question: TripQuestion, hub: str, destination: str, s: _Stats, vocab: Vocabulary
+) -> str:
+    """Crisp count behind p_miss with what a miss cost, e.g. 'You missed the change at Bern
+    on 1 of 6 weekdays, and the next train cost 29 min.' or, when every miss still arrived
+    less than 5 minutes late (cheap to miss, D-035 (7)), 'You missed the change at Bern on
+    3 of 20 weekdays, but the next train cost only about 4 min.' The cost is the largest
+    arrival delay at the destination on a missed day (whole minutes, half up); 5 = where
+    `late` is fully true (config/vocabulary.yaml)."""
+    n, unit = s.n, _days_word(question, s.n)
+    if s.k_miss == 0:
+        span = f"all {n} {unit}" if n > 1 else f"1 of 1 {unit}"
+        return f"You made the change at {hub} on {span}."
+    text = f"You missed the change at {hub} on {s.k_miss} of {n} {unit}"
+    if s.k_cancelled:
+        text += f" ({s.k_cancelled} because a train was cancelled)"
+    if s.miss_costs:
+        _, full = _late_bounds(vocab)
+        worst = max(s.miss_costs)
+        cost, many = _minutes(worst), len(s.miss_costs) > 1
+        if cost <= 0:
+            text += f", but the next train still got you to {destination} on time"
+        elif worst < full:
+            text += f", but the next train cost {'at most' if many else 'only'} about {cost} min"
+        else:
+            text += f", and the next train cost {'up to ' if many else ''}{cost} min"
+        if s.k_no_plan_b:
+            text += f"; no later train was found on {s.k_no_plan_b} of them"
+    elif s.k_no_plan_b:
+        text += ", and no later train was found " + (
+            "that day" if s.k_no_plan_b == 1 else "on those days"
+        )
+    return text + "."
+
+
+def cancelled_count_sentence(question: TripQuestion, line: str, s: _Stats) -> str:
+    """Direct trip: 'The IC1 was cancelled on 1 of 6 weekdays.'"""
+    return f"The {line} was cancelled on {s.k_cancelled} of {s.n} {_days_word(question, s.n)}."
+
+
+def _count(sentence: str, summarizer: str, restriction: str, n: int) -> Explanation:
+    """A crisp count sentence (no truth badge; truth 1 like the engine's measured share)."""
+    return Explanation(
+        sentence=sentence,
+        quantifier=COUNT,
+        summarizer=summarizer,
+        restriction=restriction,
+        truth=1.0,
+        coverage=1.0,
+        quality=None,
+        n=n,
+    )
+
+
+def _quantified(
+    p: float,
+    mu: np.ndarray,
+    clusters: np.ndarray,
+    sentence_of,
+    summarizer: str,
+    restriction: str,
+    vocab: Vocabulary,
+    config: dict,
+) -> Explanation | None:
+    """Best core-quantifier sentence on share p, kept only if truth >= beta and it passes
+    the H1.1 evidence check (clusters = operating days, `mining.evidence_ci_level`,
+    `mining.evidence_interval`); else None."""
+    mining = config["mining"]
+    beta = float(mining["beta"])
+    q, truth = _best_quantifier(p, vocab)
+    if math.isnan(truth) or truth < beta:
+        return None
+    level = float(mining.get("evidence_ci_level", 0.95))
+    method = str(mining.get("evidence_interval", DEFAULT_INTERVAL))
+    ev = evidence_interval(mu, clusters, vocab.quantifiers["core"][q], level, method)
+    if not passes_evidence(ev["n_clusters"], ev["v_low"], beta):
+        return None
+    return Explanation(
+        sentence=sentence_of(q),
+        quantifier=q,
+        summarizer=summarizer,
+        restriction=restriction,
+        truth=truth,
+        coverage=1.0,
+        quality=truth,
+        n=int(ev["n"]),
+        evidence=Evidence(
+            interval=method,
+            level=level,
+            lo=ev["lo"],
+            hi=ev["hi"],
+            v_low=ev["v_low"],
+            n_clusters=int(ev["n_clusters"]),
+            zero_variation=bool(ev["zero_variation"]),
+        ),
+    )
+
+
+def _explanations(
+    question: TripQuestion,
+    itinerary: Itinerary,
+    s: _Stats,
+    vocab: Vocabulary,
+    config: dict,
+) -> list[Explanation]:
+    """'Why': arrival (the verdict's input) first, then the change. Per input the best
+    core-quantifier sentence if it passes the evidence check, then the count sentence
+    (always). A direct trip has no change sentences, only a count of cancelled days."""
+    dest = itinerary.legs[-1].to_stop
+    out: list[Explanation] = []
+    q_late = _quantified(
+        s.p_late,
+        s.mu_late,
+        s.late_days,
+        lambda q: arrival_quantifier_sentence(question, dest, q, vocab),
+        LATE,
+        TRIP_ARRIVAL,
+        vocab,
+        config,
+    )
+    if q_late is not None:
+        out.append(q_late)
+    out.append(_count(arrival_count_sentence(question, dest, s, vocab), LATE, TRIP_ARRIVAL,
+                      s.n_late))  # fmt: skip
+    if s.direct:
+        if s.k_cancelled:
+            line = itinerary.legs[0].line
+            out.append(_count(cancelled_count_sentence(question, line, s), CANCELLED,
+                              TRIP_CHANGE, s.n))  # fmt: skip
+        return out
+    hub = itinerary.change_at or itinerary.legs[0].to_stop
+    assert s.p_miss is not None
+    q_miss = _quantified(
+        s.p_miss,
+        s.mu_miss,
+        s.miss_days,
+        lambda q: change_quantifier_sentence(question, hub, q),
+        MISSED,
+        TRIP_CHANGE,
+        vocab,
+        config,
+    )
+    if q_miss is not None:
+        out.append(q_miss)
+    out.append(_count(change_count_sentence(question, hub, dest, s, vocab), MISSED,
+                      TRIP_CHANGE, s.n))  # fmt: skip
+    return out
+
+
+# ---------------------------------------------------------------------------- public
 
 
 def trip_answer(
@@ -43,8 +393,42 @@ def trip_answer(
 
     Inputs: question, itinerary, replayed days, vocabulary, study config, optional plan B
     and planned tracks. Output: TripAnswer. Raises `engine.NoDataError` if no day counts.
+
+    Details (docs/methods.md §5.4): only `COUNTED_STATUSES` days enter; a slack of None on
+    a missed day counts as missed (1), on a made day as made (0); days without an arrival
+    delay (no later train found) are left out of p_late and named in the arrival count
+    sentence; NoDataError also if no counted day has an arrival delay. p_miss is None for a
+    direct trip (no change). Shares are in [0, 1], times in minutes.
     """
-    raise NotImplementedError("UC-088")
+    if itinerary.change_at != question.change_at:
+        raise ValueError(
+            f"itinerary changes at {itinerary.change_at!r}, the question at {question.change_at!r}"
+        )
+    s = _stats(itinerary, days, vocab)
+    decision = decide(s.p_late, decision_sets(config))
+    period = config["data"]["period"]
+    return TripAnswer(
+        question=question,
+        itinerary=itinerary,
+        decision=decision,
+        p_miss=s.p_miss,
+        p_late=s.p_late,
+        explanations=_explanations(question, itinerary, s, vocab, config),
+        days=list(days),
+        plan_b=plan_b,
+        tracks=tracks,
+        judged_against="official" if question.my_change_min is None else "own",
+        provenance=Provenance(
+            period=f"{period['start']}..{period['end']}",
+            config_hash=_config_hash(config),
+        ),
+    )
+
+
+def _close(a: float | None, b: float | None, tol: float) -> bool:
+    if a is None or b is None:
+        return a is None and b is None
+    return abs(a - b) <= tol
 
 
 def verify_trip_answer(
@@ -55,8 +439,188 @@ def verify_trip_answer(
 
     Inputs: a TripAnswer, vocabulary, study config, absolute tolerance. Output: list of
     mismatch messages, empty if the answer is faithful.
+
+    Also rebuilds every sentence (quantifier and count sentences, in order), its evidence
+    interval and pass status, and checks `judged_against` against the question.
     """
-    raise NotImplementedError("UC-088")
+    try:
+        s = _stats(ans.itinerary, ans.days, vocab)
+    except NoDataError as err:
+        return [f"days: {err}"]
+    out: list[str] = []
+    if not _close(ans.p_miss, s.p_miss, tol):
+        out.append(f"p_miss: stated {ans.p_miss}, recomputed {s.p_miss}")
+    if not _close(ans.p_late, s.p_late, tol):
+        out.append(f"p_late: stated {ans.p_late}, recomputed {s.p_late}")
+    decision = decide(s.p_late, decision_sets(config))
+    if decision != ans.decision:
+        out.append(f"decision: stated {ans.decision}, recomputed {decision} from p_late")
+    judged = "official" if ans.question.my_change_min is None else "own"
+    if ans.judged_against != judged:
+        out.append(f"judged_against: stated {ans.judged_against}, expected {judged}")
+    expected = _explanations(ans.question, ans.itinerary, s, vocab, config)
+    if len(expected) != len(ans.explanations):
+        out.append(
+            f"explanations: {len(ans.explanations)} stated, {len(expected)} recomputed "
+            f"({[e.sentence for e in expected]})"
+        )
+    beta = float(config["mining"]["beta"])
+    for i, (got, exp) in enumerate(zip(ans.explanations, expected, strict=False)):
+        if got.sentence != exp.sentence:
+            out.append(f"explanation {i} sentence: {got.sentence!r} != {exp.sentence!r}")
+        for field in ("quantifier", "summarizer", "restriction", "n"):
+            if getattr(got, field) != getattr(exp, field):
+                out.append(
+                    f"explanation {i} {field}: stated {getattr(got, field)!r}, recomputed "
+                    f"{getattr(exp, field)!r}"
+                )
+        if not _close(got.truth, exp.truth, tol):
+            out.append(f"explanation {i} truth: stated {got.truth}, recomputed {exp.truth}")
+        if got.quantifier != COUNT and got.truth < beta:
+            out.append(f"explanation {i} truth: {got.truth} below beta {beta}")
+        if (got.evidence is None) != (exp.evidence is None):
+            out.append(f"explanation {i} evidence: present / absent mismatch")
+        elif got.evidence is not None and exp.evidence is not None:
+            g, e = got.evidence, exp.evidence
+            if (g.interval, g.level, g.n_clusters, g.zero_variation) != (
+                e.interval, e.level, e.n_clusters, e.zero_variation
+            ):  # fmt: skip
+                out.append(f"explanation {i} evidence: settings or cluster count differ")
+            for k in ("lo", "hi", "v_low"):
+                if not _close(getattr(g, k), getattr(e, k), tol):
+                    out.append(
+                        f"explanation {i} evidence {k}: stated {getattr(g, k)}, recomputed "
+                        f"{getattr(e, k)}"
+                    )
+            if not passes_evidence(g.n_clusters, g.v_low, beta):
+                out.append(f"explanation {i} evidence: does not pass the evidence check")
+    return out
+
+
+# ---------------------------------------------------------------------------- view model
+
+
+def _signed(x: float | None) -> str | None:
+    """Minutes with sign, one decimal at most: 26.0 -> '+26 min', -3.0 -> '-3 min', 0 ->
+    '0 min'."""
+    if x is None:
+        return None
+    r = round(x, 1)
+    return "0 min" if r == 0 else f"{r:+g} min"
+
+
+def _question_line(ans: TripAnswer) -> str:
+    q = ans.question
+    stops = [q.origin, *([q.change_at] if q.change_at else []), q.destination]
+    change = (
+        f"your change time {q.my_change_min:g} min"
+        if q.my_change_min is not None
+        else "official change time"
+    )
+    days = _DAYS[q.weekday_group]
+    return f"{' → '.join(stops)} · {days} · leaving {q.depart_from}–{q.depart_to} · {change}"
+
+
+def _offered_note(ans: TripAnswer) -> str | None:
+    it, q = ans.itinerary, ans.question
+    if it.offered or it.required_min is None:
+        return None
+    hub = it.change_at
+    if it.required_min >= NOT_OFFERED_MIN:
+        head = (
+            f"The timetable does not offer this change at {hub} (no transfer between these trains)."
+        )
+        official = "the timetable's rule"
+    else:
+        head = (
+            f"The timetable does not offer this change at {hub}: the official minimum transfer "
+            f"time is {it.required_min:g} min, the plan leaves {it.planned_change_min:g} min."
+        )
+        official = f"the official {it.required_min:g} min"
+    if ans.judged_against == "own" and q.my_change_min is not None:
+        tail = f" The answer is judged against your own change time of {q.my_change_min:g} min."
+    else:
+        tail = (
+            f" The answer is judged against {official}; give your own change time to judge it "
+            "against yours."
+        )
+    return head + tail
+
+
+def _plan_b_text(ans: TripAnswer) -> str | None:
+    pb, legs = ans.plan_b, ans.itinerary.legs
+    if pb is None or len(legs) < 2:
+        return None
+    return (
+        f"If you miss the {legs[1].line}, the {pb.leg.line} leaves {pb.wait_min:g} min later, "
+        f"arrives {pb.leg.planned_arr}, {pb.extra_min:+g} min."
+    )
+
+
+def _tracks_text(ans: TripAnswer) -> str | None:
+    """Always 'Planned track' (HRDF): Ist-Daten has no platform ids for trains (D-035)."""
+    t, pb = ans.tracks, ans.plan_b
+    parts = []
+    if t is not None and t.arrival_track:
+        parts.append(f"arrive on {t.arrival_track}")
+    if t is not None and t.departure_track:
+        parts.append(f"depart from {t.departure_track}")
+    varies = bool(parts) and t is not None and t.varies
+    text = ", ".join(parts) + (" on most days" if varies else "")
+    if pb is not None and pb.planned_track and len(ans.itinerary.legs) == 2:
+        text += ("; " if text else "") + f"plan B {pb.leg.line} from {pb.planned_track}"
+    if not text:
+        return None
+    note = (
+        "planned; it varies between days, and the actual platform may differ"
+        if varies
+        else "planned; the actual platform may differ"
+    )
+    return f"Planned track: {text} ({note})."
+
+
+def _skipped_note(ans: TripAnswer) -> str | None:
+    """Not-counted days by status, e.g. '1 day skipped: the timetable did not run the S52 →
+    IR16 that day (planned).'"""
+    counts = ans.status_counts()
+    skipped = [(st, counts[st]) for st in SKIPPED_STATUSES if counts.get(st)]
+    if not skipped:
+        return None
+    trip = " → ".join(leg.line for leg in ans.itinerary.legs)
+    reason = {
+        "not_planned": f"the timetable did not run the {trip}",
+        "timetable_changed": "the trains ran with other planned times",
+        "no_data": "an actual time needed for the replay was missing",
+    }
+    tag = {"not_planned": "planned", "timetable_changed": "timetable change",
+           "no_data": "no data"}  # fmt: skip
+    total = sum(k for _, k in skipped)
+    head = f"{total} {'day' if total == 1 else 'days'} skipped: "
+    if len(skipped) == 1:
+        st, k = skipped[0]
+        when = "that day" if k == 1 else "on those days"
+        return f"{head}{reason[st]} {when} ({tag[st]})."
+    return head + "; ".join(f"on {k} {reason[st]} ({tag[st]})" for st, k in skipped) + "."
+
+
+def _explanation_entry(e: Explanation) -> dict:
+    """Same entry shape as `render.answer_view_model`, n worded in days."""
+    is_count = e.quantifier == COUNT
+    n_text = f"based on {e.n} {'day' if e.n == 1 else 'days'}"
+    ev_text = evidence_text(e.evidence)
+    return {
+        "sentence": e.sentence,
+        "truth": None if is_count else f"{e.truth:.2f}",
+        "truth_value": None if is_count else e.truth,
+        "badge": None if is_count else truth_badge(e.truth),
+        "bar": None if is_count else max(0.0, min(1.0, e.truth)),
+        "bar_html": None if is_count else truth_bar_html(e.truth, truth_badge(e.truth)),
+        "coverage": None if e.coverage is None or is_count else f"{e.coverage:.2f}",
+        "n": e.n,
+        "n_text": n_text,
+        "evidence_text": ev_text,
+        "evidence_caption": None if e.evidence is None else f"{n_text}, {ev_text}",
+    }
 
 
 def trip_view_model(ans: TripAnswer) -> dict:
@@ -69,5 +633,46 @@ def trip_view_model(ans: TripAnswer) -> dict:
     tracks_text ("Planned track: arrive on 4, depart from 7 (planned; the actual platform
     may differ)." or None), days [{day, status, slack, delay, caught}], skipped_note
     (not-counted days by status, or None), period, footer.
+
+    Also: evidence_note (the one-line label for "Why", as in the answer view); every day
+    entry has `counted` (bool). Day: 'Mon 2026-10-05'; slack / delay: signed minutes
+    ('-3 min', '+29 min') or None; caught: 'IR16 #2001' or None.
     """
-    raise NotImplementedError("UC-088")
+    days = [
+        {
+            "day": d.operating_day.strftime("%a ") + d.operating_day.isoformat(),
+            "status": (
+                "cancelled"
+                if d.cancelled and d.status == "missed_no_plan_b"
+                else "ran"
+                if d.status == "made" and len(ans.itinerary.legs) == 1
+                else STATUS_LABEL[d.status]
+            ),  # fmt: skip
+            "counted": d.counted,
+            "slack": _signed(d.slack_min),
+            "delay": _signed(d.arrival_delay_min),
+            "caught": None if d.caught is None else f"{d.caught.line} #{d.caught.train_no}",
+        }
+        for d in ans.days
+    ]
+    return {
+        "question": _question_line(ans),
+        "itinerary": [
+            f"{g.line} #{g.train_no} {g.from_stop} {g.planned_dep} → {g.to_stop} {g.planned_arr}"
+            for g in ans.itinerary.legs
+        ],
+        "offered_note": _offered_note(ans),
+        "decision": {
+            "word": ans.decision,
+            "label": DECISION_LABEL[ans.decision],
+            "color": DECISION_COLOR[ans.decision],
+        },
+        "explanations": [_explanation_entry(e) for e in ans.explanations],
+        "evidence_note": EVIDENCE_NOTE,
+        "plan_b_text": _plan_b_text(ans),
+        "tracks_text": _tracks_text(ans),
+        "days": days,
+        "skipped_note": _skipped_note(ans),
+        "period": ans.provenance.period,
+        "footer": footer_text(ans),  # type: ignore[arg-type]  # reads provenance.period only
+    }
