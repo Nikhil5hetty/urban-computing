@@ -44,6 +44,7 @@ from urban_computing.assistant.engine import (
     VOCAB_PATH,
     NoDataError,
     _best_quantifier,
+    decide,
     decision_sets,
 )
 from urban_computing.assistant.render import DECISION_COLOR, DECISION_LABEL
@@ -171,6 +172,8 @@ class ConnectionCheck(BaseModel):
     what_if: list[WhatIfRow] = Field(default_factory=list)
     cancelled_days: list[DayReplay] = Field(default_factory=list)
     yardstick: str = "official"  # D-039: what the change is judged against (trip_answer)
+    half_life_days: float | None = None  # D-040: recency weights of the answer (None = equal)
+    reference_day: date | None = None  # D-040: the day the weights count back from
 
 
 # ---------------------------------------------------------------------------- constants
@@ -389,6 +392,8 @@ def _check(
         what_if=what_if,
         cancelled_days=cancelled,
         yardstick=stick,
+        half_life_days=(config.get("exact_trip") or {}).get("half_life_days"),
+        reference_day=ta.reference_day(config),
     )
 
 
@@ -721,6 +726,51 @@ def _caption(check: ConnectionCheck) -> str:
 
 
 RISK_WORD = {"at_risk": "sometimes", "risky": "often"}  # the verdict's own fuzzy set
+RECENT_MIN_DAYS = 5  # D-040: days needed inside and before the "recently" span
+
+
+def _check_config(check: ConnectionCheck) -> dict:
+    """The study config with the check's own recency weights (D-040), so the view
+    recomputes exactly what the answer used."""
+    config = _default_study_config()
+    trip = {**(config.get("exact_trip") or {}), "half_life_days": check.half_life_days}
+    if check.reference_day is not None:
+        trip["window"] = {**(trip.get("window") or {}), "end": check.reference_day}
+    return {**config, "exact_trip": trip}
+
+
+def _stats_of(check: ConnectionCheck):
+    """(trip_answer._stats of the check's answer under its own config, that config)."""
+    config = _check_config(check)
+    assert check.answer is not None
+    s = ta._stats(check.itinerary, check.answer.days, _vocabulary(), slack_words(config),
+                  yardstick(config), config)  # fmt: skip
+    return s, config
+
+
+def _recent_note(check: ConnectionCheck) -> str | None:
+    """D-040: 'Recently better: safe in the last 4 weeks.' / 'Recently worse: ...' when the
+    verdict on only the last `exact_trip.recent_days` days (unweighted) differs from the
+    weighted verdict; needs >= RECENT_MIN_DAYS counted days inside and before that span."""
+    ans = check.answer
+    if ans is None or check.verdict is None or check.reference_day is None:
+        return None
+    if len(check.itinerary.legs) == 1:
+        return None
+    recent = int((_default_study_config().get("exact_trip") or {}).get("recent_days") or 0)
+    if not recent:
+        return None
+    s, config = _stats_of(check)
+    ref = check.reference_day
+    inside = np.array([(ref - d.operating_day).days < recent for d in ans.counted_days()])
+    if inside.sum() < RECENT_MIN_DAYS or (~inside).sum() < RECENT_MIN_DAYS:
+        return None
+    word = decide(float(np.mean(s.mu_miss[inside])), decision_sets(config))
+    if word == check.verdict:
+        return None
+    better = CAUTION.index(word) < CAUTION.index(check.verdict)
+    span = f"the last {recent // 7} weeks" if recent % 7 == 0 else f"the last {recent} days"
+    return f"Recently {'better' if better else 'worse'}: {DECISION_LABEL[word].lower()} in {span}."
 
 
 def _fuzzy(check: ConnectionCheck) -> dict | None:
@@ -746,14 +796,21 @@ def _fuzzy(check: ConnectionCheck) -> dict | None:
             "caption": "often several min less",
             "thin": False,
         }
-    config = _default_study_config()
     vocab = _vocabulary()
-    s = ta._stats(it, ans.days, vocab, slack_words(config), yardstick(config))
+    s, config = _stats_of(check)
     q_keep, _ = _best_quantifier(1.0 - check.p_miss, vocab)
     kept = ta.planned_quantifier_sentence(ans.question, hub, q_keep, planned)
     thin = (
         ta._quantified(
-            1.0 - check.p_miss, 1.0 - s.mu_miss, s.miss_days, lambda q: q, "", "", vocab, config
+            1.0 - check.p_miss,
+            1.0 - s.mu_miss,
+            s.miss_days,
+            lambda q: q,
+            "",
+            "",
+            vocab,
+            config,
+            s.w_miss,
         )
         is None
     )
@@ -913,13 +970,14 @@ def _verdict_note(check: ConnectionCheck) -> str | None:
     much time you had, not whether you made it.' under a change verdict (UC-094, D-038;
     without grace only 'Judged by the official minimum change time. ...'), else None."""
     if _planned(check) and check.verdict is not None:  # D-039: the rule is in the expander
+        notes = [_recent_note(check)]  # D-040
         fuzzy = _fuzzy(check)
         if fuzzy is not None and fuzzy["thin"]:
             n = check.change_days
-            return (
+            notes.append(
                 f"Based on only {n} {_counted_unit(check, n)} of history, so this is a rough guide."
             )
-        return None
+        return " ".join(x for x in notes if x) or None
     if check.verdict is None or len(check.itinerary.legs) == 1:
         return None
     own = _need(check).startswith("your ")
@@ -1229,12 +1287,13 @@ def _cluster(check: ConnectionCheck) -> dict | None:
     Oct'), change (real change time, minutes), mu (membership in 'missed' of change -
     planned), zone ('kept' | 'partly' | 'lost')}] by date, n_unmeasured (counted days
     without a change time: membership 1), curve {slack, mu} (the word on change - planned
-    from -8 to +8 min). p_miss = mean of the mu with the unmeasured days as 1.
+    from -8 to +8 min), each point's recency weight and half_life_days (D-040; None = equal
+    weights). p_miss = the weighted mean of the mu with the unmeasured days as 1.
     None without a planned yardstick or an answer."""
     ans, it = check.answer, check.itinerary
     if not _planned(check) or ans is None or check.p_miss is None or check.verdict is None:
         return None
-    config = _default_study_config()
+    config = _check_config(check)
     missed = _vocabulary().summarizers[slack_words(config)]["missed"]
     grace, full = grace_of(missed)
     planned = float(it.planned_change_min)  # type: ignore[arg-type]
@@ -1249,6 +1308,7 @@ def _cluster(check: ConnectionCheck) -> dict | None:
             "change": float(d.actual_change_min),
             "mu": float(np.asarray(missed(np.asarray(slack)))),
             "zone": zone,
+            "weight": float(ta.day_weights([d.operating_day], config)[0]),  # D-040
         })  # fmt: skip
     unmeasured = sum(1 for d in ans.counted_days()
                      if d.actual_change_min is None and not d.cancelled)  # fmt: skip
@@ -1264,6 +1324,7 @@ def _cluster(check: ConnectionCheck) -> dict | None:
         "grace": grace,
         "full": full,
         "value": float(check.p_miss),
+        "half_life_days": check.half_life_days,
         "word": DECISION_LABEL[check.verdict],
         "points": points,
     }
@@ -1298,6 +1359,12 @@ def _verdict_math(check: ConnectionCheck) -> dict | None:
             f"at {check.itinerary.change_at}: p_miss = {value:.2f}. Up to {grace:g} min less "
             f"counts as kept, {full:g} or more min less as lost, in between partly."
         )
+        if check.half_life_days and ans is not None:  # D-040
+            n_eff = ta.effective_days(_stats_of(check)[0].w_miss)
+            share_text += (
+                f" Recent days count more: weights halve every {check.half_life_days:g} days "
+                f"(about {n_eff:.0f} effective days)."
+            )
         if check.cancelled_days:
             share_text += _cancel_sentence(check)
     elif _grace(check)[0] > 0:  # D-038

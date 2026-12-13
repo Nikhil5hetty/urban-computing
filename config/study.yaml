@@ -65,6 +65,8 @@ exact_trip:
   min_days: 10             # no verdict below this many counted days of history
   slack_words: connection_slack_grace_minutes  # "missed" with 1 min grace (D-038, post hoc); the study keeps connection_slack_minutes
   yardstick: planned        # judge the change against the planned change time (D-039); official = the official minimum
+  half_life_days: 28        # recency weights halve every 28 days (D-040); the reference day is window.end, else data.period.end
+  recent_days: 28           # "recently better / worse": the verdict on the last 28 days alone (D-040)
   max_results: 6           # connection cards per search
 
 mining:

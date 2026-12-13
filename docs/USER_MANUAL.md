@@ -108,7 +108,9 @@ the connection.
   weekdays you get the planned 12 minutes to change at Bern." (Safe), "…, but sometimes you
   lose several minutes of it." (At risk) or "At Bern you often lose several of the planned 6
   minutes to change." (Risky). With little history a small line adds "Based on only 11
-  weekdays of history, so this is a rough guide." The verdict compares the time
+  weekdays of history, so this is a rough guide." Recent days count more than older ones (their
+  weight halves every 4 weeks); if the last 4 weeks alone tell another story, a line says so,
+  e.g. "Recently better: safe in the last 4 weeks." The verdict compares the time
   you really had with the **planned** change time: losing up to 1 minute of it is fine,
   losing 3 or more minutes counts as missed, in between partly. Below it the plan B: the
   next train to your destination if you miss the connecting train ("Missed the IR35? Next

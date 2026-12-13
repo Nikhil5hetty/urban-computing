@@ -53,7 +53,9 @@ from urban_computing.data import schemas
 from urban_computing.fuzzy.vocabulary import load_vocabulary
 
 ROOT = Path(__file__).resolve().parents[1]
-CONFIG = yaml.safe_load((ROOT / "config" / "study.yaml").read_text(encoding="utf-8"))
+APP = yaml.safe_load((ROOT / "config" / "study.yaml").read_text(encoding="utf-8"))  # the app
+# The synthetic tests run unweighted (half_life_days None, D-040 weights tested separately).
+CONFIG = {**APP, "exact_trip": {**APP["exact_trip"], "half_life_days": None}}
 # The synthetic scenario tests the UC-090 / UC-094 mechanics with the pre-registered slack
 # words; the app's D-038 grace words (CONFIG) are tested in test_grace_words_* and on the
 # real data (UC-095).
@@ -403,6 +405,34 @@ def test_cluster_graph_data(sc):
     assert cl["word"] == "At risk"
     official = _by_line(_search(sc))["IR16"]  # official yardstick: no cluster graph
     assert detail_view_model(_query(), official)["verdict_math"]["cluster"] is None
+
+
+def test_recency_weights_and_the_recently_note(sc):
+    """D-040: weights halve every 28 days back from the window's end (here 5 Nov). The
+    IR16's two bad days (5 and 8 Oct) are older than 4 weeks, so the last 4 weeks alone are
+    safe while the weighted verdict is not: 'Recently better: safe in the last 4 weeks.'"""
+    cfg = {**CONFIG, "exact_trip": {**CONFIG["exact_trip"], "half_life_days": 28,
+                                    "window": {"end": date(2026, 11, 5)}}}  # fmt: skip
+    ir16 = _by_line(_search(sc, config=cfg))["IR16"]
+    flat = _by_line(_search(sc))["IR16"]
+    assert ir16.half_life_days == 28 and ir16.reference_day == date(2026, 11, 5)
+    assert ir16.p_miss != pytest.approx(flat.p_miss)
+    assert verify_trip_answer(ir16.answer, VOCAB, cfg) == []
+    vm = detail_view_model(_query(), ir16)
+    assert ir16.verdict == "at_risk" and ir16.p_miss == pytest.approx(0.1304, abs=1e-4)
+    assert vm["verdict_note"].startswith("Recently better: safe in the last 4 weeks.")
+    assert "weights halve every 28 days (about " in vm["verdict_math"]["share_text"]
+    cl = vm["verdict_math"]["cluster"]
+    weights = {pt["day"]: pt["weight"] for pt in cl["points"]}
+    assert weights["Fri 16 Oct"] == pytest.approx(2 ** (-20 / 28))
+    total = sum(pt["weight"] for pt in cl["points"])
+    mean = sum(pt["weight"] * pt["mu"] for pt in cl["points"]) / total
+    assert cl["n_unmeasured"] == 0 and mean == pytest.approx(ir16.p_miss)
+    assert flat.half_life_days is None and _recent(flat) is None  # 20 Oct-28 Oct: no older span
+
+
+def _recent(check):
+    return planner._recent_note(check)
 
 
 def test_arrival_rule_from_config(sc):
@@ -856,7 +886,7 @@ def test_design_board_on_october_data():
     tracks = pd.read_parquet(p / "hub_tracks.parquet")
     q = PlannerQuery(origin="Bumpliz Nord", destination="Zürich HB", travel_date=FRIDAY,
                      depart_after="07:15")  # fmt: skip
-    checks = search(q, arrivals, connections, VOCAB, CONFIG, hub_trips, tracks)
+    checks = search(q, arrivals, connections, VOCAB, APP, hub_trips, tracks)
     cards = {c["key"]: c for c in list_view_model(q, checks)["cards"]}
     ir16 = "S52#16223 07:19>07:26 | IR16#2163 07:36>08:54"
     ir35 = "S52#16223 07:19>07:26 | IR35#2361 07:38>09:06"
@@ -883,10 +913,10 @@ def test_design_board_on_october_data():
     assert detail["arrival"]["text"] == board["arrival"]["text"]
     for c in checks:
         if c.answer is not None:
-            assert verify_trip_answer(c.answer, VOCAB, CONFIG) == []
+            assert verify_trip_answer(c.answer, VOCAB, APP) == []
     sat = PlannerQuery(origin="Bumpliz Nord", destination="Zürich HB", travel_date=SATURDAY,
                        depart_after="07:15")  # fmt: skip
-    weekend = {c.itinerary.key: c for c in search(sat, arrivals, connections, VOCAB, CONFIG,
+    weekend = {c.itinerary.key: c for c in search(sat, arrivals, connections, VOCAB, APP,
                                                   hub_trips, tracks)}  # fmt: skip
     assert weekend[ir16].verdict is None
     assert re.fullmatch(r"only \d \w[\w ]* of history \(minimum 10\)",

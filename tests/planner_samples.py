@@ -235,10 +235,11 @@ def detail_vm() -> dict:
                 "grace": 1.0,
                 "full": 3.0,
                 "value": 0.0,
+                "half_life_days": 28,
                 "word": "Safe",
                 "points": [
-                    {"day": "Thu 1 Oct", "change": 13.1, "mu": 0.0, "zone": "kept"},
-                    {"day": "Fri 2 Oct", "change": 9.6, "mu": 0.0, "zone": "kept"},
+                    {"day": "Thu 1 Oct", "change": 13.1, "mu": 0.0, "zone": "kept", "weight": 0.5},
+                    {"day": "Fri 2 Oct", "change": 9.6, "mu": 0.0, "zone": "kept", "weight": 0.52},
                 ],
             },
         },

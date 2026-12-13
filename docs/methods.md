@@ -959,6 +959,20 @@ default): 11.4–16.1 min real, safe, "On most weekdays you get the planned 12 m
 at Bern."; plan B IC81 15:02, arrives 15:58, 8 min earlier. Zürich HB → Bern Bümpliz Nord
 from 17:15: IC1 17:22 and IC81 18:56 risky, IR35 17:48, IC8 17:56 and IC1 18:22 at risk.
 
+**Recency weights (D-040, UC-100).** Day d gets w_d = 2^(−age_d / h), h =
+`exact_trip.half_life_days` (28), age in days before the reference day (`exact_trip.window.end`,
+else `data.period.end`). p_miss = Σ w μ_missed / Σ w and p_late likewise (`trip_answer.
+weighted_share`; equal weights = the fuzzy proportion of §2). Evidence check
+(`trip_answer.weighted_evidence`): each day is a cluster of size w_d (n = Σw, S_d = w_d μ_d),
+and the number of clusters is Kish's effective number of days n_eff = (Σw)² / Σw², so
+`interval_from_sums` (§4.1, cr1_t) gives SE = √(n_eff / (n_eff − 1) · Σ w_d² (μ_d − p)²) / Σw
+and the t interval on n_eff − 1 df; with all w = 1 this is exactly the unweighted check.
+"Recently better / worse": the verdict on only the last `exact_trip.recent_days` (28) days,
+unweighted, if it differs from the weighted verdict and ≥ 5 counted days lie inside and
+before that span. Count sentences stay plain counts. On the October data (reference 28 Oct)
+the weights range 0.5–1 and no verdict changes (Zürich HB → Bern Bümpliz Nord from 17:15:
+p_miss 0.31 → 0.33, 0.15 → 0.14, 0.11 → 0.13, 0.18 → 0.19, 0.06 → 0.04, 0.43 → 0.41).
+
 ### 5.6 Where does "missed" begin? Slack grace, post hoc (D-038, UC-095)
 
 Module `evaluation/slack_grace.py`, tables only, no hypothesis (the rule was chosen after the
