@@ -24,7 +24,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from app import trip_view, words_view  # noqa: E402
+from app import chrome, trip_view, words_view  # noqa: E402
 from app.data import (  # noqa: E402
     AppData,
     app_config,
@@ -79,12 +79,21 @@ def _pick(label: str, options: list[str], value: str | None, fmt=str, key: str |
     return st.selectbox(label, options, index=index, format_func=fmt, key=key)
 
 
+BADGE_WORD = {"green": "safe", "orange": "at_risk", "red": "risky"}  # same pills as Exact trip
+CARD_CSS = """<style>
+[class*="st-key-ans_"] { background: #FFFFFF; border: 1px solid #E4E4DF; border-radius: 14px;
+  padding: 16px 18px;
+  box-shadow: 0 1px 2px rgba(23,24,26,.05), 0 4px 14px rgba(23,24,26,.05); }
+[class*="st-key-ans_"] h3 { padding-top: 0; }
+.ans-badge { display: inline-block; font-weight: 700; font-size: 1.2rem; line-height: 1.2;
+  padding: 8px 18px; border-radius: 999px; white-space: nowrap; }
+</style>"""
+
+
 def _badge(label: str, color: str) -> str:
-    c = {"orange": "#b26a00", "green": "#1a7f37", "red": "#c62828"}.get(color, "#6e7781")
-    return (
-        f"<span style='background:{c};color:white;padding:0.3em 0.9em;border-radius:1em;"
-        f"font-size:1.4em;font-weight:600'>{label}</span>"
-    )
+    """Verdict pill in the Exact trip colours (pale ground, dark text, >= 4.5:1)."""
+    bg, fg = trip_view.VERDICT_STYLE.get(BADGE_WORD.get(color), trip_view.VERDICT_STYLE[None])
+    return f'<span class="ans-badge" style="background:{bg};color:{fg}">{label}</span>'
 
 
 def _form(data: AppData) -> tuple[Question | None, str]:
@@ -136,33 +145,38 @@ def _rule_caption(vm: dict) -> str:
 
 
 def _answer_view(vm: dict) -> None:
-    st.markdown(_badge(vm["decision"]["label"], vm["decision"]["color"]), unsafe_allow_html=True)
-    st.caption(vm["question"])
-    st.caption(_rule_caption(vm))
-    if vm["official_note"]:
-        st.warning(vm["official_note"])
-    st.subheader("Why")
-    if vm["evidence_note"]:
-        st.caption(vm["evidence_note"])
-    for e in vm["explanations"]:
-        st.markdown(e["sentence"])
-        if e["truth"] is None:
-            st.caption(f"Measured share, {e['n_text']}.")
-        elif e["evidence_caption"]:  # evidence rule (UC-078): range in place of the coverage line
-            st.markdown(e["bar_html"], unsafe_allow_html=True)
-            st.caption(f"truth {e['truth']}")
-            st.caption(e["evidence_caption"])
-        else:
-            st.markdown(e["bar_html"], unsafe_allow_html=True)
-            st.caption(f"truth {e['truth']}")
-            cov = f", coverage {e['coverage']}" if e["coverage"] else ""
-            st.caption(f"{e['n_text']}{cov}")
-    if vm["fallback_note"]:
-        st.info(vm["fallback_note"])
+    with st.container(key="ans_verdict"):
+        st.markdown(
+            _badge(vm["decision"]["label"], vm["decision"]["color"]), unsafe_allow_html=True
+        )
+        st.caption(vm["question"])
+        st.caption(_rule_caption(vm))
+        if vm["official_note"]:
+            st.warning(vm["official_note"])
+    with st.container(key="ans_why"):
+        st.subheader("Why")
+        if vm["evidence_note"]:
+            st.caption(vm["evidence_note"])
+        for e in vm["explanations"]:
+            st.markdown(f"**{e['sentence']}**")
+            if e["truth"] is None:
+                st.caption(f"Measured share, {e['n_text']}.")
+            elif e["evidence_caption"]:  # evidence rule (UC-078): range, not the coverage line
+                st.markdown(e["bar_html"], unsafe_allow_html=True)
+                st.caption(f"truth {e['truth']}")
+                st.caption(e["evidence_caption"])
+            else:
+                st.markdown(e["bar_html"], unsafe_allow_html=True)
+                st.caption(f"truth {e['truth']}")
+                cov = f", coverage {e['coverage']}" if e["coverage"] else ""
+                st.caption(f"{e['n_text']}{cov}")
+        if vm["fallback_note"]:
+            st.info(vm["fallback_note"])
 
 
 def _official_view(vm: dict) -> None:
     left, right = st.columns(2)
+    left, right = left.container(key="ans_own"), right.container(key="ans_official")
     with left:
         st.subheader("Your view")
         st.markdown(
@@ -212,7 +226,14 @@ def _chatbot_view(data: AppData, q: Question) -> None:
     values = checker_values(q, hub_arrivals(q, data.arrivals, config), connections, config)
     claims = parse_output(qid, raw, load_lexicon())
     vm = chatbot_view_model(raw, [check(c, values, data.vocab, config) for c in claims])
-    st.markdown(vm["text"])
+    with st.container(key="ans_chat_text"):
+        st.markdown(vm["text"])
+    with st.container(key="ans_chat_claims"):
+        _claims(vm)
+
+
+def _claims(vm: dict) -> None:
+    st.subheader("Claims checked against the data")
     for c in vm["claims"]:
         color = BADGE_COLORS[c["badge"]]
         value = c["truth"] if c["truth"] is not None else c["note"]
@@ -223,26 +244,28 @@ def _chatbot_view(data: AppData, q: Question) -> None:
 
 def main() -> None:
     args = _args()
-    st.set_page_config(page_title="Swiss public-transport assistant", layout="wide")
+    st.set_page_config(page_title=chrome.APP_NAME, layout="wide")
+    st.markdown(chrome.CSS + CARD_CSS, unsafe_allow_html=True)
+    view = _param("view", "answer")
+    keys = list(VIEWS)
+    with st.container(key=chrome.NAV_KEY):  # app bar + view tabs (UC-098)
+        st.markdown(chrome.bar_html(), unsafe_allow_html=True)
+        choice = st.radio(
+            "View",
+            keys,
+            index=keys.index(view) if view in keys else 0,
+            format_func=VIEWS.get,
+            horizontal=True,
+            label_visibility="collapsed",
+        )
     head = st.container()  # the title depends on the view (the journey planner has its own)
     if updated_since_last_check():  # UC-101: new days or a new timetable from app_update.py
         st.cache_resource.clear()
     data = _data(args.sample)
     if data.sample:
         st.warning("Synthetic sample data (test fixture), not real measurements.")
-    view = _param("view", "answer")
-    keys = list(VIEWS)
-    choice = st.radio(
-        "View",
-        keys,
-        index=keys.index(view) if view in keys else 0,
-        format_func=VIEWS.get,
-        horizontal=True,
-        label_visibility="collapsed",
-    )
     if choice not in ("trip", "words"):  # those views have their own heading
         head.title("Is my connection reliable?")
-    head.caption("Swiss public-transport assistant · explanations from fuzzy linguistic summaries")
     if choice == "trip":  # journey planner with its own search card and heading (D-036, UC-091)
         trip_view.render(data)
         return
