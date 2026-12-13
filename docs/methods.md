@@ -818,6 +818,15 @@ invariants or results/. It composes §5.3 and §5.4 (`find_itineraries`, `replay
 travel date (Mon-Fri weekday, Sat/Sun weekend) picks the history: the runs of that day type
 in the data window (D-040, D-041); before the 2027 timetable (UC-101) the list is not yet
 the timetable of the travel date (D-036 (5)) and says so.
+From the 2027 timetable the list is the planned trains of the travel date (UC-101). Each
+is matched to the history: same train numbers and planned hub times, else (D-042, UC-104) same
+train numbers and change station with planned times at most 15 min apart, the closest. A moved
+connection keeps each history day's delays (feeder arrival, connecting departure, destination
+arrival), so a day's real change time is its history value + (new planned change - old planned
+change); the answer, late-feeder evidence and what-if are computed on the new times, without
+plan B and planned tracks of the old timetable. Assumption: a train's delays do not depend on a
+move of a few minutes. Unmatched connections get no verdict with the reason (direct train;
+first train starts at the origin, where ARRIVALS have no times; new in the timetable).
 Candidates are the itineraries of `find_itineraries` departing the origin at or after
 "depart at" (to 23:59), direct and with one change at every study hub that is neither origin
 nor destination. Only offered itineraries (planned change ≥ T_pair, D-033) are kept; a
