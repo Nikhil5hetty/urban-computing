@@ -1,14 +1,22 @@
-% UC-073: Seminar slide deck. Build: make paper-numbers, then cd slides && tectonic main.tex
+% UC-073 / UC-084: Seminar slide deck, one system on the revised rules (D-032, D-033, D-034).
+% Build: make paper-numbers, then cd slides && tectonic main.tex
 % Every result number comes from a macro of ../paper/numbers.tex (invariant I6 also checks
-% this deck, UC-079). Screenshots: ../paper/figures/app_*.png (real data, question q0003).
+% this deck, UC-079). Screenshots: ../paper/figures/app_answer.png, app_official.png,
+% app_chatbot.png (real data, shown whole and scaled, so retaken screenshots need no crop).
 \documentclass[11pt,aspectratio=169]{beamer}
 \usetheme{default}
 \usecolortheme{beaver}
 \setbeamertemplate{navigation symbols}{}
 \setbeamertemplate{footline}[frame number]
 \usepackage{booktabs}
+\usepackage{tabularx}
 \graphicspath{{../paper/figures/}}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}  % ragged table column
 \input{../paper/numbers}  % generated: make paper-numbers (results/results.json)
+
+% One explanation sentence of an example answer: sentence, truth and (if any) its range.
+\newcommand{\exsentence}[3]{\edef\exrange{#3}\item #1\\{\scriptsize\color{gray}truth
+  #2\ifx\exrange\empty\else, holds over \CILevel{} range \exrange\fi}}
 
 \title{Can I Trust My Connection?}
 \subtitle{Fuzzy linguistic summaries as the explainable core of a\\
@@ -25,7 +33,8 @@ Swiss public-transport assistant}
 
 \begin{frame}{A citizen's question}
   \begin{center}
-    \Large\emph{``Is my connection at Olten reliable? I have four minutes.''}
+    \Large\emph{``I arrive at Bern on the IR35 in the evening peak and have
+    \ExampleMainMargin{} minutes to change. Is my connection reliable?''}
   \end{center}
   \vspace{1em}
   \begin{columns}[T]
@@ -33,26 +42,44 @@ Swiss public-transport assistant}
       \textbf{The official answer}
       \begin{itemize}
         \item A train is punctual if it arrives less than 3 minutes late
-        \item Reported for the network as a whole
-        \item Ignores \emph{which} train and \emph{how much} time I have
+        \item Reported for trains, not for \emph{my} change
+        \item Ignores how much time I have to change
       \end{itemize}
     \end{column}
     \begin{column}{0.48\textwidth}
       \textbf{A chatbot's answer}
       \begin{itemize}
-        \item Fluent, e.g.\ ``most of your trains are slightly late''
-        \item Vague words that nobody checks
-        \item Is the sentence \emph{true} for the data?
+        \item Fluent, e.g.\ ``most transfers are on time or slightly late''
+        \item Vague quantified words: are they \emph{true} for the data?
+        \item Which of its claims can be checked at all?
       \end{itemize}
     \end{column}
   \end{columns}
 \end{frame}
 
 \begin{frame}{Official view vs.\ my trip}
-  \centering
-  \includegraphics[width=\textwidth,trim={720 720 120 540},clip]{app_official.png}\\[0.3em]
-  \small Bern, IR35, evening peak, 4 minutes to change (real data): officially \emph{safe},
-  but \emph{at risk} for this passenger.
+  \small Bern, IR35, evening peak, \ExampleMainMargin{} min to change
+  = the official minimum (\ExampleMainOfficialMinimum{} min) + 1 min (real data)
+  \vspace{0.6em}
+  \begin{columns}[T]
+    \begin{column}{0.3\textwidth}
+      \textbf{Official view: \ExampleMainOfficial}\\[0.3em]
+      \small punctual = less than 3 minutes late; my time to change is ignored
+    \end{column}
+    \begin{column}{0.66\textwidth}
+      \textbf{My trip: \ExampleMainBadge}\\[0.3em]
+      \small Why:
+      \begin{itemize}
+        \exsentence{\ExampleMainSentenceOne}{\ExampleMainTruthOne}{\ExampleMainRangeOne}
+        \exsentence{\ExampleMainSentenceTwo}{\ExampleMainTruthTwo}{\ExampleMainRangeTwo}
+        \exsentence{\ExampleMainSentenceThree}{\ExampleMainTruthThree}{\ExampleMainRangeThree}
+        \exsentence{\ExampleMainSentenceFour}{\ExampleMainTruthFour}{\ExampleMainRangeFour}
+      \end{itemize}
+    \end{column}
+  \end{columns}
+  \vspace{0.8em}
+  \small With \ExampleFlagMargin{} min: \textbf{\ExampleFlagBadge} (official view:
+  \ExampleFlagOfficial), flagged ``\ExampleFlagOfficialNote''
 \end{frame}
 
 \begin{frame}{Why Computing with Words?}
@@ -63,105 +90,172 @@ Swiss public-transport assistant}
       hold \emph{to a degree} --- like for a commuter
     \item \textbf{One truth computation} gives both the decision word
       (\emph{safe} / \emph{at risk} / \emph{risky}) and its explanation
-      \\$\Rightarrow$ the explanation is faithful by construction
-    \item Every stated truth is recomputed from the data (invariant I4: \IfourStatus)
-    \item Quality measures (Hudec): coverage and regional quality
+      \\$\Rightarrow$ the explanation is faithful by construction; every stated truth is
+      recomputed from the data (invariant I4: \IfourStatus, \IfourAnswers{} answers)
+    \item \textbf{Two rules} make the words fit a passenger:
+      \begin{enumerate}
+        \item ``missed'' is measured against the \emph{official minimum transfer time} of the
+          timetable (Zürich HB \HtwooneTcellZurichHB, Bern \HtwooneTcellBern, Olten
+          \HtwooneTcellOlten{} min), not a fixed 2 minutes
+        \item a sentence is shown only if the data back it: it stays true over its
+          \CILevel{} range
+      \end{enumerate}
   \end{itemize}
 \end{frame}
 
 \begin{frame}{The assistant}
-  \centering
-  \includegraphics[width=0.92\textwidth,trim={720 400 120 520},clip]{app_answer.png}\\[0.2em]
-  \small Decision word, then every sentence with its truth, observations and coverage.
+  \begin{enumerate}
+    \item \textbf{Question}: station, arriving line, time of day, days, my time to change $m$
+    \item \textbf{Official minimum} $T$ for this change (Swiss timetable 2026); if $m < T$
+      the answer is flagged ``not offered''
+    \item \textbf{Offered connections} of that segment: personal slack
+      $s = m + (\text{actual} - \text{planned gap}) - T_{\text{pair}}$; the fuzzy share
+      ``missed'' gives \emph{safe} / \emph{at risk} / \emph{risky}
+    \item \textbf{Why}: the sentence about my own connections, then at most three sentences
+      that pass the evidence check, each with truth, observations and its \CILevel{} range
+    \item \textbf{Official view} side by side: the 3-minute punctuality verdict
+    \item \textbf{Chatbot view}: a stored model answer; claims that can be checked are
+      checked, causal claims are marked as not checkable
+  \end{enumerate}
 \end{frame}
 
 \begin{frame}{Study design}
   \begin{itemize}
     \item \textbf{Data}: opentransportdata.swiss Ist-Daten, 1--28 October 2026, measured
-      (REAL) arrival times of all operators
-    \item \textbf{Connections} reconstructed at three hubs: Zürich HB, Bern, Olten
-    \item \textbf{Fixed question set}: hub, line, time band, days, margin --- generated once
-      with the study seed and committed before the language-model runs
-    \item \textbf{Pre-registered} hypotheses H1a--H3c and decision rules; invariants I1--I5
-      pass on the real data, I6 (no hand-typed numbers in the paper) passes
-    \item Language model: Apertus-8B-Instruct, run locally on UBELIX (GPU)
+      (REAL) arrivals of all operators; official transfer times from the
+      Swiss timetable 2026 (HRDF); connections at Zürich HB, Bern and Olten
+    \item \textbf{Three SRQs}: is the answer about my trip? at risk for whom? can I trust
+      the chatbot?
+    \item \textbf{Pre-registered first}: H1a--H3c with frozen decision rules
+    \item \textbf{Revised after an audit} (post hoc, labelled): H1.1 (D-032),
+      H2.1 / H2.2 (D-033), H3.1--H3.3 and one system on the revised rules (D-034);
+      the pre-registered results stay on record
+    \item \textbf{Questions}: \HtwooneNCells{} official cells (station, line, time band, days, buffer
+      above the minimum) plus the two examples; language model
+      \texttt{\LlmModelId}, run locally on UBELIX
+    \item Invariants on the real data: I1 \IoneStatus, I2 \ItwoStatus, I3 \IthreeStatus,
+      I4 \IfourStatus, I5 \IfiveStatus; I6 (no hand-typed numbers on these slides)
+      \IsixStatus
   \end{itemize}
 \end{frame}
 
 \begin{frame}{SRQ1: Is the answer about my trip?}
   \begin{itemize}
-    \item \textbf{H1a} (\HoneaVerdict): \textbf{\HoneaPointPct} of valid restricted summaries fail
-      Hudec's coverage condition --- the local sentences about \emph{my} line are ranked
-      down by a network-wide quality measure
-    \item \textbf{H1b} (\HonebVerdict): \textbf{\HonebValue} masking cases in both halves of the period,
-      e.g.\ network: ``\emph{most} arrivals are on time'' vs.\ R36: ``\emph{about half} of
-      the R36 arrivals are on time''
-    \item \textbf{H1c} (\HonecVerdict): ranking by quality instead of validity changes the
-      top-20 (Kendall $\tau$ = \HonecPoint, $p$ \HonecP; the validity list is saturated:
-      many summaries are tied at its cutoff)
+    \item \textbf{H1a} (pre-registered, \HoneaVerdict): \HoneaPointPct{} of valid restricted
+      summaries fail Hudec's coverage --- true by construction: coverage is measured
+      against the whole network, so any restriction with less than
+      \CoverageStructuralBoundPct{} of all arrivals fails
+    \item \textbf{H1.1} (post hoc, D-032; \HoneoneVerdict): judged on the passenger's own
+      line, \textbf{\HoneonePointPct} of valid local summaries stay true over their
+      \CILevel{} range (CR1, train runs; CI \HoneoneCIPct)
+      \begin{itemize}
+        \item registered Wilson rule beside it: \HoneoneWilsonHullPointPct{}
+          (CI \HoneoneWilsonHullCIPct, \HoneoneWilsonHullVerdict)
+        \item by quantifier: \emph{few} \HoneoneFewPct, \emph{most} \HoneoneMostPct,
+          \emph{about half} only \HoneoneAboutHalfPct{} (weak)
+        \item robust with days as clusters: \HoneoneDiagDaysCrOneTPct
+      \end{itemize}
   \end{itemize}
   \vspace{0.5em}
-  $\Rightarrow$ compute coverage on the \emph{question's} segment, not on the network.
+  $\Rightarrow$ Ask whether the data back the sentence, not whether it covers the network.
 \end{frame}
 
 \begin{frame}{SRQ2: At risk for whom?}
-  \begin{itemize}
-    \item \textbf{H2a} (\HtwoaVerdict): the official 3-minute view and the passenger's
-      margin-based view give a different verdict in \textbf{\HtwoaPointPct} of question cells
-      (\CILevel{} CI \HtwoaCIPct)
-    \item \textbf{H2b} (\HtwobVerdict): flips are \textbf{\HtwobPointPp{} percentage points} more frequent
-      for short margins ($\le 4$ min) than for long ones ($\ge 6$ min), $p$ = \HtwobP
-    \item Both directions occur: officially \emph{safe} but \emph{at risk} for a 4-minute
-      change; officially \emph{at risk} but \emph{safe} with 10 minutes
-  \end{itemize}
-  \vspace{0.5em}
-  $\Rightarrow$ ``Late'' depends on the passenger's own time to change.
+  \begin{columns}[T]
+    \begin{column}{0.46\textwidth}
+      \footnotesize
+      \begin{itemize}
+        \item \textbf{H2.1} (post hoc, D-033; \HtwooneVerdict): on connections the
+          timetable offers, the official 3-minute view and my view differ in
+          \textbf{\HtwoonePointPct} of \HtwooneNCells{} cells (CI \HtwooneCIPct)
+        \item Range: \HtwooneFlipRateFixedtwominPct{} with the fixed 2-min rule
+          (optimistic) to \HtwoonePointPct{} with the official minimum (cautious)
+        \item Mostly stricter for me: officially \emph{safe} but \emph{at risk} in
+          \HtwooneSafeToAtRisk{} cells
+        \item \textbf{H2.2} (\HtwotwoVerdict): flips fall with my buffer above the minimum,
+          \HtwotwoFlipRateSmallPct{} ($b \le 1$) vs.\ \HtwotwoFlipRateLargePct{}
+          ($b \ge 3$), \HtwotwoPointPp{} pp, $p$ \HtwotwoP
+        \item With no buffer, any net delay cuts into the minimum, so zero-buffer flips
+          are partly by definition
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.52\textwidth}
+      \vspace{0.5em}
+      \includegraphics[width=\textwidth]{h21_buffer_flips.pdf}
+    \end{column}
+  \end{columns}
 \end{frame}
 
 \begin{frame}{SRQ3: Can I trust the chatbot?}
+  \small Batch G: the same model and settings as before, prompts on the app's rules
+  (official minimum; evidence-selected sentences with their range)
   \begin{itemize}
     \item Claims that can be checked are checked; causal claims are marked as not checkable.
       Not checkable: \textbf{\SrqthreeRevisedStatsOnlyUnverifiablePct} of the claims with
       statistics only, \textbf{\SrqthreeRevisedFuzzyGroundedUnverifiablePct} with fuzzy grounding
-    \item \textbf{H3a} (\HthreeaVerdict): with statistics only, \textbf{\HthreeaPointPct} of checkable
-      quantified claims are fuzzily false (\CILevel{} CI \HthreeaCIPct)
-    \item \textbf{H3b} (\HthreebVerdict): grounding the prompt in the fuzzy sentences changes the
-      false share by \textbf{\HthreebPointPp{} percentage points} ($p$ \HthreebP)
-    \item \textbf{H3c} (\HthreecVerdict): the crisp and the fuzzy checker disagree on
-      \textbf{\HthreecPointPct} of claims (\CILevel{} CI \HthreecCIPct), between the
+    \item \textbf{H3.1} (post hoc, D-034; \HthreeoneVerdict): with statistics only,
+      \textbf{\HthreeonePointPct} of checkable quantified claims are fuzzily false
+      (CI \HthreeoneCIPct)
+    \item \textbf{H3.2} (\HthreetwoVerdict): grounding the prompt in the fuzzy sentences
+      changes the false share by \textbf{\HthreetwoPointPp{} percentage points}
+      ($p$ \HthreetwoP)
+    \item \textbf{H3.3} (\HthreethreeVerdict): the crisp and the fuzzy checker disagree on
+      \textbf{\HthreethreePointPct} of compared claims (CI \HthreethreeCIPct), between the
       pre-registered bounds
   \end{itemize}
-  \vspace{0.5em}
-  $\Rightarrow$ The truth computation can audit the checkable claims of text it did not write.
+  \vspace{0.3em}
+  $\Rightarrow$ The truth computation audits the checkable claims of text it did not write.
 \end{frame}
 
-\begin{frame}{All pre-registered hypotheses}
-  \centering
-  \begin{tabular}{llll}
+\begin{frame}{Pre-registered $\rightarrow$ revised}
+  \vspace*{-0.8em}
+  \scriptsize
+  \setlength{\tabcolsep}{3pt}
+  \begin{tabularx}{\textwidth}{@{}L{0.11\textwidth} L{0.11\textwidth}
+      >{\raggedright\arraybackslash}X L{0.25\textwidth} L{0.11\textwidth}@{}}
     \toprule
-    SRQ & Hypothesis & Estimate & Verdict \\
+    Pre-registered & Result & Built-in problem & Revision (post hoc) & Result \\
     \midrule
-    1 & H1a low coverage of valid local summaries & \HoneaPointPct & \HoneaVerdict \\
-    1 & H1b masking cases & \HonebValue & \HonebVerdict \\
-    1 & H1c ranking changes (Kendall $\tau$, many ties) & \HonecPoint & \HonecVerdict \\
-    2 & H2a official vs.\ personal verdict differ & \HtwoaPointPct & \HtwoaVerdict \\
-    2 & H2b more flips at short margins & \HtwobPointPp{} pp & \HtwobVerdict \\
-    3 & H3a false claims, statistics only & \HthreeaPointPct & \HthreeaVerdict \\
-    3 & H3b grounding changes false share & \HthreebPointPp{} pp & \HthreebVerdict \\
-    3 & H3c crisp vs.\ fuzzy checker disagree & \HthreecPointPct & \HthreecVerdict \\
+    H1a coverage & \HoneaPointPct, \HoneaVerdict & coverage against the whole network:
+      true by construction below \CoverageStructuralBoundPct{} of arrivals
+      & H1.1 evidence on my line (D-032) & \HoneonePointPct, \HoneoneVerdict \\
+    H1b masking & \HonebValue{} cases, \HonebVerdict & bar of $\ge 1$ case is low with many
+      lines & kept; R36 example checked as a unique line & \\
+    H1c ranking & $\tau$ = \HonecPoint, \HonecVerdict & quality ranking inherits the
+      network-coverage flaw; truth top 20 decided by alphabetical order among ties
+      & kept for the record, not revised (limitation) & \\
+    H2a flips & \HtwoaPointPct, \HtwoaVerdict & fixed 2-min minimum; the timetable says
+      \HtwooneTcellZurichHB{} / \HtwooneTcellBern{} / \HtwooneTcellOlten{} min
+      & H2.1 official minimum (D-033) & \HtwoonePointPct, \HtwooneVerdict \\
+    H2b short margins & \HtwobPointPp{} pp, \HtwobVerdict & short margins lie below every
+      hub's minimum & H2.2 buffer above it (D-033) & \HtwotwoPointPp{} pp, \HtwotwoVerdict \\
+    H3a false claims & \HthreeaPointPct, \HthreeaVerdict & prompts and checks on the old
+      rules, not the system the app shows & H3.1 on Batch G (D-034)
+      & \HthreeonePointPct, \HthreeoneVerdict \\
+    H3b grounding & \HthreebPointPp{} pp, \HthreebVerdict & as H3a & H3.2 (D-034)
+      & \HthreetwoPointPp{} pp, \HthreetwoVerdict \\
+    H3c checkers & \HthreecPointPct, \HthreecVerdict & as H3a & H3.3 (D-034)
+      & \HthreethreePointPct, \HthreethreeVerdict \\
     \bottomrule
-  \end{tabular}
+  \end{tabularx}\\
+  Not checkable in Batch C: \SrqthreeStatsOnlyUnverifiablePct{} (statistics only),
+  \SrqthreeFuzzyGroundedUnverifiablePct{} (fuzzy grounding); all results stay on record.
 \end{frame}
 
 \begin{frame}{Demo}
+  % Screenshots of app/screenshots.py (1400 x 900 viewport, scale 2): the crop removes only
+  % the sidebar, the right margin, the blank header and the lower part of the page.
   \centering
-  \includegraphics[width=\textwidth,trim={720 840 120 520},clip]{app_chatbot.png}\\[0.6em]
-  \raggedright
+  \includegraphics[width=0.32\textwidth,trim={700 500 800 200},clip]{app_answer.png}\hfill
+  \includegraphics[width=0.32\textwidth,trim={700 500 140 200},clip]{app_official.png}\hfill
+  \includegraphics[width=0.32\textwidth,trim={700 500 800 200},clip]{app_chatbot.png}\\[0.5em]
+  \raggedright\small
   \begin{itemize}
-    \item Answer, official view and chatbot view for the same question
-    \item The chatbot view shows the stored model answer and checks each claim that can be
-      checked; causal claims are marked as not checkable. Here the model put \emph{late} in
-      the restriction field, so its claim cannot be checked
+    \item The two rules are visible: the official minimum next to the time-to-change
+      slider, the ``not offered'' flag when my time is below it, and the \CILevel{} range under each
+      sentence in ``Why''
+    \item Answer, official view and chatbot view for the same question; the chatbot view
+      checks each claim that can be checked; causal claims are marked as not checkable
     \item No language model is called at run time:
       \texttt{uv run streamlit run app/main.py}
   \end{itemize}
@@ -169,26 +263,36 @@ Swiss public-transport assistant}
 
 \begin{frame}{Limitations}
   \begin{itemize}
-    \item Measured (REAL) times only; coverage differs between operators
-    \item Connections are reconstructed, not the operators' planned connections
-    \item Four weeks in October; connections at three hubs only
-    \item One language model, two prompt conditions
+    \item The revisions are post hoc and exploratory: defined after the pre-registered
+      results, labelled with their decisions
+    \item One timetable release: some trains do not match it (SZU); arrival matching
+      \HtwooneArrivalMatchRatePct, so the train-pair rules are ``partly applied''
+    \item Every question cell uses the station's minimum; line and operator rules act only
+      per connection
+    \item ``Missed'' comes from observed delay shifts of reconstructed connections (actual
+      $-$ planned gap), not from the passenger's own trains
+    \item About three quarters of chatbot claims are not checkable
+      (\SrqthreeRevisedStatsOnlyUnverifiablePct{} / \SrqthreeRevisedFuzzyGroundedUnverifiablePct)
     \item No user study: claims are about verifiable explanations, not about understanding
-    \item Eight tests without correction for multiple testing
   \end{itemize}
 \end{frame}
 
 \begin{frame}{Take-aways}
   \begin{itemize}
-    \item Fuzzy linguistic summaries can be the \textbf{explainable core} of a
-      citizen-facing assistant: decision and explanation from one truth computation
-    \item Answers must be about \textbf{my trip}: network-wide quality and the official
-      3-minute view often miss it
-    \item The same truth computation \textbf{audits the checkable claims of chatbot text};
-      grounding the model in
-      fuzzy sentences makes its claims far less often false
+    \item \textbf{SRQ1}: judged on the passenger's own line, \HoneonePointPct{} of valid
+      local summaries are backed by the data --- fuzzy summaries can be the
+      \textbf{explainable core} of the answer
+    \item \textbf{SRQ2}: on connections the timetable offers, the official view and the
+      passenger's view differ in \HtwoonePointPct{} of cells, most at small buffers ---
+      ``late'' depends on \textbf{my} time to change
+    \item \textbf{SRQ3}: the same truth computation \textbf{audits the checkable claims of
+      chatbot text}; grounding changes the false share by \HthreetwoPointPp{}
+      percentage points
   \end{itemize}
-  \vspace{1.5em}
+  \vspace{0.8em}
+  Coverage asked the wrong question for a passenger: not ``does it cover the network?''
+  but ``do the data back it for my trip?''
+  \vspace{1.2em}
   \begin{center}
     Thank you --- questions?
   \end{center}
