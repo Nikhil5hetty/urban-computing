@@ -8,6 +8,7 @@ import json
 import re
 import shutil
 from collections import Counter
+from concurrent.futures import ProcessPoolExecutor
 from dataclasses import asdict, dataclass, field
 from datetime import date
 from pathlib import Path
@@ -202,10 +203,12 @@ def ingest_day(csv_path: Path, out_dir: Path) -> IngestReport:
     return report
 
 
-def ingest_all(raw_dir: Path, out_dir: Path) -> list[IngestReport]:
+def ingest_all(raw_dir: Path, out_dir: Path, workers: int = 1) -> list[IngestReport]:
     """Ingest daily CSVs into out_dir and write a JSON report in its parent.
 
-    Return per-file reports in filename order. Non-CSV entries are ignored.
+    Return per-file reports in filename order. Non-CSV entries are ignored. `workers`: days
+    ingested in parallel processes (UC-099; each uses one DuckDB thread and 256 MB); the
+    output is the same as with one worker.
     """
     paths = sorted(
         path for path in raw_dir.iterdir() if path.is_file() and path.suffix.lower() == ".csv"
@@ -217,14 +220,21 @@ def ingest_all(raw_dir: Path, out_dir: Path) -> list[IngestReport]:
     with TemporaryDirectory(dir=out_dir) as staging:
         stage = Path(staging)
         outputs = set()
-        for path in paths:
-            with TemporaryDirectory(dir=stage) as daily:
-                output, report = _write_day(path, Path(daily))
-                if output.name in outputs:
-                    raise ValueError(f"{path}: multiple CSVs for {output.stem}")
-                outputs.add(output.name)
-                output.replace(stage / output.name)
-                reports.append(report)
+        dailies = [stage / f".day-{i:05d}" for i in range(len(paths))]
+        for daily in dailies:
+            daily.mkdir()
+        if workers > 1:
+            with ProcessPoolExecutor(max_workers=workers) as pool:
+                results = list(pool.map(_write_day, paths, dailies))
+        else:
+            results = [_write_day(path, daily) for path, daily in zip(paths, dailies, strict=True)]
+        for path, daily, (output, report) in zip(paths, dailies, results, strict=True):
+            if output.name in outputs:
+                raise ValueError(f"{path}: multiple CSVs for {output.stem}")
+            outputs.add(output.name)
+            output.replace(stage / output.name)
+            shutil.rmtree(daily)
+            reports.append(report)
         report_file = stage / "ingest_report.json"
         payload = {
             "versions": {"duckdb": duckdb.__version__, "pyarrow": pa.__version__},

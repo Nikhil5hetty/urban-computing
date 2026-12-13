@@ -268,6 +268,28 @@ slack-grace macros themselves are complete. Run I2 after a batch-G `make eval`.
 | [x] | I1 tables | `make slack-grace` | UC-095 | 5 CSVs; 896,795 change days, 7.3 % short, 30 / 51 / 73 / 82 % of them < 0.5 / 1 / 2 / 3 min short; 34,588 patterns, risky 13 % → 5.8 % (cancelled left out 9.4 % → 1.8 %), 0 stricter | laptop, 11 Dec 2026: as expected, 12 s |
 | [ ] | I2 paper | `make paper-numbers` | UC-095 | `paper/numbers.tex` with `\SlackGrace…`, `paper/tables/slack_grace.tex`, `paper/figures/slack_grace.pdf`; I6 pass | |
 
+## Batch J — the Exact trip's 13-week window (UC-099, D-040; app only)
+
+The app's own history: 13 weeks ending on the newest published day (on 12 Dec 2026:
+12 Sep – 11 Dec), under `data/app/` with its own manifest; the study's October data and every
+result stay unchanged. Months with an archive (Sep, Oct, Nov) come from the monthly archives
+(fetched in parallel), the current month day by day from the catalogue's daily files. Ingest
+and arrivals run one day per process (`WORKERS` = `SLURM_CPUS_PER_TASK`; same output as one
+worker, tested), connections in DuckDB on all cores.
+
+```bash
+sbatch slurm/app_data.sbatch                 # J1 + J2 on one epyc2 node, 64 CPUs, 240 GB
+# if compute nodes cannot reach the portal: on the login node first
+make app-config && uv run python scripts/download_data.py --data-dir data/app --workers 4 \
+  --period $(uv run python scripts/app_config.py --print-period)
+# then copy data/app/study.yaml and data/app/processed/ to the laptop (rsync)
+```
+
+| ✓ | Step | Command | Ticket | Expected output | Summary |
+|---|---|---|---|---|---|
+| [ ] | J1 app data | `sbatch slurm/app_data.sbatch` (= `make app-data`) | UC-099 | `data/app/study.yaml`, `data/app/MANIFEST.json`, `data/app/processed/{arrivals,connections,hub_journeys,hrdf_hub_trips,hub_tracks}.parquet` + `transfer_times.json` for the 91 days | |
+| [ ] | J2 smoke | `uv run python scripts/app_smoke.py` | UC-099 | the period; Wed 16 Dec and Sat 19 Dec Bern Bümpliz Nord → Zürich HB with verdicts (the Saturday ones no longer "only N weekend days") | |
+
 ## Rules
 
 - Never edit `data/raw/`. If a step fails because of the data, open an issue with the

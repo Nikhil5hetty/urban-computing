@@ -10,6 +10,7 @@ data/interim/llm_revised/ (Batch G, D-034) for questions of eval/questions_llm_r
 from __future__ import annotations
 
 import json
+import os
 import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -51,10 +52,25 @@ class AppData:
     hub_tracks: pd.DataFrame | None = None
 
 
+def app_config_path(root: Path = ROOT) -> Path | None:
+    """UC-099 (D-040): the app's derived config (`UC_APP_CONFIG`, else data/app/study.yaml)
+    if it exists and its processed data is built; else None (the study's October data)."""
+    env = os.environ.get("UC_APP_CONFIG")
+    path = Path(env) if env else root / "data" / "app" / "study.yaml"
+    if not path.exists():
+        return None
+    data = (yaml.safe_load(path.read_text(encoding="utf-8")) or {}).get("data") or {}
+    processed = root / str(data.get("processed_dir", ""))
+    return path if (processed / "connections.parquet").exists() else None
+
+
 def load(sample: bool, root: Path = ROOT) -> AppData:
     """Study config, vocabulary and tables. `sample`: build arrivals / connections from the
     synthetic fixture (tests/fixtures/ist_sample), exactly like invariant I4."""
-    config = yaml.safe_load((root / "config" / "study.yaml").read_text(encoding="utf-8"))
+    config_path = root / "config" / "study.yaml"
+    if not sample:  # UC-099 (D-040): the Exact trip's own data window when it is built
+        config_path = app_config_path(root) or config_path
+    config = yaml.safe_load(config_path.read_text(encoding="utf-8"))
     vocab_path = root / "config" / "vocabulary.yaml"
     tmp = None
     if sample:
