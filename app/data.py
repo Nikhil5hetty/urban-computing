@@ -1,5 +1,8 @@
 """Data loading for the prototype (UC-060): processed tables, or the fixture with --sample.
 
+The "Exact trip" view (D-035, UC-089) also uses the HRDF hub trips and the planned tracks
+at the hubs when they are built (`load_trip_tables`).
+
 No LLM is called: the "Chatbot view" only reads the stored revised outputs in
 data/interim/llm_revised/ (Batch G, D-034) for questions of eval/questions_llm_revised.jsonl.
 """
@@ -7,6 +10,7 @@ data/interim/llm_revised/ (Batch G, D-034) for questions of eval/questions_llm_r
 from __future__ import annotations
 
 import json
+import os
 import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -25,6 +29,8 @@ RAW_KEYS = ("raw_output", "raw", "output", "text")  # TODO(verify): UC-040 recor
 # D-034 (UC-080): the chatbot view shows only the revised (Batch G) answers.
 LLM_QUESTIONS = Path("eval") / "questions_llm_revised.jsonl"
 LLM_ANSWERS = Path("data") / "interim" / "llm_revised" / "fuzzy_grounded"
+HUB_TRIPS_FILE = "hrdf_hub_trips.parquet"  # UC-076, D-035
+HUB_TRACKS_FILE = "hub_tracks.parquet"  # UC-086, D-035
 
 
 @dataclass
@@ -40,12 +46,34 @@ class AppData:
     official_connections: pd.DataFrame | None = None
     official_config: dict | None = None
     official_problem: str | None = None
+    # Exact trip (D-035, UC-089): HRDF hub trips (`hrdf_hub_trips.parquet`, UC-076) and
+    # planned tracks at the hubs (`hub_tracks.parquet`, UC-086); None if not built.
+    hub_trips: pd.DataFrame | None = None
+    hub_tracks: pd.DataFrame | None = None
+    # UC-101 (D-040): the timetable passengers travel on (newest HRDF release, e.g. 2027),
+    # data/app/processed/planned/; None if not built.
+    planned: Any = None
+
+
+def app_config_path(root: Path = ROOT) -> Path | None:
+    """UC-099 (D-040): the app's derived config (`UC_APP_CONFIG`, else data/app/study.yaml)
+    if it exists and its processed data is built; else None (the study's October data)."""
+    env = os.environ.get("UC_APP_CONFIG")
+    path = Path(env) if env else root / "data" / "app" / "study.yaml"
+    if not path.exists():
+        return None
+    data = (yaml.safe_load(path.read_text(encoding="utf-8")) or {}).get("data") or {}
+    processed = root / str(data.get("processed_dir", ""))
+    return path if (processed / "connections.parquet").exists() else None
 
 
 def load(sample: bool, root: Path = ROOT) -> AppData:
     """Study config, vocabulary and tables. `sample`: build arrivals / connections from the
     synthetic fixture (tests/fixtures/ist_sample), exactly like invariant I4."""
-    config = yaml.safe_load((root / "config" / "study.yaml").read_text(encoding="utf-8"))
+    config_path = root / "config" / "study.yaml"
+    if not sample:  # UC-099 (D-040): the Exact trip's own data window when it is built
+        config_path = app_config_path(root) or config_path
+    config = yaml.safe_load(config_path.read_text(encoding="utf-8"))
     vocab_path = root / "config" / "vocabulary.yaml"
     tmp = None
     if sample:
@@ -74,7 +102,56 @@ def load(sample: bool, root: Path = ROOT) -> AppData:
         config = {**config, "connections": {**config["connections"], "hub_stop_ids": hub_ids}}
     data = AppData(config, load_vocabulary(vocab_path), arrivals, connections, sample, tmp)
     _load_official(data, Path(paths["processed_dir"]), Path(paths["interim_dir"]), hub_ids)
+    # with --sample the synthetic HRDF outputs are written to processed/official
+    trip_dir = Path(paths["processed_dir"]) / ("official" if sample else "")
+    data.hub_trips, data.hub_tracks = load_trip_tables(trip_dir)
+    if not sample:
+        data.planned = load_planned(root)
     return data
+
+
+UPDATE_STAMP = Path("data") / "app" / "updated_at"  # written by scripts/app_update.py
+_SEEN: dict[str, str | None] = {}
+
+
+def updated_since_last_check(root: Path = ROOT) -> bool:
+    """UC-101: True once after scripts/app_update.py wrote a new stamp (the running app then
+    clears its cached data and searches); False on the first check and when unchanged."""
+    path = root / UPDATE_STAMP
+    stamp = path.read_text(encoding="utf-8").strip() if path.exists() else None
+    first = "stamp" not in _SEEN
+    changed = not first and stamp != _SEEN["stamp"]
+    _SEEN["stamp"] = stamp
+    return changed
+
+
+def load_planned(root: Path = ROOT):
+    """UC-101: the built planned timetable (`UC_PLANNED_DIR`, else data/app/processed/planned),
+    or None."""
+    from urban_computing.data.planned_trips import Timetable
+
+    env = os.environ.get("UC_PLANNED_DIR")
+    return Timetable.load(Path(env) if env else root / "data" / "app" / "processed" / "planned")
+
+
+def load_trip_tables(processed: Path) -> tuple[pd.DataFrame | None, pd.DataFrame | None]:
+    """Tables of the "Exact trip" view (D-035, UC-089), each None if its file is missing.
+
+    Input: the processed-data directory. Output: (hub_trips from `hrdf_hub_trips.parquet`
+    of `make data-transfer-times`, hub_tracks from `hub_tracks.parquet` of
+    `make data-hub-tracks`, schema `data/track_schema.py: HUB_TRACKS`).
+    """
+    frames = []
+    for name in (HUB_TRIPS_FILE, HUB_TRACKS_FILE):
+        path = Path(processed) / name
+        frames.append(pd.read_parquet(path) if path.exists() else None)
+    return frames[0], frames[1]
+
+
+def stop_names(data: AppData) -> list[str]:
+    """Distinct stop names of the arrivals table (sorted), for the exact-trip suggestions."""
+    names = data.arrivals["stop_name"].dropna().astype(str)
+    return sorted(n for n in names.unique() if n)
 
 
 def _load_official(data: AppData, processed: Path, interim: Path, hub_ids) -> None:

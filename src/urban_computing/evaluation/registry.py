@@ -32,6 +32,7 @@ EXPERIMENT_MODULES = (
     "urban_computing.evaluation.srq2_official",  # UC-076: H21 H22 (post hoc, D-033)
     "urban_computing.evaluation.srq3",  # UC-052: H3a H3b H3c
     "urban_computing.evaluation.srq3_revised",  # UC-080: H31 H32 H33 (post hoc, D-034)
+    "urban_computing.evaluation.slack_grace",  # UC-095: slack grace tables (post hoc, D-038)
     "urban_computing.evaluation.ablations",  # UC-054 (tables only)
 )
 

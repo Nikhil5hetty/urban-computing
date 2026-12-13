@@ -88,6 +88,56 @@ connections at Bern are missed'': few is not none, and for a short change those 
 matter. The opposite flip also occurs: on the S20 into Olten on Friday nights the official
 view says \emph{at risk}, while a passenger with ten minutes to change is \emph{safe}.
 
+\subsubsection{Post hoc: where does \emph{missed} begin?}
+\label{sec:slack-grace}
+This analysis was added after the evaluation (decision D-038) and tests no hypothesis. The
+pre-registered word \emph{missed} (Section~\ref{sec:vocabulary}) is fully true as soon as
+a change is half a minute short of the minimum transfer time. Measured against the
+official minimum transfer times of the timetable (HRDF, decision D-033), \SlackGraceShortPct{}
+of the \SlackGraceNDays{} observed change days at the three hubs were short of it, and most
+of them by very little: \SlackGraceShortUnderHalfMinPct{} by less than half a minute,
+\SlackGraceShortUnderOneMinPct{} by less than one minute and \SlackGraceShortUnderTwoMinPct{}
+by less than two (Figure~\ref{fig:slack-grace}b). The data contain the trains' times, not
+whether a passenger caught the train, so they cannot say where \emph{missed} begins; the
+official minimum is a planning value of the timetable, not a measured limit. We therefore
+set a second word, \emph{missed} with one minute of grace: false up to one minute short,
+fully true from three minutes short, linear in between (Figure~\ref{fig:slack-grace}a), and
+report how the verdicts depend on that choice.
+
+Table~\ref{tab:slack-grace} gives the verdicts of the \SlackGraceNPatterns{} change
+patterns (the same arriving and departing train at the same planned times on at least ten
+days). With grace, the share of \emph{risky} patterns falls from
+\SlackGraceOfficialRiskyPct{} to \SlackGraceGraceRiskyPct{}: \SlackGraceRiskyToAtRisk{}
+patterns move from \emph{risky} to \emph{at risk}, \SlackGraceRiskyToSafe{} from
+\emph{risky} to \emph{safe} and \SlackGraceAtRiskToSafe{} from \emph{at risk} to
+\emph{safe}; \SlackGraceNStricter{} become stricter. Much of the remaining risk comes from
+cancellations: on \SlackGraceCancelledPct{} of the change days the departing train was
+cancelled, which counts as missed under both words. With those days left out, as in the
+prototype's journey planner, \SlackGraceGraceRiskyNoCancelPct{} of the patterns remain
+\emph{risky} (\SlackGraceOfficialRiskyNoCancelPct{} with the pre-registered word). The
+sweep in Figure~\ref{fig:slack-grace}c moves the start of \emph{missed} from zero to
+\SlackGraceSweepMaxStart{} minutes short; most of the change happens within the first
+minute, and at \SlackGraceSweepMaxStart{} minutes \SlackGraceSweepMaxStartRiskyPct{} of the
+patterns are still \emph{risky}. For a passenger, a change missed by seconds is a tight
+change, not a lost one; the prototype therefore judges changes with the word with grace,
+measured against the planned change time of the connection (decision D-039), while the
+study's results keep the pre-registered word.
+
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=\linewidth]{figures/slack_grace.pdf}
+  \caption{Post hoc (D-038). (a) Membership in \emph{missed} over the slack, the actual
+  change time minus the official minimum transfer time: pre-registered (solid) and with one
+  minute of grace (dashed). (b) Slack of all observed change days at the three hubs; days
+  short of the official minimum in dark. (c) Share of \emph{safe}, \emph{at risk} and
+  \emph{risky} change patterns when \emph{missed} starts $g$ minutes short and is fully true
+  two minutes later; thin lines: the pre-registered word; $g$ of one minute is the word with
+  grace.}
+  \label{fig:slack-grace}
+\end{figure}
+
+\input{tables/slack_grace}
+
 \subsubsection{SRQ3: Can I trust the chatbot?}
 The language model \texttt{\LlmModelId} answered the questions in two conditions: with
 summary statistics only, and grounded in the assistant's fuzzy decision and explanation

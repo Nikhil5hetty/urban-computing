@@ -785,6 +785,87 @@ def _example_macros(sink: _Sink, results: Mapping[str, Any], tables_dir: Path | 
                      f"{percent_range(ev['lo'], ev['hi'], '--')}\\%", hint)  # fmt: skip
 
 
+# --------------------------------------------------------------------- UC-095 slack grace
+
+SLACK_GRACE_HINT = "run `make slack-grace` (or `make eval`)"
+SLACK_RULES = (("official", "Official", "Pre-registered \\emph{missed}"),
+               ("grace", "Grace", "\\emph{missed} with 1 min grace"))  # fmt: skip
+SLACK_CONVENTIONS = (("missed", ""), ("left out", "NoCancel"))
+SLACK_SHORT = (("0_5", "Half"), ("1", "One"), ("2", "Two"), ("3", "Three"))
+
+
+def _slack_grace_macros(sink: _Sink, tables_dir: Path | None) -> None:
+    """Post-hoc slack-grace analysis (UC-095, D-038): shortfall shares, verdict shares per
+    word (cancelled days counted as missed / left out), flips, the sweep's ends, and
+    tables/slack_grace.tex. Source: results/tables/slack_grace_*.csv."""
+    short = {r["hub"]: r for r in _read_csv(tables_dir, "slack_grace_shortfall") or []}
+    src = "tables/slack_grace_shortfall.csv; " + SLACK_GRACE_HINT
+    total = short.get("all") or {}
+    n_days, n_short = _number(_float(total.get("n_days"))), _number(_float(total.get("n_short")))
+    n_cancelled = _float(total.get("n_cancelled"))
+    sink.num("SlackGraceNDays", n_days, src)
+    sink.num("SlackGraceNShort", n_short, src)
+    sink.pct("SlackGraceShortPct", _float(total.get("share_short")), src)
+    sink.pct("SlackGraceCancelledPct",
+             n_cancelled / n_days if n_cancelled is not None and n_days else None, src)  # fmt: skip
+    for key, tag in SLACK_SHORT:
+        sink.pct(f"SlackGraceShortUnder{tag}MinPct", _float(total.get(f"share_short_lt_{key}")),
+                 src)  # fmt: skip
+
+    verdicts = _read_csv(tables_dir, "slack_grace_verdicts") or []
+    vsrc = "tables/slack_grace_verdicts.csv; " + SLACK_GRACE_HINT
+
+    def share(rule: str, convention: str, word: str) -> float | None:
+        row = next((r for r in verdicts if r.get("rule") == rule and r.get("hub") == "all"
+                    and r.get("cancelled_days") == convention), {})  # fmt: skip
+        return _float(row.get(f"share_{word}"))
+
+    n_patterns = next((_float(r.get("n_patterns")) for r in verdicts if r.get("rule") ==
+                       "official" and r.get("hub") == "all" and r.get("cancelled_days") ==
+                       "missed"), None)  # fmt: skip
+    sink.num("SlackGraceNPatterns", _number(n_patterns), vsrc)
+    for rule, rtag, _ in SLACK_RULES:
+        for convention, ctag in SLACK_CONVENTIONS:
+            for word, _ in DECISIONS:
+                sink.pct(f"SlackGrace{rtag}{camel(word)}{ctag}Pct",
+                         share(rule, convention, word), vsrc)  # fmt: skip
+
+    flips = _read_csv(tables_dir, "slack_grace_flips") or []
+    fsrc = "tables/slack_grace_flips.csv; " + SLACK_GRACE_HINT
+    order = [d for d, _ in DECISIONS]
+    counts = {(r.get("official"), r.get("grace")): _number(_float(r.get("n"))) for r in flips}
+    for a, b in (("risky", "at_risk"), ("risky", "safe"), ("at_risk", "safe")):
+        sink.num(f"SlackGrace{camel(a)}To{camel(b)}", counts.get((a, b)), fsrc)
+    worse = (sum(v or 0 for (a, b), v in counts.items() if a in order and b in order
+                 and order.index(b) > order.index(a)) if flips else None)  # fmt: skip
+    sink.num("SlackGraceNStricter", worse, fsrc)
+
+    sweep = {r.get("rule"): r for r in _read_csv(tables_dir, "slack_grace_sweep") or []}
+    ssrc = "tables/slack_grace_sweep.csv; " + SLACK_GRACE_HINT
+    starts = sorted((_float(r.get("start_short_min")), r) for r in sweep.values()
+                    if _float(r.get("start_short_min")) is not None)  # fmt: skip
+    last = starts[-1][1] if starts else {}
+    sink.num("SlackGraceSweepMaxStart", _float(last.get("start_short_min")), ssrc)
+    sink.pct("SlackGraceSweepMaxStartRiskyPct", _float(last.get("share_risky")), ssrc)
+
+    ok = bool(verdicts) and all(share(r, c, w) is not None for r, _, _ in SLACK_RULES
+                                for c, _ in SLACK_CONVENTIONS for w, _ in DECISIONS)  # fmt: skip
+    body = [[label, *[pct(share(rule, c, w)) for c, _ in SLACK_CONVENTIONS for w, _ in DECISIONS]]
+            for rule, _, label in SLACK_RULES]  # fmt: skip
+    n_text = fmt(_number(n_patterns)) if n_patterns is not None else MISSING
+    sink.table("slack_grace.tex", _latex_table(
+        "results/tables/slack_grace_verdicts.csv",
+        f"Change patterns at the hubs ({n_text} patterns with at least ten days) by verdict, "
+        "under the pre-registered \\emph{missed} and with one minute of grace (post hoc, "
+        "D-038); days with a cancelled departing train counted as missed or left out.",
+        "tab:slack-grace", "lrrrrrr",
+        ["Word", *[lab for _, lab in DECISIONS], *[lab for _, lab in DECISIONS]],
+        body, None if ok else SLACK_GRACE_HINT,
+        top=["    & \\multicolumn{3}{c}{Cancelled = missed} & "
+             "\\multicolumn{3}{c}{Cancelled left out} \\\\",
+             "    \\cmidrule(lr){2-4}\\cmidrule(lr){5-7}"]), ok, vsrc)  # fmt: skip
+
+
 def result_tables(
     results: Mapping[str, Any],
     tables_dir: Path | None,
@@ -799,6 +880,7 @@ def result_tables(
     _other_macros(sink, results, tables_dir, config)
     _srq3_unverifiable_macros(sink, tables_dir)
     _example_macros(sink, results, tables_dir, examples_file)
+    _slack_grace_macros(sink, tables_dir)
     return sink
 
 

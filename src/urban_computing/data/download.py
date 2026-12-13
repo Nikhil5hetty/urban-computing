@@ -4,10 +4,13 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import shutil
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path, PurePosixPath
 from tempfile import TemporaryDirectory
+from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 from zipfile import ZipFile
 
@@ -35,6 +38,66 @@ _TERMS = "Open use. Must provide the source."
 _BUFFER_BYTES = 1024 * 1024
 # The portal answers 403 to Python's default client; identify the project honestly.
 _USER_AGENT = "urban-computing-study/1.0 (+https://github.com/Nikhil5hetty/urban-computing)"
+
+
+# D-040 (UC-099): months without a monthly archive yet (the current month) come from the
+# daily files of the "ist-daten-v2" dataset, listed by the opendata.swiss catalogue API
+# (the portal API answers 403; the catalogue answers plain clients).
+CATALOGUE_API = "https://ckan.opendata.swiss/api/3/action/package_show?id="
+IST_DATASET = "ist-daten-v2"
+_DAILY_URLS: dict[str, str] = {}  # catalogue file name (lower case) -> its source URL
+
+
+def catalogue_resources(dataset: str) -> list[dict]:
+    """The resources of an opendata.swiss dataset (catalogue API): [{name, url, ...}]."""
+    request = Request(CATALOGUE_API + dataset, headers={"User-Agent": _USER_AGENT})
+    with urlopen(request, timeout=60) as response:
+        payload = json.load(response)
+    if not payload.get("success"):
+        raise OSError(f"catalogue: dataset {dataset!r} not found")
+    out = []
+    for r in payload["result"]["resources"]:
+        name = r.get("name")
+        if isinstance(name, dict):
+            name = name.get("en") or next(iter(name.values()), None)
+        out.append({**r, "name": name or str(r.get("url", "")).rsplit("/", 1)[-1]})
+    return out
+
+
+def daily_files(resources: list[dict]) -> dict[str, str]:
+    """{'YYYY-MM-DD': url} of the daily Ist-Daten CSVs among catalogue resources."""
+    out = {}
+    for r in resources:
+        m = re.match(r"(\d{4}-\d{2}-\d{2})_istdaten\.csv$", str(r["name"]), re.IGNORECASE)
+        if m and r.get("url"):
+            out[m[1]] = str(r["url"])
+    return out
+
+
+def newest_release(dataset: str, pattern: str = r"\.zip$") -> dict:
+    """The newest resource of a catalogue dataset whose name matches `pattern` (release date
+    in the HRDF file name, e.g. ..._2027_20261211_212803.zip, sorts by name)."""
+    candidates = [r for r in catalogue_resources(dataset) if re.search(pattern, r["name"])]
+    if not candidates:
+        raise OSError(f"catalogue: no file matching {pattern!r} in {dataset!r}")
+    return max(candidates, key=lambda r: r["name"])
+
+
+def download_release(raw_dir: Path, release: dict, folder: str = "hrdf") -> Path:
+    """Fetch one catalogue file (e.g. an HRDF release) into raw_dir/folder/ unless it is
+    there; read-only like every raw file; its URL is recorded for `write_manifest`."""
+    name = str(release["name"])
+    target = raw_dir / folder / name
+    _DAILY_URLS[name.lower()] = str(release["url"])
+    if target.exists():
+        return target
+    data_dir = raw_dir.parent
+    data_dir.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(prefix=".release-", dir=data_dir) as tmp:
+        staged = Path(tmp) / name
+        _fetch(str(release["url"]), staged)
+        _publish(staged, target, None)
+    return target
 
 
 def _archive_url(month: str) -> str:
@@ -95,11 +158,15 @@ def _publish(staged: Path, target: Path, expected: dict | None) -> None:
             raise ValueError(f"Existing raw file is writable: {target}") from None
 
 
-def download_ist_daten(start: date, end: date, raw_dir: Path, dry_run: bool = False) -> list[Path]:
+def download_ist_daten(
+    start: date, end: date, raw_dir: Path, dry_run: bool = False, workers: int = 1
+) -> list[Path]:
     """Download inclusive daily CSVs and their ZIPs into raw_dir; return the CSV paths.
 
     A dry run prints one archive URL per month and returns canonical lookup paths.
     Downloads preserve the actual ZIP member basename, including its original casing.
+    A month without a monthly archive yet (404) is taken from the daily files of the
+    catalogue (D-040). `workers`: months fetched in parallel threads (UC-099).
     """
     if end < start:
         raise ValueError("Period end must be on or after its start")
@@ -114,46 +181,95 @@ def download_ist_daten(start: date, end: date, raw_dir: Path, dry_run: bool = Fa
         return [directory / name for names in months.values() for name in names]
 
     data_dir = raw_dir.parent
+    data_dir.mkdir(parents=True, exist_ok=True)
     entries = _entries(data_dir / "MANIFEST.json")
+
+    def one(month: str) -> list[Path]:
+        try:
+            return _download_month(month, months[month], directory, data_dir, entries)
+        except HTTPError as error:
+            if error.code != 404:
+                raise
+            return _download_daily(months[month], directory, data_dir, entries)
+
+    with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
+        results = list(pool.map(one, list(months)))
+    return [path for paths in results for path in paths]
+
+
+def _download_month(
+    month: str, names: list[str], directory: Path, data_dir: Path, entries: dict
+) -> list[Path]:
+    """One month from its archive (fetched unless a verified copy exists)."""
     downloaded = []
-    for month, names in months.items():
-        url = _archive_url(month)
-        archive = directory / url.rsplit("/", 1)[-1]
-        have_archive = _verified(archive, data_dir, entries)
-        data_dir.mkdir(parents=True, exist_ok=True)
-        with TemporaryDirectory(prefix=".ist-daten-", dir=data_dir) as tmp:
-            staging = Path(tmp)
-            zip_path = archive if have_archive else staging / archive.name
-            if not have_archive:
-                _fetch(url, zip_path)
-            with ZipFile(zip_path) as bundle:
-                wanted = set(names)
-                members = {}
-                for member in bundle.infolist():
-                    key = PurePosixPath(member.filename).name.lower()
-                    if key in wanted and not member.is_dir():
-                        if key in members:
-                            raise ValueError(f"Duplicate archive member: {key}")
-                        members[key] = member
-                if absent := wanted - members.keys():
-                    raise ValueError(f"Missing archive members: {', '.join(sorted(absent))}")
-                missing = []
-                for name in names:
-                    member = members[name]
-                    path = directory / PurePosixPath(member.filename).name
-                    downloaded.append(path)
-                    if _verified(path, data_dir, entries):
-                        continue
-                    missing.append(path)
-                    with bundle.open(member) as src, (staging / path.name).open("xb") as dst:
-                        shutil.copyfileobj(src, dst, _BUFFER_BYTES)
-            if not have_archive:
-                _publish(zip_path, archive, entries.get(archive.relative_to(data_dir).as_posix()))
-            for path in missing:
-                _publish(
-                    staging / path.name, path, entries.get(path.relative_to(data_dir).as_posix())
-                )
+    url = _archive_url(month)
+    archive = directory / url.rsplit("/", 1)[-1]
+    have_archive = _verified(archive, data_dir, entries)
+    with TemporaryDirectory(prefix=".ist-daten-", dir=data_dir) as tmp:
+        staging = Path(tmp)
+        zip_path = archive if have_archive else staging / archive.name
+        if not have_archive:
+            _fetch(url, zip_path)
+        with ZipFile(zip_path) as bundle:
+            wanted = set(names)
+            members = {}
+            for member in bundle.infolist():
+                key = PurePosixPath(member.filename).name.lower()
+                if key in wanted and not member.is_dir():
+                    if key in members:
+                        raise ValueError(f"Duplicate archive member: {key}")
+                    members[key] = member
+            if absent := wanted - members.keys():
+                raise ValueError(f"Missing archive members: {', '.join(sorted(absent))}")
+            missing = []
+            for name in names:
+                member = members[name]
+                path = directory / PurePosixPath(member.filename).name
+                downloaded.append(path)
+                if _verified(path, data_dir, entries):
+                    continue
+                missing.append(path)
+                with bundle.open(member) as src, (staging / path.name).open("xb") as dst:
+                    shutil.copyfileobj(src, dst, _BUFFER_BYTES)
+        if not have_archive:
+            _publish(zip_path, archive, entries.get(archive.relative_to(data_dir).as_posix()))
+        for path in missing:
+            _publish(staging / path.name, path, entries.get(path.relative_to(data_dir).as_posix()))
     return downloaded
+
+
+def _download_daily(names: list[str], directory: Path, data_dir: Path, entries: dict) -> list[Path]:
+    """Days of a month without an archive, from the catalogue's daily files (D-040)."""
+    urls = daily_files(catalogue_resources(IST_DATASET))
+    missing = [n for n in names if n[:10] not in urls]
+    if missing:
+        raise ValueError(f"Not published yet (no archive, no daily file): {', '.join(missing)}")
+    downloaded = []
+    for name in names:
+        url = urls[name[:10]]
+        path = directory / url.rsplit("/", 1)[-1]
+        _DAILY_URLS[path.name.lower()] = url
+        downloaded.append(path)
+        if _verified(path, data_dir, entries):
+            continue
+        with TemporaryDirectory(prefix=".ist-daten-", dir=data_dir) as tmp:
+            staged = Path(tmp) / path.name
+            _fetch(url, staged)
+            _publish(staged, path, entries.get(path.relative_to(data_dir).as_posix()))
+    return downloaded
+
+
+SERVICE_DATASET = "service-point-v2"  # catalogue id of the atlas v2 exports (D-040)
+
+
+def _catalogue_service_url() -> str:
+    """The catalogue's current `actual-date-swiss-service-point.csv` URL (SERVICE_DATASET):
+    the portal republishes this daily export under new resource ids, so a pinned link goes
+    stale."""
+    for r in catalogue_resources(SERVICE_DATASET):
+        if str(r["name"]).lower() == _SERVICE_NAME and r.get("url"):
+            return str(r["url"])
+    raise OSError(f"no {_SERVICE_NAME} in the catalogue dataset {SERVICE_DATASET!r}")
 
 
 def download_service_points(raw_dir: Path, dry_run: bool = False) -> Path:
@@ -168,7 +284,15 @@ def download_service_points(raw_dir: Path, dry_run: bool = False) -> Path:
         data_dir.mkdir(parents=True, exist_ok=True)
         with TemporaryDirectory(prefix=".service-points-", dir=data_dir) as tmp:
             staged = Path(tmp) / target.name
-            _fetch(_SERVICE_URL, staged)
+            try:
+                _fetch(_SERVICE_URL, staged)
+            except HTTPError as error:  # stale pinned link: the catalogue's current one
+                if error.code != 404:
+                    raise
+                staged.unlink(missing_ok=True)
+                url = _catalogue_service_url()
+                _DAILY_URLS[target.name.lower()] = url
+                _fetch(url, staged)
             _publish(staged, target, entries.get(target.relative_to(data_dir).as_posix()))
     return target
 
@@ -239,11 +363,15 @@ def write_manifest(files: list[Path], manifest_path: Path) -> None:
             continue
         stat = path.stat()
         if path.name == _SERVICE_NAME:
-            url = _SERVICE_URL
+            url = _DAILY_URLS.get(path.name.lower(), _SERVICE_URL)
         elif path.name == HRDF_NAME:
             url = HRDF_URL
         elif path.suffix == ".zip":
             url = _archive_url(path.stem[-7:])
+        elif path.name.lower() in _DAILY_URLS:  # D-040: catalogue files (daily CSVs, HRDF 2027)
+            url = _DAILY_URLS[path.name.lower()]
+        elif path.parent.name == "ist-daten" and path.name.lower() in _DAILY_URLS:
+            url = _DAILY_URLS[path.name.lower()]  # D-040: daily file of the catalogue
         elif path.parent.name == "ist-daten":
             url = _archive_url(path.name[:7])
         else:

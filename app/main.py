@@ -5,6 +5,9 @@
 
 Query parameters preset a question and the view, e.g.
     ?hub=Olten&arr_line=S3&time_band=midday&day=all&margin=4&view=answer
+The "Exact trip" view (?view=trip, app/trip_view.py, D-036) is a journey planner: From, To,
+travel date and depart-at time give a list of connections, each with a verdict on its change
+(e.g. Bern Bümpliz Nord -> Zürich HB with a change at Bern).
 All texts and numbers come from the Answer via `assistant.render` (pure, tested); no LLM is
 called at runtime.
 """
@@ -21,7 +24,15 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from app.data import AppData, app_config, cached_llm_answer, lines_at, load  # noqa: E402
+from app import trip_view, words_view  # noqa: E402
+from app.data import (  # noqa: E402
+    AppData,
+    app_config,
+    cached_llm_answer,
+    lines_at,
+    load,
+    updated_since_last_check,
+)
 from urban_computing.assistant.contract import Question  # noqa: E402
 from urban_computing.assistant.engine import (  # noqa: E402
     NoDataError,
@@ -31,7 +42,13 @@ from urban_computing.assistant.engine import (  # noqa: E402
 from urban_computing.assistant.render import answer_view_model, chatbot_view_model  # noqa: E402
 from urban_computing.assistant.transfer import cell_minimum  # noqa: E402
 
-VIEWS = {"answer": "Answer", "official": "Official view", "chatbot": "Chatbot view"}
+VIEWS = {
+    "answer": "Answer",
+    "official": "Official view",
+    "chatbot": "Chatbot view",
+    "trip": "Exact trip",
+    "words": "Fuzzy words",
+}
 DAYS = {
     "all": "All days",
     "weekday": "Weekdays",
@@ -207,12 +224,12 @@ def _chatbot_view(data: AppData, q: Question) -> None:
 def main() -> None:
     args = _args()
     st.set_page_config(page_title="Swiss public-transport assistant", layout="wide")
-    st.title("Is my connection reliable?")
-    st.caption("Swiss public-transport assistant · explanations from fuzzy linguistic summaries")
+    head = st.container()  # the title depends on the view (the journey planner has its own)
+    if updated_since_last_check():  # UC-101: new days or a new timetable from app_update.py
+        st.cache_resource.clear()
     data = _data(args.sample)
     if data.sample:
         st.warning("Synthetic sample data (test fixture), not real measurements.")
-    q, problem = _form(data)
     view = _param("view", "answer")
     keys = list(VIEWS)
     choice = st.radio(
@@ -223,6 +240,16 @@ def main() -> None:
         horizontal=True,
         label_visibility="collapsed",
     )
+    if choice not in ("trip", "words"):  # those views have their own heading
+        head.title("Is my connection reliable?")
+    head.caption("Swiss public-transport assistant · explanations from fuzzy linguistic summaries")
+    if choice == "trip":  # journey planner with its own search card and heading (D-036, UC-091)
+        trip_view.render(data)
+        return
+    if choice == "words":  # membership functions of Q, S, R and the verdict words (UC-093)
+        words_view.render(data)
+        return
+    q, problem = _form(data)
     if q is None:
         st.write(problem)
         return

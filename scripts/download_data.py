@@ -20,6 +20,7 @@ def main() -> int:
     mode.add_argument("--verify", action="store_true")
     parser.add_argument("--dry-run", action="store_true", help="print source URLs without fetching")
     parser.add_argument("--data-dir", type=Path, default=Path("data"))
+    parser.add_argument("--workers", type=int, default=1, help="months fetched in parallel")
     args = parser.parse_args()
     if args.verify and args.dry_run:
         parser.error("--dry-run requires --period")
@@ -35,7 +36,8 @@ def main() -> int:
         else:
             start, end = map(date.fromisoformat, args.period.split(":"))
             raw_dir = args.data_dir / "raw"
-            files = download_ist_daten(start, end, raw_dir, dry_run=args.dry_run)
+            files = download_ist_daten(start, end, raw_dir, dry_run=args.dry_run,
+                                       workers=args.workers)  # fmt: skip
             files.append(download_service_points(raw_dir, dry_run=args.dry_run))
             if not args.dry_run:
                 write_manifest(files, manifest)

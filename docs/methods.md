@@ -37,6 +37,17 @@ minutes; < 0 means the transfer was not possible). Also a Ruspini partition (sum
 | tight | [−0.5, 0, 1, 2] | Fully tight for 0–1 min of slack. Design choice. |
 | comfortable | [1, 2, +∞, +∞] | Fully comfortable from 2 min of slack. Design choice. |
 
+**Connection slack with grace** (`connection_slack_grace_minutes`, post hoc, D-038, UC-095;
+§5.6). The same slack, judged with one minute of grace. Used only by the app's Exact trip
+and the slack-grace sensitivity analysis; every study result keeps the words above. Not in
+config/lexicon.yaml, so LLM claims (SRQ3) cannot use it. Ruspini partition.
+
+| Word | [a, b, c, d] | Justification |
+|---|---|---|
+| missed | [−∞, −∞, −3, −1] | Not missed up to 1 min short of the minimum, fully missed from 3 min short. Chosen by Nikhil (11 Dec 2026) after the data had been seen; design choice, shown with a sweep over the start (§5.6). |
+| tight | [−3, −1, 1, 2] | Fully tight from 1 min short to 1 min of slack. Design choice (partition). |
+| comfortable | [1, 2, +∞, +∞] | As above. |
+
 **Quantifiers** (proportions in [0, 1]). The core words few / about half / most (and
 β = 0.6 in `config/study.yaml`) follow Pincay et al. 2021 (D-008); the breakpoints are ours
 because that paper shows the curves only graphically (D-008).
@@ -658,6 +669,349 @@ or operator rule.
 and the Batch C prompts (built with 2 min), the old question set `eval/questions.jsonl` and
 their ablation rows. Since D-034 the official rule is the default: the app, I4, the revised
 language-model prompts and H31-H33 (§6.1) use it.
+
+### 5.3 Exact trip (app only, D-035, UC-087)
+
+Not part of the paper, the hypotheses or results/ (D-035 (2)). `assistant/itinerary.py` answers
+one concrete trip with at most one change at a study hub from the processed October tables;
+all times are wall-clock minutes after midnight of the operating day.
+
+**Stops.** `find_stop` resolves a typed name against `arrivals.stop_name`: exact, then case-
+and accent-insensitive, then a unique prefix, then a unique match at the start of a word
+("Bumpliz Nord" → "Bern Bümpliz Nord"); no match or several matches raise an error.
+
+**Combinations.** Per operating day: an origin call of run A, a later call of A at the hub
+(leg 1), a connection row A → B at the hub (2-15 min planned window, D-009) and a later
+destination call of B (leg 2). Leg 1's departure is A's planned *arrival* at the origin
+(processed arrivals have no departure rows, so a trip cannot start at a train's first stop);
+leg 2's planned departure is A's planned hub arrival + `planned_gap_min`. A direct trip is an
+origin call and a later destination call of the same run. Combinations with the same lines,
+train numbers (from the journey id, `ch:1:sjyid:100015:16223-002` → 16223) and planned times
+form one itinerary (`Itinerary.key`); n_days = days of the weekday group with that
+combination; required_min = the most frequent T_pair (D-033); not-offered pairs (gap < T_pair)
+are kept and flagged. The departure window applies to the origin time (inclusive).
+
+**Day status** (every day of the weekday group in the data period, checked in this order):
+1. `timetable_changed`: the itinerary's trains (line + train number) ran that day with other
+   planned times at its stops (e.g. IR16 2163 reaching Zürich HB at 09:09/09:10 on 12-16 Oct).
+2. `not_planned`: with the HRDF hub trips, a train's journey has no HRDF trip at the hub that
+   day (journeys never present in the HRDF hub trips fall back to the next rule); without
+   them, the train has no row that day.
+3. A cancelled feeder → `missed_no_plan_b`, cancelled = True (no routing to another feeder).
+4. Otherwise the change is judged against required = `my_change_min` or the day's T_pair:
+   slack = actual gap − required; `made` if slack ≥ 0. A missed change or a cancelled leg 2
+   (cancelled = True) searches plan B; `missed_plan_b` or `missed_no_plan_b`.
+5. `no_data` if an actual time the rule needs (actual gap, arrival at the destination) is
+   missing.
+
+Only made / missed_plan_b / missed_no_plan_b are counted. The arrival delay is the actual
+arrival of the train caught at the destination − the itinerary's planned arrival, measured at
+the destination (delay recoveries on the way are real, e.g. IR16 2163 on 12 Oct: +16 min at
+Baden, +1.3 min at Zürich HB).
+
+**Plan B on a day.** First the same feeder's other connection rows to the destination with
+actual gap ≥ required (`connections`); else any run leaving the hub with actual departure ≥
+feeder actual arrival + required (`arrivals_fallback`). For the fallback the departure comes
+from any connection row at the hub (any feeder's planned arrival + planned gap, + dep delay),
+so runs starting at the hub count; a run known only from its hub arrival row uses that
+arrival as the departure (TODO(verify)). Among the candidates the earliest actual arrival at
+the destination is caught.
+
+**Plan-B line and tracks.** `plan_b` takes per itinerary day the not-cancelled run leaving
+the hub after leg 2's planned departure with the earliest planned arrival at the destination
+(same two sources, planned times), and reports the most frequent one (wait = its planned
+departure − leg 2's, extra = its planned arrival − the itinerary's). `planned_tracks` reads
+HUB_TRACKS (UC-086) by hub, day and train number (HRDF numbers are zero-padded), preferring
+the row whose HRDF time equals the leg's planned time at the hub; the most frequent track per
+leg over the counted days, `varies` if it differs. Always the *planned* track (D-035 (8)).
+
+### 5.4 Exact trip (app only, D-035): verdict and sentences (UC-088)
+
+App only (UC-088, `assistant/trip_answer.py`); not part of the paper, the hypotheses, the
+invariants or results/. Input: the days of one itinerary replayed by UC-087
+(`DayReplay`: status, slack at the change, arrival delay at the destination). Same
+vocabulary, decision sets, core quantifiers and evidence check as §5 and §5.1; no new
+parameter.
+
+**Counted days.** Only days with status made / missed_plan_b / missed_no_plan_b enter; not
+planned, timetable changed and no-data days are skipped and shown (`skipped_note`). No
+counted day → `NoDataError`.
+
+**Inputs** (n = counted days; shares by the fuzzy proportion of §2):
+
+- p_miss = mean over the n days of μ_missed(slack_min) of the words named by
+  `exact_trip.slack_words` (D-038: `connection_slack_grace_minutes:missed`; without the key
+  the pre-registered `connection_slack_minutes:missed`);
+  a cancelled leg, or a missed day without slack, is 1; a made day without slack is 0.
+  None for a direct trip (no change).
+- p_late = mean over the n_late counted days with an arrival delay of
+  max(μ_late, μ_very_late)(arrival_delay_min) (`arrival_delay_minutes`): fully late from
+  5 min, partly from 3 min. Days without an arrival delay (no later train found) are left
+  out and named in the count sentence; none at all → `NoDataError`.
+
+**Verdict** (D-035 (7), arrival-based, decided by the PM on 11 Dec 2026): decision =
+`engine.decide(p_late)` on the decision sets of §5 (ties → the more cautious word). p_miss
+never sets the verdict but is always explained, so a change that is often missed but cheap to
+miss (the next train still arrives on time) can be safe. Judged against the passenger's own
+change time if given (`judged_against = own`), else the official T_pair (§5.2). This is the
+rule `exact_trip.verdict: arrival`; the app uses `change` (D-036, §5.5), which decides on
+p_miss and puts the change sentences first.
+
+**"Why" sentences**, in this order (arrival first, it carries the verdict):
+
+1. Arrival, quantified: the core quantifier Q with the highest μ_Q(p_late), shown only if
+   μ_Q(p_late) ≥ β and it passes the H1.1 evidence check (§5.1; `fuzzy/evidence.py`, rows =
+   the n_late days, clusters = operating days, `mining.evidence_ci_level`,
+   `mining.evidence_interval`): "On {few / about half of the / most} {weekdays} you reach
+   {destination} 5 or more minutes late."
+2. Arrival count (always; crisp, no truth badge): "You reached {destination} 5 or more
+   minutes late on {k5} of {n_late} {weekdays}[ (3 to 5 minutes late on {k3} more)][; {m}
+   {weekdays} with no measured arrival are left out]." or, when no day is late at all,
+   "You reached {destination} at most 3 minutes late on all {n_late} {weekdays}."
+   k5 = days with delay ≥ 5, k3 = days with 3 < delay < 5.
+   Wording of sentences 3 and 4 (UC-094): the data measures the time a passenger had to
+   change (the feeder's actual arrival to the connecting train's actual departure), not
+   whether they caught the train, so the change sentences say "less than {need}" instead
+   of "missed". {need} = "the official {T} minutes" (T_pair, the same on every counted day),
+   "the official minimum change time" (T_pair differed between days), or "your {m} minutes"
+   (`my_change_min`); `trip_answer.time_needed`.
+3. Change, quantified: as 1 on p_miss: "On {Q} {weekdays} you have less than {the official
+   change time | your change time} at {hub}."
+4. Change count (always): "On all {n} {weekdays} you had at least {need} at {hub}." or "On
+   {k} of {n} {weekdays} you had less than {need} at {hub}[, and on {c} more a train was
+   cancelled]." followed by what a miss would cost, the largest arrival delay C on a missed
+   day (whole minutes): " If you then miss the {connecting line}, the next train gets you
+   there only about C min later" (one day) / "at most about C min later" (several) when
+   every such day arrived less than 5 min late; "C min later" / "up to C min later"
+   otherwise; "still gets you to {destination} on time" for C ≤ 0; "; no later train was
+   found on {m} of those days" or " No later train was found that day / on those days." for
+   missed_no_plan_b days. k = days with status missed_* without a cancelled leg, c = days
+   with a cancelled leg ("A train was cancelled on {c} of {n} {weekdays}; on the other …
+   you had at least {need} at {hub}." when k = 0). A direct trip has no sentences 3 and 4,
+   only "The {line} was cancelled on {c} of {n} {weekdays}." if a counted day was
+   cancelled. Day table statuses: "enough time to change", "too little time, next train",
+   "too little time, no later train found" (UC-094).
+
+With few counted days the evidence check usually hides sentences 1 and 3 (e.g. p = 0 on 4
+days: the Clopper–Pearson guard gives hi ≈ 0.60), so the count sentences are always shown.
+`verify_trip_answer` recomputes p_miss, p_late, the decision and rebuilds every sentence,
+truth, n and evidence interval from the days (empty list = faithful).
+
+**View** (`trip_view_model`): the plan-B line "If you miss the {line 2}, the {plan-B line}
+leaves {wait} min later, arrives {HH:MM}, +{extra} min."; tracks always as "Planned track:
+arrive on {a}, depart from {d}[ on most days][; plan B {line} from {t}] (planned; the actual
+platform may differ)." because Ist-Daten has no platform ids for trains; a not-offered
+change names the official minimum ("the official minimum transfer time is 6 min, the plan
+leaves 5 min") and what the answer is judged against; skipped days as "{k} day(s) skipped:
+the timetable did not run the {lines} that day / on those days (planned)" (timetable
+change, no data likewise). Every number shown is a field of the TripAnswer.
+
+### 5.5 Exact trip as a journey planner (D-036)
+
+App only (UC-090, `assistant/planner.py`); not part of the paper, the hypotheses, the
+invariants or results/. It composes §5.3 and §5.4 (`find_itineraries`, `replay`, `plan_b`,
+`planned_tracks`, `trip_answer`) and adds no new vocabulary or threshold. Settings:
+`config/study.yaml exact_trip` (`verdict: change`, `min_days: 10`, `max_results: 6`).
+
+**Search.** The passenger gives From, To, travel date and "depart at". The day type of the
+travel date (Mon-Fri weekday, Sat/Sun weekend) picks the history: the October 2026 runs of
+that day type (the list is not yet the timetable of the travel date, D-036 (5), and says so).
+Candidates are the itineraries of `find_itineraries` departing the origin at or after
+"depart at" (to 23:59), direct and with one change at every study hub that is neither origin
+nor destination. Only offered itineraries (planned change ≥ T_pair, D-033) are kept; a
+not-offered pair is never listed. Sorted by planned departure, then planned arrival, then
+key; the first `max_results`. Before the calls the tables are narrowed to the arrivals at
+origin, destination and the hubs and to the connection rows at the hubs whose departing run
+reaches the destination; every row §5.3 uses for such a trip is kept.
+
+**Change pattern.** Itineraries with the same feeder (line, train number, planned hub
+arrival) and the same connecting train (line, train number, planned hub departure) are one
+connection (D-036 (3)): days on which only the destination arrival differed (construction
+timetable, e.g. IR16 2163 reaching Zürich HB at 09:09/09:10 on 12-16 Oct) count for the
+change. A direct trip's pattern is (line, train number, planned origin departure). The
+variant shown is the one with most days (ties: earlier departure / arrival). The days of the
+pattern are the per-day replays of all variants merged: per operating day the counted replay
+(made / missed_*) of whichever variant ran, else the shown variant's status. On a day of
+another variant the arrival delay is measured against that variant's planned arrival (the
+timetable of that day). change_days = counted days, change_made = made days, change_missed =
+missed_* days.
+
+**Cancelled days are not counted** (D-037). A day with a counted status on which a leg was
+cancelled (Ist-Daten `FAELLT_AUS_TF`; `DayReplay.cancelled`) is removed from the days before
+`trip_answer` and from change_days, p_miss, the "Why" sentences, the feeder evidence, the
+what-if and the arrival box. Reason: a journey planner shows a cancelled train, so the
+passenger would not have planned that connection; the question "will I make this change?"
+is about the transfer, not about whether the train runs. The days are kept in
+`ConnectionCheck.cancelled_days` and shown separately: caption "…; {line} cancelled on {k}
+more {weekdays} (not counted)", headline "The {line} was cancelled on {k} more {weekdays}
+({dates}); cancelled days are not counted.", and a day-table row "{line} cancelled (not
+counted)". {line} is the connecting train when the feeder ran on every such day (replay
+status missed_plan_b), else "a train". Limit: Ist-Daten does not say whether a cancellation
+was announced in advance (construction, known to the journey planner) or happened at short
+notice (the passenger is affected); both are left out.
+
+**Verdict on the change** (`exact_trip.verdict: change`): `trip_answer` on the merged days;
+decision = `engine.decide(p_miss)` with p_miss of §5.4 (fuzzy share of μ_missed(slack),
+cancelled = 1, but cancelled days are removed before, D-037). A direct trip has no change
+and gets no verdict ("direct train, no change to check", D-037); its answer is kept for
+"Why" ("The {line} ran on all {n} {weekdays}.") and the arrival box.
+`exact_trip.verdict: arrival` keeps decide(p_late) of §5.4. Under the change rule "Why"
+lists the change sentences (§5.4 sentences 3, 4) before the arrival sentences (1, 2), which
+stay as information. `verify_trip_answer` recomputes the decision
+with the configured rule.
+
+**No verdict.** Fewer than `min_days` counted change days → verdict None, no answer, and
+the reason "only {n} {Saturdays | Sundays | weekend days | weekdays} of history (minimum
+10)" (Saturdays / Sundays when all counted days are that day, weekend days when mixed; "no
+… of history" for n = 0). The evidence below is still shown.
+
+**Real change time and late-feeder evidence** (next to the verdict, never in it), over
+the counted change days. spare = planned change − official minimum T (required_min).
+Feeder delay = ARRIVALS `delay_min` of the feeder at the hub; departure delay =
+CONNECTIONS `dep_delay_min` of the feeder → connecting row.
+
+- "How much time did you really have at {hub}?" (UC-094; replaces the feeder-delay buckets
+  of UC-090, which read "on time 0 / late 20" whenever spare = 0). Days by real change time
+  = slack + T, bucketed on the slack so the top row equals the made days: slack ≥ 0 ("{T}
+  min or more (official minimum)"), −1 ≤ slack < 0 ("{T−1} to {T} min"), −2 ≤ slack < −1,
+  −3 ≤ slack < −2, then the rest ("under {T−3} min"); steps stop at 0 min ("the {line} had
+  already left" for a negative real change time). The note gives the range and median of
+  the feeder delays and the range of the departure delays (one decimal), names the made
+  days when they are 1 to 3 and some day was short ("You had the full 6 minutes only on 7,
+  9 and 26 Oct, when the IC1 was at most 0.5 min late."), else `late_days_made`: made days
+  with x > spare (one decimal), with both delays ("On 12 Oct your S52 was 6.5 min late, but
+  you still had the official 6 minutes: the IR16 left Bern 19 min late.").
+- What-if, "How late can your {feeder} be?": hypothetical feeder delays f ∈ {0, spare,
+  spare+1, spare+2, spare+4, spare+6} (whole minutes half up, ≥ 0, deduplicated); on each
+  counted day with a known departure delay d, made iff planned change + d − f ≥ the day's
+  required minimum (T_pair) ("You'd still have {T} min"). Next to it how often the feeder
+  really was that late, over the days with a known feeder delay: x ≥ f, and for the f = 0
+  row ("on time") x < 1 min (UC-094, so the hypothetical column is not read as a count of
+  late trains). All rows are shown.
+- Plan B (`plan_b`) and the destination arrival are shown as information: the arrival box
+  counts the made days of the shown timetable (caught train = leg 2 with the shown planned
+  arrival) with delay ≤ 3 min (where `late` starts, config/vocabulary.yaml) and lists the
+  others ("almost 5 min late" = 4.6-4.9, rounded half up).
+
+**Views.** `list_view_model` (cards: times, duration, lines regional / long, change text with
+official minimum and planned tracks, verdict and caption "at least the official {T} min
+on {n} of {n} {weekdays}" / "under the official {T} min on {k} of {n} {weekdays}" (UC-094),
+plus the cancelled days, / the no-verdict reason)
+and `detail_view_model` (headline "On {k} of {n} {weekdays} in {month} you had less than
+the official {T} minutes to change at {hub}." with the note "Judged by the official minimum
+change time. The data shows how much time you had, not whether you made it." (UC-094),
+plan-B line, timeline with planned tracks, change box (with "Any delay of the {feeder} cuts
+into these {T} minutes." when spare = 0), real change time, what-if, arrival, "Why" and
+days of §5.4; UC-093: `verdict_math`, the share the
+verdict was decided on and its membership in each decision set, with the rule "highest
+membership, ties to the more cautious word" of §5). Every number shown is a field of the
+ConnectionCheck or its answer, or a count / rounding of those fields (faithfulness test,
+tests/test_planner.py). Real data (Bern Bümpliz Nord → Zürich HB, Fri 11 Dec 2026, from
+07:15): S52→IR16 safe, at least the official 6 min on 20 of 20 weekdays (15 days 08:54 +
+5 construction days); S52→IR35 safe, 20 of 20; S5→IC81 safe, 11 of 11 (IC81 cancelled on
+13 Oct, not counted; under D-036 alone it was at risk, 1 of 12);
+S52→IC1 (5 min < 6) not listed; what-if for S52→IR16: 20/20 up to 5 min late, 12/20 at 6,
+4/20 at 8, 2/20 at 10 (the S52 was under 1 min late on 8 of 20 days, at least 4 min late on
+1). Zürich HB → Bern Bümpliz Nord, Wed 23 Dec 2026 from 17:15, IC1 17:22 → S52 18:34 at
+Bern (planned change 6 = official minimum, no spare): risky, p_miss = 0.84, under the
+official 6 min on 17 of 20 weekdays; real change time ≥ 6 / 5–6 / 4–5 / 3–4 / < 3 min on 3 /
+4 / 7 / 4 / 2 days; the IC1 arrived 0.0 to 4.5 min late (median 1.9), the S52 left 0.2 to
+1.4 min late; what-if 20 / 2 / 0 / 0 of 20 at 0 / 1 / 2 / 4 min late, against 5 days under
+1 min and 15 / 10 / 2 days at least 1 / 2 / 4 min late.
+
+**Grace (D-038, UC-095).** With `exact_trip.slack_words: connection_slack_grace_minutes`
+the verdict counts a day as missed only beyond 1 min short of the official minimum (fully
+from 3 min short). The counts shown stay crisp ("under the official 6 min on 17 of 20
+weekdays"); the count sentence adds the days beyond the grace ("…, 13 of them by more than
+1 minute"), the quantified sentence reads "On {Q} {weekdays} you are more than 1 minute
+short of the official change time at {hub}.", the verdict note names the grace, and the
+change-time card's tones follow the word (5–6 min good, 3–5 min partly, under 3 min bad).
+Real data: IC1 17:22 → S52 18:34 at Bern risky, p_miss 0.84 → 0.31 (still risky); IC1 18:22
+→ S52 19:34 risky → at risk; S52 → IR16 / IR35 / S5 → IC81 at Bern safe as before.
+
+**Planned change time as the yardstick (D-039, UC-097).** With `exact_trip.yardstick:
+planned` the verdict's slack is actual change time − planned change time (the replay keeps
+the official minimum for the day status, plan B and arrival). p_miss = mean μ_missed of the
+grace words on that slack. Sentences: quantified, on 1 − p_miss, "On {Q} {weekdays} you get
+the planned {P} minutes to change at {hub}." (β and evidence check); count (always) "You had
+at least {P − 1} of the planned {P} minutes at {hub} on {k} of {n} {weekdays}[, and 3 or
+more minutes less on {m}]." plus the plan-B cost (Why). Headline and card caption are only
+fuzzy (Nikhil, 12 Dec 2026): safe "On {Q} {weekdays} you get the planned {P} minutes to
+change at {hub}." (core quantifier of the highest truth on 1 − p_miss); at risk the same "…,
+but sometimes you lose several minutes of it."; risky "At {hub} you often lose several of
+the planned {P} minutes to change." "sometimes" / "often" are the at-risk / risky decision
+sets read as words (§5), so sentence and verdict come from the same fuzzy set; the core
+quantifiers are not used for the risk part because their gap around 0.25–0.4 gives no word
+with truth ≥ β there. When the kept part does not pass β and the evidence check, the note
+"Based on only {n} {weekdays} of history, so this is a rough guide." is shown. Captions
+"planned {P} min on {Q} {weekdays}[, sometimes several min less]" / "planned {P} min, often
+several min less". "How is this verdict computed?" opens with the cluster graph (UC-098,
+`app/cluster_view.py`, data `verdict_math.cluster`): every counted day as a dot at its real
+change time, stacked in 0.25-min bins, on the zones kept (≤ 1 min less than planned) / partly
+lost / lost (≥ 3 min less); above it the "missed" curve with the same days at their
+membership; caption "p_miss = mean membership in 'missed' = … → {verdict}". Plan B "Missed the {line}? Next train to
+{dest}: {hh:mm} ({line}, planned track …), arrives {hh:mm}, {n} min earlier | (+n min)."; the
+change-time card, what-if (steps from the grace: on time, 1, 2, 3, 5, 7 min late; "still
+{P − 1}+ min") and day table are relative to P. Real data (all patterns with ≥ 10 days,
+cancelled days left out): Safe / At risk / Risky 59 / 34 / 7 % (official minimum with grace:
+90 / 8.5 / 1.8 %). S52 14:19 → IR35 14:38 at Bern (P = 12, official 6 = Bern's station
+default): 11.4–16.1 min real, safe, "On most weekdays you get the planned 12 minutes to change
+at Bern."; plan B IC81 15:02, arrives 15:58, 8 min earlier. Zürich HB → Bern Bümpliz Nord
+from 17:15: IC1 17:22 and IC81 18:56 risky, IR35 17:48, IC8 17:56 and IC1 18:22 at risk.
+
+**Recency weights (D-040, UC-100).** Day d gets w_d = 2^(−age_d / h), h =
+`exact_trip.half_life_days` (28), age in days before the reference day (`exact_trip.window.end`,
+else `data.period.end`). p_miss = Σ w μ_missed / Σ w and p_late likewise (`trip_answer.
+weighted_share`; equal weights = the fuzzy proportion of §2). Evidence check
+(`trip_answer.weighted_evidence`): each day is a cluster of size w_d (n = Σw, S_d = w_d μ_d),
+and the number of clusters is Kish's effective number of days n_eff = (Σw)² / Σw², so
+`interval_from_sums` (§4.1, cr1_t) gives SE = √(n_eff / (n_eff − 1) · Σ w_d² (μ_d − p)²) / Σw
+and the t interval on n_eff − 1 df; with all w = 1 this is exactly the unweighted check.
+"Recently better / worse": the verdict on only the last `exact_trip.recent_days` (28) days,
+unweighted, if it differs from the weighted verdict and ≥ 5 counted days lie inside and
+before that span. Count sentences stay plain counts. On the October data (reference 28 Oct)
+the weights range 0.5–1 and no verdict changes (Zürich HB → Bern Bümpliz Nord from 17:15:
+p_miss 0.31 → 0.33, 0.15 → 0.14, 0.11 → 0.13, 0.18 → 0.19, 0.06 → 0.04, 0.43 → 0.41).
+
+### 5.6 Where does "missed" begin? Slack grace, post hoc (D-038, UC-095)
+
+Module `evaluation/slack_grace.py`, tables only, no hypothesis (the rule was chosen after the
+data had been seen). Inputs: CONNECTIONS annotated with the official minimum transfer time
+(`transfer.with_official`, §5.2), offered pairs only. Slack s = actual gap − T_pair
+(minutes); a cancelled departing train gives s = −∞ (missed under both words, the encoder's
+convention; the D-037 variant leaves those days out).
+
+- `slack_grace_shortfall`: days, cancelled, short (finite s < 0) and the share of short days
+  less than 0.5 / 1 / 2 / 3 min short; per hub and in total.
+- `slack_grace_verdicts`: change patterns = (hub, arriving line + train number, departing
+  line + train number, planned gap, weekday / weekend) with at least `exact_trip.min_days`
+  (10) days; p_miss = mean μ_missed(s); verdict = `engine.decide` with the decision sets
+  (§5); per word (pre-registered / grace), cancelled days missed / left out, hub.
+- `slack_grace_flips`: patterns by (pre-registered verdict, grace verdict).
+- `slack_grace_sweep`: "missed" = 0 at g min short and 1 at g + 2 min short (2 = the grace
+  word's ramp width), g ∈ {0, 0.5, …, 3}; g = 1 is the grace word.
+- `slack_grace_histogram`: change days by s in 0.5-min bins on [−10, 10) plus open ends.
+
+`make slack-grace` writes these CSVs without touching results.json; `make eval` writes them
+too. Paper: macros `\SlackGrace…`, `tables/slack_grace.tex` and
+`figures/slack_grace.pdf` (`scripts/plot_slack_grace.py`) via `make paper-numbers`.
+
+Real data (October 2026, local run 11 Dec 2026): 896,795 change days, 7.3 % short of the
+official minimum (65,055), of which 30 / 51 / 73 / 82 % by less than 0.5 / 1 / 2 / 3 min;
+5.8 % with a cancelled departing train. 34,588 patterns: pre-registered safe / at risk /
+risky 70 / 17 / 13 %, with grace 82 / 12 / 5.8 %; cancelled days left out 76 / 14 / 9.4 % →
+90 / 8.5 / 1.8 %. Flips: 1,700 risky → at risk, 960 risky → safe, 3,388 at risk → safe, 0
+stricter. Sweep: risky 8.9 % at g = 0, 5.8 % at g = 1, 4.8 % at g = 3.
+
+Who sets the boundary. The data contain the trains' times, not whether a passenger caught the
+train, so they cannot locate "missed"; fitting the word to the slack distribution (quantiles,
+clustering) would turn it into "worse than usual". As for every other word (§1), the
+boundary is a stated design choice, and the sweep shows how much the verdicts depend on it.
+SBB defines a connection as a planning guarantee of the minimum transfer time, not as a
+measurement rule; SBB reports a share of passengers who reached their connections (98.7 %
+in 2023 per SRF), passenger-weighted with an unpublished method. TODO(verify): primary
+source for both before citing them; whether official minimum transfer times contain a
+reserve is not documented in our sources.
 
 ## 6. Claim checkers (UC-042)
 

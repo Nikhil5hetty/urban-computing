@@ -234,6 +234,81 @@ PY
 Do not run `make ablations` after G3: it empties `ablations.csv` and overwrites
 `results.json` (#78).
 
+## Batch H — planned tracks of hub journeys (UC-086, D-035 proposed; after batch F)
+
+App-only input for the "Exact trip" view; no hypothesis, result or paper number changes.
+Needs `data/processed/hub_journeys.parquet` (F1) and the pinned HRDF zip in `data/raw/hrdf/`.
+Streams the 1.6 GB `GLEISE_LV95` once (under a minute): run it as a Slurm job, not on the
+login node.
+
+*Pre-merge run, 11 Dec 2026:* on UBELIX at `88b6531` with the branch code from a separate
+directory (`PYTHONPATH=$HOME/uc-086-run/src`, script and sbatch copied there), output written
+to `data/processed/` of the checkout; the checkout's tracked files were not changed. Re-running
+after the merge with `sbatch slurm/hub_tracks.sbatch` must give the same bytes.
+
+| ✓ | Step | Command | Ticket | Expected output | Summary |
+|---|---|---|---|---|---|
+| [x] | H1 tracks | `sbatch slurm/hub_tracks.sbatch` (= `make data-hub-tracks`) | UC-086 | `data/processed/hub_tracks.parquet` + `hub_tracks_log.json`; Bern on 6 Oct 2026: S52 016223 / 000033 track 13, sectors D-F; IC1 000707 / 000011 track 8; IC81 000809 / 000011 0756 track 2, 0802 track 2; IC81 without a track from 20 Oct | jobs 24883287 and 24883300 (epyc2, 4 CPUs, 16G), COMPLETED in 0:50 and 0:40 (script 0:33 and 0:29, 0.4 GB); identical parquet bytes (sha256 `9b7f5948…`). 36,349,370 GLEISE lines read, 59,289 hub assignment lines, 102 references defined; 115,255 rows (Zürich HB 50,611, Bern 42,922, Olten 21,722; 2.1 % with a time column). Matched journeys with a track: Zürich HB 50,591 / 50,609 (0.9996), Bern 41,708 / 41,708, Olten 21,722 / 21,722; 18 matched Zürich HB journeys without a GLEISE row on their day; 0 rows without definition, 0 ambiguous, 0 days with timed and untimed rows. Bern checks all reproduced (IC81 last day with a track 18 Oct = last matched day) |
+
+## Batch I — slack grace, post hoc (UC-095, D-038; after batch G)
+
+"Missed" with one minute of grace measured on the real data: five tables in
+`results/tables/slack_grace_*.csv`, then the paper macros, table and figure. Needs
+`data/processed/connections.parquet`, `transfer_times.json`, `hub_journeys.parquet` and
+`hub_journeys_log.json` (batch F). `make slack-grace` does not touch `results.json`; the next
+full `make eval` writes the same tables. About 15 s on a laptop.
+
+*Pre-merge run, 11 Dec 2026:* on Nikhil's laptop at the branch head, with the October data
+symlinked from the main checkout. `make paper-numbers` there stops on the older local
+`results.json` (10 Dec, before batch G: H3.1–H3.3, revised SRQ3 tables, example answers); the
+slack-grace macros themselves are complete. Run I2 after a batch-G `make eval`.
+
+| ✓ | Step | Command | Ticket | Expected output | Summary |
+|---|---|---|---|---|---|
+| [x] | I1 tables | `make slack-grace` | UC-095 | 5 CSVs; 896,795 change days, 7.3 % short, 30 / 51 / 73 / 82 % of them < 0.5 / 1 / 2 / 3 min short; 34,588 patterns, risky 13 % → 5.8 % (cancelled left out 9.4 % → 1.8 %), 0 stricter | laptop, 11 Dec 2026: as expected, 12 s |
+| [x] | I2 paper | `make paper-numbers` | UC-095 | `paper/numbers.tex` with `\SlackGrace…`, `paper/tables/slack_grace.tex`, `paper/figures/slack_grace.pdf`; I6 pass | laptop, 12 Dec 2026, on the UBELIX batch-G `results.json` (10 Dec, 18:31) and `quality.json`: 415 macros, I6 pass, both figures drawn; the paper compiles (23 pages) |
+
+## Batch J — the Exact trip's 13-week window (UC-099, D-040; app only)
+
+The app's own history: 13 weeks ending on the newest published day (on 12 Dec 2026:
+12 Sep – 11 Dec), under `data/app/` with its own manifest; the study's October data and every
+result stay unchanged. Months with an archive (Sep, Oct, Nov) come from the monthly archives
+(fetched in parallel), the current month day by day from the catalogue's daily files. Ingest
+and arrivals run one day per process (`WORKERS` = `SLURM_CPUS_PER_TASK`; same output as one
+worker, tested), connections in DuckDB on all cores.
+
+```bash
+sbatch slurm/app_data.sbatch                 # J1 + J2 on one epyc2 node, 64 CPUs, 240 GB
+# if compute nodes cannot reach the portal: on the login node first
+make app-config && uv run python scripts/download_data.py --data-dir data/app --workers 4 \
+  --period $(uv run python scripts/app_config.py --print-period)
+# then copy data/app/study.yaml and data/app/processed/ to the laptop (rsync)
+```
+
+| ✓ | Step | Command | Ticket | Expected output | Summary |
+|---|---|---|---|---|---|
+| [x] | J1 app data | `sbatch slurm/app_data.sbatch` (= `make app-data`) | UC-099 | `data/app/study.yaml`, `data/app/MANIFEST.json`, `data/app/processed/{arrivals,connections,hub_journeys,hrdf_hub_trips,hub_tracks}.parquet` + `transfer_times.json` for the 91 days | laptop, 12 Dec 2026, `make app-data WORKERS=8`, 37 min: 12 Sep – 11 Dec (91 days, Sep–Nov from the archives, 1–11 Dec daily files), 218,757,943 rows ingested; 12,732,172 arrivals; 4,053,693 connections; SJYID match 95.4 %; hub tracks coverage ≥ 99.98 %. The pinned atlas link was 404; the atlas came from the catalogue (`service-point-v2`), recorded in the manifest |
+| [x] | J2 smoke | `uv run python scripts/app_smoke.py` | UC-099 | the period; Wed 16 Dec and Sat 19 Dec Bern Bümpliz Nord → Zürich HB with verdicts (the Saturday ones no longer "only N weekend days") | laptop, 12 Dec 2026, on the 2027 timetable: Wed 16 Dec 6 connections, all Safe; Sat 19 Dec 6 connections, the 4 S52 > IR16 / IR35 Safe, the 2 S5 > IC81 (07:46, 08:46) no verdict, "only 6 weekend days of history" |
+
+### Nightly update (UC-101; laptop cron)
+
+`scripts/app_update.py` takes the newest timetable release (rebuilds
+data/app/processed/planned/ when it is newer) and adds every newly published day to the app
+window (needs J1's data/app/ incl. raw/service-points on the laptop). Crontab line, 03:17
+every night, log in data/app/cron.log:
+
+```
+17 3 * * * cd <repo worktree> && <path to uv> run python scripts/app_update.py >> data/app/cron.log 2>&1
+```
+
+*Check, 12 Dec 2026:* `--dry-run` and a real run: timetable 2027 (release of 11 Dec) is the
+newest, no day after 11 Dec published yet, exit 0. The one-day path (`add_day`) on 11 Dec,
+which is already in the window, gives the same rows as the full build (arrivals 146,497,
+connections 47,205, HRDF hub trips 4,427, hub journeys 4,435), 46 s.
+
+On macOS, cron needs Full Disk Access (System Settings → Privacy & Security → Full Disk
+Access → add /usr/sbin/cron) to read a repository under ~/Documents.
+
 ## Rules
 
 - Never edit `data/raw/`. If a step fails because of the data, open an issue with the
