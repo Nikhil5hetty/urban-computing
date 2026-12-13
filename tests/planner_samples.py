@@ -81,7 +81,7 @@ def detail_vm() -> dict:
         "subtitle": "Bern Bümpliz Nord → Zürich HB · Fri 11 Dec 2026 · 1 h 35 · 1 change",
         "verdict": SAFE,
         "verdict_headline": "On all 20 weekdays in October you had at least the official 6 minutes to change at Bern.",
-        "verdict_note": "Judged by the official minimum change time. The data shows how much time you had, not whether you made it.",
+        "verdict_note": "Judged by the official minimum change time with 1 min grace: up to 1 min short counts as made, 3 or more min short as missed, in between partly. The data shows how much time you had, not whether you made it.",
         "no_verdict_reason": None,
         "plan_b_line": (
             "If you do miss it: the IR35 leaves 2 min later from planned track 50 and reaches "
@@ -126,9 +126,9 @@ def detail_vm() -> dict:
                     "share": 1.0,
                     "tone": "good",
                 },
-                {"label": "5 to 6 min", "count_text": "0 days", "share": 0.0, "tone": "warn"},
-                {"label": "4 to 5 min", "count_text": "0 days", "share": 0.0, "tone": "bad"},
-                {"label": "3 to 4 min", "count_text": "0 days", "share": 0.0, "tone": "bad"},
+                {"label": "5 to 6 min", "count_text": "0 days", "share": 0.0, "tone": "good"},
+                {"label": "4 to 5 min", "count_text": "0 days", "share": 0.0, "tone": "warn"},
+                {"label": "3 to 4 min", "count_text": "0 days", "share": 0.0, "tone": "warn"},
                 {"label": "under 3 min", "count_text": "0 days", "share": 0.0, "tone": "bad"},
             ],
             "note": "Your S52 arrived 1.2 min early to 6.5 min late (median 1.3 min late); the IR16 left 1.1 to 18.9 min late. On 12 Oct your S52 was 6.5 min late, but you still had the official 6 minutes: the IR16 left Bern 19 min late.",
@@ -203,7 +203,7 @@ def detail_vm() -> dict:
         "footer": FOOTER,
         "verdict_math": {
             "title": "How is this verdict computed?",
-            "share_text": "Share of the 20 counted weekdays with less than the official 6 minutes at Bern: p_miss = 0.00 (0 of 20; a day only a few seconds short counts partly).",
+            "share_text": "Share of the 20 counted weekdays counted as missed at Bern: p_miss = 0.00. A day up to 1 min short of the official 6 minutes counts as made, from 3 min short as missed, in between partly.",
             "rows": [
                 {
                     "label": "Safe",

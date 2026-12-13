@@ -42,6 +42,8 @@ from urban_computing.assistant.engine import CAUTION, VOCAB_PATH, NoDataError, d
 from urban_computing.assistant.render import DECISION_COLOR, DECISION_LABEL
 from urban_computing.assistant.trip_answer import (
     LATE,
+    grace_of,
+    slack_words,
     time_needed,
     trip_answer,
     trip_view_model,
@@ -56,7 +58,7 @@ from urban_computing.assistant.trip_contract import (
     minutes_of,
 )
 from urban_computing.data.transfer_times import as_date
-from urban_computing.fuzzy.vocabulary import Vocabulary, load_vocabulary
+from urban_computing.fuzzy.vocabulary import Trapezoid, Vocabulary, load_vocabulary
 
 _HHMM_DAY = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
 DayType = str  # "weekday" | "weekend" (contract.WeekdayGroup values used by the planner)
@@ -354,7 +356,10 @@ def _check(
         )  # fmt: skip
     elif answer is None:
         reason = f"no measured arrival at {q.destination} on the {n} {unit} of history"
-    feeder, what_if = (None, []) if direct else _late_feeder(shown, counted, arrivals, connections)
+    missed = vocab.summarizers[slack_words(config)]["missed"]
+    feeder, what_if = (
+        (None, []) if direct else _late_feeder(shown, counted, arrivals, connections, missed)
+    )
     return ConnectionCheck(
         itinerary=shown,
         day_type=q.weekday_group,
@@ -409,11 +414,27 @@ def _hub_delays(
     return feeder, departure
 
 
-def _change_buckets(required: float, slacks: list[float], connecting: str) -> list[FeederBucket]:
+def _tone(missed: Trapezoid | None, lo: float, hi: float, k: int) -> str:
+    """Tone of the slack bucket [lo, hi) under the 'missed' word (UC-095): "good" if no
+    slack in it is missed at all, "bad" if all of it is fully missed, else "warn". Without a
+    word the UC-094 tones (1 min short warn, more bad)."""
+    if missed is None:
+        return "warn" if k == 1 else "bad"
+    if float(np.asarray(missed(np.asarray(lo)))) == 0.0:
+        return "good"
+    if float(np.asarray(missed(np.asarray(hi)))) >= 1.0:
+        return "bad"
+    return "warn"
+
+
+def _change_buckets(
+    required: float, slacks: list[float], connecting: str, missed: Trapezoid | None = None
+) -> list[FeederBucket]:
     """Days by real change time (UC-094), bucketed on slack = real change - required so the
     top row equals the made days: '6 min or more (official minimum)' (slack >= 0), '5 to 6
     min', '4 to 5 min', '3 to 4 min' (STEPS_BELOW rows, none below 0 min), then 'under 3
-    min' or, if the steps reach 0 min, 'the S52 had already left'."""
+    min' or, if the steps reach 0 min, 'the S52 had already left'. Tones follow the
+    'missed' word if given (`_tone`; D-038: 5 to 6 min is good with 1 min grace)."""
     rows = [FeederBucket(label=f"{required:g} min or more (official minimum)",
                          days=sum(x >= 0 for x in slacks), tone="good")]  # fmt: skip
     k = 1
@@ -421,11 +442,12 @@ def _change_buckets(required: float, slacks: list[float], connecting: str) -> li
         lo, hi = required - k, required - k + 1
         rows.append(FeederBucket(label=f"{lo:g} to {hi:g} min",
                                  days=sum(-k <= x < -k + 1 for x in slacks),
-                                 tone="warn" if k == 1 else "bad"))  # fmt: skip
+                                 tone=_tone(missed, -k, -k + 1, k)))  # fmt: skip
         k += 1
     floor = required - k + 1
     label = f"under {floor:g} min" if floor > 0 else f"the {connecting} had already left"
-    rows.append(FeederBucket(label=label, days=sum(x < -k + 1 for x in slacks), tone="bad"))
+    tone = "bad" if missed is None else _tone(missed, -math.inf, -k + 1, k)
+    rows.append(FeederBucket(label=label, days=sum(x < -k + 1 for x in slacks), tone=tone))
     return rows
 
 
@@ -434,6 +456,7 @@ def _late_feeder(
     counted: list[DayReplay],
     arrivals: pd.DataFrame,
     connections: pd.DataFrame,
+    missed: Trapezoid | None = None,
 ) -> tuple[FeederEvidence, list[WhatIfRow]]:
     """FeederEvidence (real change time) and the what-if rows of a two-leg pattern over
     its counted days.
@@ -467,7 +490,7 @@ def _late_feeder(
         n_days=len(slacks),
         spare_min=spare,
         required_min=required,
-        buckets=_change_buckets(required, slacks, second.line),
+        buckets=_change_buckets(required, slacks, second.line, missed),
         feeder_delays=[feeder_d[d.operating_day] for d in counted if d.operating_day in feeder_d],
         departure_delays=[dep_d[d.operating_day] for d in counted if d.operating_day in dep_d],
         full_days=[
@@ -742,13 +765,38 @@ def _headline(check: ConnectionCheck) -> str:
 VERDICT_NOTE = "Judged by {rule}. The data shows how much time you had, not whether you made it."
 
 
+@lru_cache(maxsize=1)
+def _vocabulary() -> Vocabulary:
+    return load_vocabulary(VOCAB_PATH)
+
+
+def _grace(check: ConnectionCheck) -> tuple[float, float]:
+    """(grace, full) of the 'missed' word the check's answer was computed with (its change
+    sentences name it, e.g. 'connection_slack_grace_minutes:missed'), else of the study
+    config's `exact_trip.slack_words` (D-038)."""
+    attr = None
+    if check.answer is not None:
+        attr = next((e.summarizer.split(":")[0] for e in check.answer.explanations
+                     if e.summarizer.endswith(":missed")), None)  # fmt: skip
+    attr = attr or slack_words(_default_study_config())
+    return grace_of(_vocabulary().summarizers[attr]["missed"])
+
+
 def _verdict_note(check: ConnectionCheck) -> str | None:
-    """'Judged by the official minimum change time. The data shows how much time you had,
-    not whether you made it.' under a change verdict (UC-094), else None."""
+    """'Judged by the official minimum change time with 1 min grace: up to 1 min short
+    counts as made, 3 or more min short as missed, in between partly. The data shows how
+    much time you had, not whether you made it.' under a change verdict (UC-094, D-038;
+    without grace only 'Judged by the official minimum change time. ...'), else None."""
     if check.verdict is None or len(check.itinerary.legs) == 1:
         return None
     own = _need(check).startswith("your ")
     rule = "your change time" if own else "the official minimum change time"
+    grace, full = _grace(check)
+    if grace > 0:
+        rule += (
+            f" with {grace:g} min grace: up to {grace:g} min short counts as made, {full:g} "
+            "or more min short as missed, in between partly"
+        )
     return VERDICT_NOTE.format(rule=rule)
 
 
@@ -1027,6 +1075,13 @@ def _verdict_math(check: ConnectionCheck) -> dict | None:
         share_text = (
             f"Share of the {n} counted {unit} on which you reached "
             f"{check.itinerary.legs[-1].to_stop} late: p_late = {value:.2f}."
+        )
+    elif _grace(check)[0] > 0:  # D-038
+        grace, full = _grace(check)
+        share_text = (
+            f"Share of the {n} counted {unit} counted as missed at {check.itinerary.change_at}: "
+            f"p_miss = {value:.2f}. A day up to {grace:g} min short of {_need(check)} counts as "
+            f"made, from {full:g} min short as missed, in between partly."
         )
     else:
         share_text = (

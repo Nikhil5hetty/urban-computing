@@ -108,7 +108,10 @@ the connection.
   less than the official 6 minutes to change at Bern.") and the line "Judged by the official
   minimum change time. The data shows how much time you had, not whether you made it." The
   data has the trains' times, not yours: on a day with 5 instead of 6 minutes you may still
-  have caught the train. Below: the plan B if you do miss it (next train you can catch, its
+  have caught the train. The verdict therefore gives one minute of grace: a day up to
+  1 minute short of the official minimum counts as made, a day 3 or more minutes short as
+  missed, and in between partly (the verdict card says so; the **Fuzzy words** view shows
+  the trapezoid next to the study's own word). Below: the plan B if you do miss it (next train you can catch, its
   planned track and how much later you arrive), or why there is no verdict.
 - **How is this verdict computed?** (opens on tap): the share of counted days with less than
   the official change time (p_miss), its membership in each verdict word (Safe, At risk,

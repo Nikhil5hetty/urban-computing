@@ -37,7 +37,7 @@ def _by_key() -> dict[str, dict]:
 
 def test_panels_cover_q_s_r_and_the_verdict_words_in_order():
     panels = wv.panels(VOCAB, CONFIG)
-    assert [p["group"] for p in panels if not p["extra"]] == ["Q", "S", "S", "S", "R", "D"]
+    assert [p["group"] for p in panels if not p["extra"]] == ["Q", "S", "S", "S", "S", "R", "D"]
     keys = _by_key()
     assert [c["word"] for c in keys["q_core"]["curves"]] == list(RAW["quantifiers"]["core"])
     assert [c["word"] for c in keys["s_delay"]["curves"]] == list(
@@ -47,6 +47,9 @@ def test_panels_cover_q_s_r_and_the_verdict_words_in_order():
         RAW["summarizers"]["connection_slack_minutes"]
     )
     assert [c["word"] for c in keys["r_bands"]["curves"]] == list(CONFIG["time_bands"])
+    assert [c["word"] for c in keys["s_slack_grace"]["curves"]] == list(
+        RAW["summarizers"]["connection_slack_grace_minutes"]
+    )
     assert [c["word"] for c in keys["d_verdict"]["curves"]] == ["safe", "at_risk", "risky"]
     assert {keys["q_pincay2021"]["extra"], keys["q_extended"]["extra"]} == {True}
 
@@ -141,3 +144,14 @@ def test_words_view_marks_the_connections_p_miss(monkeypatch):
         "Your connection: p_miss = 0.08 → memberships Safe 0.33, At risk 0.67, Risky 0.00."
     )
     assert not _run(monkeypatch, p_miss="oops").info  # a bad value is ignored
+
+
+def test_grace_panel_is_the_exact_trip_word():
+    """UC-095 (D-038): the grace words are shown next to the pre-registered ones and named
+    as the Exact trip's words."""
+    grace = _by_key()["s_slack_grace"]
+    assert grace["title"] == "S · Change slack with 1 min grace (used by the Exact trip)"
+    missed = next(c for c in grace["curves"] if c["word"] == "missed")
+    assert missed["breaks"] == [None, None, -3, -1]
+    assert "fully missed from 3 min short" in grace["note"]
+    assert "pre-registered" in _by_key()["s_slack"]["note"]

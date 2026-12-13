@@ -424,3 +424,43 @@ def trip_question(**overrides):
         "question_id": "trip-test-1",
     }
     return TripQuestion(**{**base, **overrides})
+
+
+# ---------------------------------------------------------------------------- UC-095
+
+
+def _slack_rows(hub, arr, dep, slacks, weekend=False, t_pair=6.0, cancelled=()) -> list[dict]:
+    rows = []
+    for i, s in enumerate(slacks):
+        day = date(2026, 10, 5) + timedelta(days=i)
+        rows.append({
+            "hub": hub, "operating_day": day,
+            "arr_journey_id": f"ch:1:sjyid:100001:{arr[1]}-001", "arr_line": arr[0],
+            "dep_journey_id": f"ch:1:sjyid:100002:{dep[1]}-001", "dep_line": dep[0],
+            "planned_gap_min": t_pair, "actual_gap_min": np.nan if i in cancelled else t_pair + s,
+            "b_cancelled": i in cancelled, "weekday": 5 if weekend else i % 5,
+            "offered": True, "t_pair": t_pair,
+        })  # fmt: skip
+    return rows
+
+
+def slack_grace_connections() -> pd.DataFrame:
+    """UC-095: CONNECTIONS annotated like `transfer.with_official` (t_pair, offered) for the
+    slack-grace analysis; the patterns and their verdicts are worked out in
+    tests/test_slack_grace.py."""
+    rows = (
+        _slack_rows("Bern", ("IC1", "728"), ("S52", "16270"), [-0.6] * 4 + [0.5] * 6)
+        + _slack_rows(
+            "Zürich HB", ("IR16", "2163"), ("IC8", "828"), [-3.5] * 3 + [2.0] * 7, t_pair=7.0
+        )
+        + _slack_rows(
+            "Bern", ("S5", "15525"), ("IC81", "809"), [-2.0] * 2 + [1.0] * 8, weekend=True
+        )
+        + _slack_rows(
+            "Olten", ("IR35", "2361"), ("S20", "1"), [0.0] * 2 + [3.0] * 10, cancelled=(0, 1)
+        )
+        + _slack_rows("Bern", ("S1", "1"), ("S2", "2"), [-5.0, 1.0, 1.0, 1.0, 1.0])
+    )
+    rows.append({**rows[0], "offered": False, "actual_gap_min": 0.0})  # not offered
+    rows.append({**rows[1], "b_cancelled": False, "actual_gap_min": np.nan})  # no gap
+    return pd.DataFrame(rows)

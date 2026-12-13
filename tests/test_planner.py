@@ -36,7 +36,12 @@ from urban_computing.assistant.planner import (
 )
 from urban_computing.assistant.render import percent_bound
 from urban_computing.assistant.transfer import with_official
-from urban_computing.assistant.trip_answer import trip_view_model, verify_trip_answer
+from urban_computing.assistant.trip_answer import (
+    GRACE_SLACK,
+    OFFICIAL_SLACK,
+    trip_view_model,
+    verify_trip_answer,
+)
 from urban_computing.assistant.trip_contract import (
     Itinerary,
     Leg,
@@ -49,6 +54,10 @@ from urban_computing.fuzzy.vocabulary import load_vocabulary
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG = yaml.safe_load((ROOT / "config" / "study.yaml").read_text(encoding="utf-8"))
+# The synthetic scenario tests the UC-090 / UC-094 mechanics with the pre-registered slack
+# words; the app's D-038 grace words (CONFIG) are tested in test_grace_words_* and on the
+# real data (UC-095).
+OFFICIAL = {**CONFIG, "exact_trip": {**CONFIG["exact_trip"], "slack_words": OFFICIAL_SLACK}}
 VOCAB = load_vocabulary(ROOT / "config" / "vocabulary.yaml")
 FRIDAY = date(2026, 12, 11)  # the travel date of the design board
 SATURDAY = date(2026, 12, 12)
@@ -178,12 +187,12 @@ def _query(**overrides) -> PlannerQuery:
 
 
 def _search(sc, query=None, config=None) -> list[ConnectionCheck]:
-    return search(query or _query(), sc["arrivals"], sc["connections"], VOCAB, config or CONFIG,
+    return search(query or _query(), sc["arrivals"], sc["connections"], VOCAB, config or OFFICIAL,
                   tracks=sc["tracks"])  # fmt: skip
 
 
 def _cfg(**exact_trip) -> dict:
-    return {**CONFIG, "exact_trip": {**CONFIG["exact_trip"], **exact_trip}}
+    return {**OFFICIAL, "exact_trip": {**OFFICIAL["exact_trip"], **exact_trip}}
 
 
 def _by_line(checks: list[ConnectionCheck]) -> dict[str, ConnectionCheck]:
@@ -261,10 +270,47 @@ def test_change_verdict_is_decide_p_miss_and_faithful(sc):
     assert ir16.p_miss == pytest.approx(1 / 11) and ans.p_miss == ir16.p_miss
     assert ir16.verdict == decide(ir16.p_miss, decision_sets(CONFIG)) == "at_risk"
     assert ans.decision == ir16.verdict and ir16.no_verdict_reason is None
-    assert verify_trip_answer(ans, VOCAB, CONFIG) == []
+    assert verify_trip_answer(ans, VOCAB, OFFICIAL) == []
     assert ans.explanations[0].summarizer.startswith("connection_slack")  # change first
     assert ir16.plan_b.leg.line == "IR35" and ir16.plan_b.planned_track == "7"
     assert (ir16.tracks.arrival_track, ir16.tracks.departure_track) == ("4", "6")
+
+
+def test_grace_words_make_the_ir16_change_safe(sc):
+    """D-038 (the app's setting): 8 Oct had a real change of 4 min, 2 min short of the
+    official 6 -> mu_missed 0.5 instead of 1, p_miss 0.5 / 11 -> safe (was at risk)."""
+    assert CONFIG["exact_trip"]["slack_words"] == GRACE_SLACK
+    ir16 = _by_line(_search(sc, config=CONFIG))["IR16"]
+    assert ir16.p_miss == pytest.approx(0.5 / 11) and ir16.verdict == "safe"
+    assert verify_trip_answer(ir16.answer, VOCAB, CONFIG) == []
+    assert ir16.change_missed == 1  # the crisp count is unchanged
+    change = [e for e in ir16.answer.explanations if e.summarizer == f"{GRACE_SLACK}:missed"]
+    assert [e.sentence for e in change][0] == (
+        "On few weekdays you are more than 1 minute short of the official change time at Bern."
+    )
+    count = change[-1]
+    assert count.sentence.startswith(
+        "On 1 of 11 weekdays you had less than the official 6 minutes at Bern, 1 of them by "
+        "more than 1 minute."
+    )
+    vm = detail_view_model(_query(), ir16)
+    assert vm["verdict_note"] == (
+        "Judged by the official minimum change time with 1 min grace: up to 1 min short counts "
+        "as made, 3 or more min short as missed, in between partly. The data shows how much "
+        "time you had, not whether you made it."
+    )
+    assert [(r["label"], r["tone"]) for r in vm["change_time"]["rows"]] == [
+        ("6 min or more (official minimum)", "good"), ("5 to 6 min", "good"),
+        ("4 to 5 min", "warn"), ("3 to 4 min", "warn"), ("under 3 min", "bad"),
+    ]  # fmt: skip
+    assert vm["verdict_math"]["share_text"] == (
+        "Share of the 11 counted weekdays counted as missed at Bern: p_miss = 0.05. A day up "
+        "to 1 min short of the official 6 minutes counts as made, from 3 min short as missed, "
+        "in between partly."
+    )
+    assert list_view_model(_query(), [ir16])["cards"][0]["verdict_caption"].startswith(
+        "under the official 6 min on 1 of 11 weekdays"
+    )
 
 
 def test_arrival_rule_from_config(sc):
@@ -307,7 +353,7 @@ def test_direct_trip_gets_no_verdict_and_cancelled_days_are_not_counted(sc):
     assert [d.operating_day for d in re_.cancelled_days] == [RE_CANCELLED]
     assert re_.answer is not None and RE_CANCELLED not in [d.operating_day for d in re_.answer.days]
     assert re_.answer.explanations[0].sentence == "The RE ran on all 11 weekdays."
-    assert verify_trip_answer(re_.answer, VOCAB, CONFIG) == []
+    assert verify_trip_answer(re_.answer, VOCAB, OFFICIAL) == []
 
 
 def test_cancelled_days_do_not_change_the_verdict(sc):

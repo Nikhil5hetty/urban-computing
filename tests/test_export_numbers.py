@@ -588,6 +588,21 @@ def _breakdown_rows(pooled: tuple) -> list[dict]:
     return rows
 
 
+def _write_slack_grace(tables: Path) -> None:
+    import yaml
+
+    from tests import factories
+    from urban_computing.evaluation import slack_grace as sg
+    from urban_computing.evaluation.registry import Context
+    from urban_computing.fuzzy.vocabulary import load_vocabulary
+
+    config = yaml.safe_load((ROOT / "config" / "study.yaml").read_text(encoding="utf-8"))
+    ctx = Context(config=config, sample=True, paths={}, seed=0)
+    days = sg.change_days(factories.slack_grace_connections())
+    ctx.cache["slack_grace"] = (days, load_vocabulary(ROOT / "config" / "vocabulary.yaml"))
+    sg.write_tables(ctx, tables)
+
+
 def _write_real(tmp_path: Path, drop: str | None = None, example: dict | None = None) -> tuple:
     """results.json + results/tables + quality.json in tmp_path; `drop` leaves one source out."""
     import json
@@ -633,6 +648,8 @@ def _write_real(tmp_path: Path, drop: str | None = None, example: dict | None = 
     for name, rows in sources.items():
         if name != drop:
             _write_csv(tables / f"{name}.csv", rows)
+    if drop != "slack_grace":  # UC-095: the five slack-grace tables, as `make slack-grace`
+        _write_slack_grace(tables)
     if drop != "example_answers":
         (tables / exp.EXAMPLE_ANSWERS).write_text(json.dumps(example or _example_file(META)))
     quality = tmp_path / "quality.json"

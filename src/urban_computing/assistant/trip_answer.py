@@ -3,8 +3,10 @@
 Interfaces frozen by UC-085 (tests/test_exact_trip_interfaces.py); bodies are UC-088.
 Pure: works on the replayed days (`itinerary.replay`), no data access.
 
-Engine pieces reused (docs/methods.md §5, §5.4): mu_missed of `connection_slack_minutes`
-(config/vocabulary.yaml) on slack_min (cancelled leg = 1), late / very_late of
+Engine pieces reused (docs/methods.md §5, §5.4): mu_missed of the change-slack words named by
+`exact_trip.slack_words` (D-038: `connection_slack_grace_minutes`, "missed" with 1 min grace;
+the pre-registered `connection_slack_minutes` without the key) on slack_min (cancelled leg =
+1), late / very_late of
 `arrival_delay_minutes` on arrival_delay_min, the fuzzy proportion (fuzzy/truth.py), the
 decision sets and `engine.decide`, the core quantifiers, and the H1.1 evidence check
 (`fuzzy/evidence.py`, clusters = operating days).
@@ -58,7 +60,10 @@ from urban_computing.fuzzy.truth import fuzzy_proportion
 from urban_computing.fuzzy.vocabulary import Vocabulary
 
 # Explanation.summarizer / .restriction markers of the exact-trip sentences.
-MISSED = "connection_slack_minutes:missed"
+OFFICIAL_SLACK = "connection_slack_minutes"  # pre-registered words (methods §1)
+GRACE_SLACK = "connection_slack_grace_minutes"  # 1 min grace (D-038, UC-095)
+MISSED = f"{GRACE_SLACK}:missed"  # marker under the app's configured words (study.yaml)
+MISSED_OFFICIAL = f"{OFFICIAL_SLACK}:missed"
 LATE = "arrival_delay_minutes:late|very_late"  # max(mu_late, mu_very_late)
 CANCELLED = "leg_cancelled"  # count sentence of a direct trip with cancelled days
 TRIP_ARRIVAL = "trip_arrival"  # restriction: the counted days with a measured arrival
@@ -104,6 +109,9 @@ class _Stats:
     n_late: int
     k_late_full: int  # arrival delay >= full lateness (late fully true)
     k_late_part: int  # arrival delay strictly between the late rise's ends
+    words: str = OFFICIAL_SLACK  # change-slack words (`slack_words`)
+    grace: float = 0.0  # minutes short that still count as not missed (`grace_of`)
+    k_beyond_grace: int = 0  # counted, not cancelled days more than `grace` short
 
 
 def verdict_rule(config: dict) -> str:
@@ -114,6 +122,23 @@ def verdict_rule(config: dict) -> str:
     if rule not in VERDICT_RULES:
         raise ValueError(f"exact_trip.verdict must be one of {VERDICT_RULES}, got {rule!r}")
     return rule
+
+
+def slack_words(config: dict) -> str:
+    """The change-slack words the exact trip judges with: `exact_trip.slack_words` (D-038),
+    else the pre-registered `connection_slack_minutes`."""
+    return str(((config or {}).get("exact_trip") or {}).get("slack_words") or OFFICIAL_SLACK)
+
+
+def grace_of(missed) -> tuple[float, float]:
+    """(grace, full) of a 'missed' trapezoid with an open left shoulder, minutes short of the
+    required change time: not missed up to `grace` short, fully missed from `full` short
+    (official words: 0 and 0.5; D-038 grace words: 1 and 3)."""
+    return max(0.0, -float(missed.d)), -float(missed.c)
+
+
+def _minute_text(x: float) -> str:
+    return f"{x:g} minute" if x == 1 else f"{x:g} minutes"
 
 
 def cancelled_share(s: _Stats) -> float:
@@ -139,9 +164,12 @@ def _late_bounds(vocab: Vocabulary) -> tuple[float, float]:
     return float(late.a), float(late.b)  # type: ignore[arg-type]
 
 
-def _stats(itinerary: Itinerary, days: list[DayReplay], vocab: Vocabulary) -> _Stats:
-    """Memberships and counts of the counted days. Raises NoDataError if no day counts or
-    no counted day has an arrival delay at the destination."""
+def _stats(
+    itinerary: Itinerary, days: list[DayReplay], vocab: Vocabulary, words: str = OFFICIAL_SLACK
+) -> _Stats:
+    """Memberships and counts of the counted days; `words` = change-slack words
+    (`slack_words`). Raises NoDataError if no day counts or no counted day has an arrival
+    delay at the destination."""
     counted = [d for d in days if d.counted]
     if not counted:
         statuses = sorted({d.status for d in days})
@@ -149,7 +177,8 @@ def _stats(itinerary: Itinerary, days: list[DayReplay], vocab: Vocabulary) -> _S
             f"no counted day for itinerary {itinerary.key!r} (day statuses: {statuses})"
         )
     direct = len(itinerary.legs) == 1
-    missed_fn = vocab.summarizers["connection_slack_minutes"]["missed"]
+    missed_fn = vocab.summarizers[words]["missed"]
+    grace, _ = grace_of(missed_fn)
     mu_miss: list[float] = []
     if not direct:
         for d in counted:
@@ -188,6 +217,13 @@ def _stats(itinerary: Itinerary, days: list[DayReplay], vocab: Vocabulary) -> _S
         n_late=len(timed),
         k_late_full=int((delays >= full).sum()),
         k_late_part=int(((delays > lo) & (delays < full)).sum()),
+        words=words,
+        grace=grace,
+        k_beyond_grace=sum(
+            1
+            for d in missed
+            if not d.cancelled and d.slack_min is not None and d.slack_min < -grace
+        ),  # fmt: skip
     )
 
 
@@ -234,9 +270,18 @@ def _base_need(need: str) -> str:
     return "your change time" if need.startswith("your ") else "the official change time"
 
 
-def change_quantifier_sentence(question: TripQuestion, hub: str, q: str, need: str) -> str:
+def change_quantifier_sentence(
+    question: TripQuestion, hub: str, q: str, need: str, grace: float = 0.0
+) -> str:
     """'On few weekdays you have less than the official change time at Bern.' (UC-094:
-    the data shows the time to change, not whether the passenger caught the train)."""
+    the data shows the time to change, not whether the passenger caught the train); with
+    grace (D-038) 'On few weekdays you are more than 1 minute short of the official change
+    time at Bern.'"""
+    if grace > 0:
+        return (
+            f"{_on(question, q)} you are more than {_minute_text(grace)} short of "
+            f"{_base_need(need)} at {hub}."
+        )
     return f"{_on(question, q)} you have less than {_base_need(need)} at {hub}."
 
 
@@ -291,7 +336,8 @@ def change_count_sentence(
     of 6 weekdays you had less than the official 6 minutes at Bern. If you then miss the
     IR16, the next train gets you there 29 min later.' or, when every such day still
     arrived less than 5 minutes late (cheap to miss, D-035 (7)), '... If you then miss the
-    IR16, the next train gets you there at most about 4 min later.' Days with a cancelled
+    IR16, the next train gets you there at most about 4 min later.' With grace (D-038) the
+    days beyond it are named ('..., 13 of them by more than 1 minute.'). Days with a cancelled
     train are named apart ('..., and on 1 more a train was cancelled.'). The cost is the
     largest arrival delay at the destination on a missed day (whole minutes, half up); 5 =
     where `late` is fully true (config/vocabulary.yaml). need: `time_needed`."""
@@ -302,6 +348,8 @@ def change_count_sentence(
     short, c = s.k_miss - s.k_cancelled, s.k_cancelled
     if short:
         text = f"On {short} of {n} {unit} you had less than {need} at {hub}"
+        if s.grace > 0:  # D-038: how many of them count towards "missed"
+            text += f", {s.k_beyond_grace} of them by more than {_minute_text(s.grace)}"
         text += f", and on {c} more a train was cancelled." if c else "."
     elif c < n:
         text = (
@@ -477,13 +525,14 @@ def _change_explanations(
     hub = itinerary.change_at or itinerary.legs[0].to_stop
     connecting = itinerary.legs[1].line
     need = time_needed(question, itinerary, days)
+    marker = f"{s.words}:missed"
     assert s.p_miss is not None
     q_miss = _quantified(
         s.p_miss,
         s.mu_miss,
         s.miss_days,
-        lambda q: change_quantifier_sentence(question, hub, q, need),
-        MISSED,
+        lambda q: change_quantifier_sentence(question, hub, q, need, s.grace),
+        marker,
         TRIP_CHANGE,
         vocab,
         config,
@@ -491,7 +540,7 @@ def _change_explanations(
     if q_miss is not None:
         out.append(q_miss)
     sentence = change_count_sentence(question, hub, connecting, dest, s, vocab, need)
-    out.append(_count(sentence, MISSED, TRIP_CHANGE, s.n))
+    out.append(_count(sentence, marker, TRIP_CHANGE, s.n))
     return out
 
 
@@ -531,7 +580,7 @@ def trip_answer(
         raise ValueError(
             f"itinerary changes at {itinerary.change_at!r}, the question at {question.change_at!r}"
         )
-    s = _stats(itinerary, days, vocab)
+    s = _stats(itinerary, days, vocab, slack_words(config))
     decision = decide(_decision_input(s, verdict_rule(config))[0], decision_sets(config))
     period = config["data"]["period"]
     return TripAnswer(
@@ -572,7 +621,7 @@ def verify_trip_answer(
     interval and pass status, and checks `judged_against` against the question.
     """
     try:
-        s = _stats(ans.itinerary, ans.days, vocab)
+        s = _stats(ans.itinerary, ans.days, vocab, slack_words(config))
     except NoDataError as err:
         return [f"days: {err}"]
     out: list[str] = []

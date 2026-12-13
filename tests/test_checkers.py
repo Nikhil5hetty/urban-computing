@@ -97,8 +97,9 @@ def test_ten_thousand_claims_under_five_seconds():
         "time_band": rng.choice(["morning_peak", "midday", "evening_peak"], n),
         "weekday": rng.integers(0, 7, n),
     }
+    # claim attributes only (UC-095: the app-only grace words are not claimable, D-038)
     words = [(q, f"{a}:{w}") for q in ("few", "about_half", "most")
-             for a, ws in VOCAB.summarizers.items() for w in ws]  # fmt: skip
+             for a, ws in VOCAB.summarizers.items() if a in (D, C) for w in ws]  # fmt: skip
     rs = [None, "time_band=morning_peak", "time_band=midday&weekday_group=monday"]
     claims = [claim(*words[i % len(words)], rs[i % 3], slot=i) for i in range(10_000)]
     t0 = time.perf_counter()

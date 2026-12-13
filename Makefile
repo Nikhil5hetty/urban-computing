@@ -2,7 +2,7 @@
 .PHONY: install check lint test test-realdata eval eval-sample board-dry-run clean-results \
 	realdata-status data-download data-verify data-ingest data-quality data-arrivals \
 	data-connections data-transfer-times data-hub-tracks mine questions questions-official questions-llm llm-collect ablations \
-	paper-numbers example-answers dispatch-plan codex-next codex-loop
+	paper-numbers slack-grace example-answers dispatch-plan codex-next codex-loop
 
 install:
 	uv sync --locked --extra dev
@@ -109,10 +109,16 @@ llm-collect:
 ablations:
 	uv run python -m urban_computing.evaluation.run --config config/study.yaml --only ablations
 
+# UC-095 (D-038, post hoc): "missed" with 1 min grace on the real data. Writes only
+# results/tables/slack_grace_*.csv (results.json is not touched); `make eval` writes them too.
+slack-grace:
+	uv run python -m urban_computing.evaluation.slack_grace
+
 paper-numbers:
 	$(call need,scripts/export_paper_numbers.py,UC-070)
 	uv run python scripts/export_paper_numbers.py
 	uv run python scripts/plot_h21_buffers.py
+	uv run python scripts/plot_slack_grace.py
 
 # The app's answers to the paper's example questions (eval/examples.jsonl), read-only;
 # run on real data after `make eval` and before `make paper-numbers` (UC-079).

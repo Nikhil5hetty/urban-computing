@@ -250,6 +250,24 @@ after the merge with `sbatch slurm/hub_tracks.sbatch` must give the same bytes.
 |---|---|---|---|---|---|
 | [x] | H1 tracks | `sbatch slurm/hub_tracks.sbatch` (= `make data-hub-tracks`) | UC-086 | `data/processed/hub_tracks.parquet` + `hub_tracks_log.json`; Bern on 6 Oct 2026: S52 016223 / 000033 track 13, sectors D-F; IC1 000707 / 000011 track 8; IC81 000809 / 000011 0756 track 2, 0802 track 2; IC81 without a track from 20 Oct | jobs 24883287 and 24883300 (epyc2, 4 CPUs, 16G), COMPLETED in 0:50 and 0:40 (script 0:33 and 0:29, 0.4 GB); identical parquet bytes (sha256 `9b7f5948…`). 36,349,370 GLEISE lines read, 59,289 hub assignment lines, 102 references defined; 115,255 rows (Zürich HB 50,611, Bern 42,922, Olten 21,722; 2.1 % with a time column). Matched journeys with a track: Zürich HB 50,591 / 50,609 (0.9996), Bern 41,708 / 41,708, Olten 21,722 / 21,722; 18 matched Zürich HB journeys without a GLEISE row on their day; 0 rows without definition, 0 ambiguous, 0 days with timed and untimed rows. Bern checks all reproduced (IC81 last day with a track 18 Oct = last matched day) |
 
+## Batch I — slack grace, post hoc (UC-095, D-038; after batch G)
+
+"Missed" with one minute of grace measured on the real data: five tables in
+`results/tables/slack_grace_*.csv`, then the paper macros, table and figure. Needs
+`data/processed/connections.parquet`, `transfer_times.json`, `hub_journeys.parquet` and
+`hub_journeys_log.json` (batch F). `make slack-grace` does not touch `results.json`; the next
+full `make eval` writes the same tables. About 15 s on a laptop.
+
+*Pre-merge run, 11 Dec 2026:* on Nikhil's laptop at the branch head, with the October data
+symlinked from the main checkout. `make paper-numbers` there stops on the older local
+`results.json` (10 Dec, before batch G: H3.1–H3.3, revised SRQ3 tables, example answers); the
+slack-grace macros themselves are complete. Run I2 after a batch-G `make eval`.
+
+| ✓ | Step | Command | Ticket | Expected output | Summary |
+|---|---|---|---|---|---|
+| [x] | I1 tables | `make slack-grace` | UC-095 | 5 CSVs; 896,795 change days, 7.3 % short, 30 / 51 / 73 / 82 % of them < 0.5 / 1 / 2 / 3 min short; 34,588 patterns, risky 13 % → 5.8 % (cancelled left out 9.4 % → 1.8 %), 0 stricter | laptop, 11 Dec 2026: as expected, 12 s |
+| [ ] | I2 paper | `make paper-numbers` | UC-095 | `paper/numbers.tex` with `\SlackGrace…`, `paper/tables/slack_grace.tex`, `paper/figures/slack_grace.pdf`; I6 pass | |
+
 ## Rules
 
 - Never edit `data/raw/`. If a step fails because of the data, open an issue with the

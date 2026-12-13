@@ -27,6 +27,7 @@ import streamlit as st  # noqa: E402
 
 from urban_computing.assistant.engine import CAUTION, decision_sets  # noqa: E402
 from urban_computing.assistant.render import DECISION_LABEL  # noqa: E402
+from urban_computing.assistant.trip_answer import GRACE_SLACK, grace_of, slack_words  # noqa: E402
 from urban_computing.fuzzy.vocabulary import Trapezoid, Vocabulary  # noqa: E402
 
 # Okabe-Ito colours (colour-blind safe) and a line style per word, so words are never told
@@ -53,8 +54,9 @@ TRUTH_RULE = (
     "evidence check (docs/methods.md §2, §5.1)."
 )
 VERDICT_RULE = (
-    "**How the verdict is picked.** p_miss is the fuzzy share of the counted days with less "
-    "than the official change time (μ_missed of your change slack). The verdict is the word below "
+    "**How the verdict is picked.** p_miss is the fuzzy share of the counted days that count "
+    "as missed (μ_missed of the change slack, with the grace shown under S). The verdict is "
+    "the word below "
     "with the highest membership at p_miss; a tie goes to the more cautious word. The "
     "crossovers (membership 0.5) lie at 7.5 % and 25 %."
 )
@@ -149,9 +151,26 @@ def panels(vocab: Vocabulary, config: dict) -> list[dict]:
         "minimum transfer time",
         "x": slack, "x_label": "slack (minutes)", "unit": "min",
         "curves": _curves(vocab.summarizers["connection_slack_minutes"], slack, "min"),
-        "note": "“missed” is what the exact-trip verdict counts: fully missed below −0.5 min, "
-        "partly between −0.5 and 0 min.", "extra": False,
+        "note": "The study's pre-registered words: fully missed from 0.5 min short of the "
+        "official minimum, partly between 0.5 and 0 min short.", "extra": False,
     })  # fmt: skip
+    if GRACE_SLACK in vocab.summarizers:
+        grace, full = grace_of(vocab.summarizers[GRACE_SLACK]["missed"])
+        used = slack_words(config) == GRACE_SLACK
+        wide = np.linspace(-5.0, 5.0, 1001)  # the full "missed" shoulder (fully true from -3)
+        out.append({
+            "group": "S", "key": "s_slack_grace",
+            "title": f"S · Change slack with {grace:g} min grace"
+            + (" (used by the Exact trip)" if used else ""),
+            "question": "the same slack, judged with grace (D-038): the official minimum "
+            "transfer time is a planning value, not a hard wall",
+            "x": wide, "x_label": "slack (minutes)", "unit": "min",
+            "curves": _curves(vocab.summarizers[GRACE_SLACK], wide, "min"),
+            "note": f"Not missed up to {grace:g} min short of the official minimum, partly "
+            f"between {grace:g} and {full:g} min short, fully missed from {full:g} min short."
+            + (" This is what the exact-trip verdict counts." if used else ""),
+            "extra": False,
+        })  # fmt: skip
     late_for_me = vocab.late_for_my_transfer(EXAMPLE_MARGIN_MIN)
     out.append({
         "group": "S", "key": "s_perception",
