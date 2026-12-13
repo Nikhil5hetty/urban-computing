@@ -234,6 +234,22 @@ PY
 Do not run `make ablations` after G3: it empties `ablations.csv` and overwrites
 `results.json` (#78).
 
+## Batch H — planned tracks of hub journeys (UC-086, D-035 proposed; after batch F)
+
+App-only input for the "Exact trip" view; no hypothesis, result or paper number changes.
+Needs `data/processed/hub_journeys.parquet` (F1) and the pinned HRDF zip in `data/raw/hrdf/`.
+Streams the 1.6 GB `GLEISE_LV95` once (under a minute): run it as a Slurm job, not on the
+login node.
+
+*Pre-merge run, 11 Dec 2026:* on UBELIX at `88b6531` with the branch code from a separate
+directory (`PYTHONPATH=$HOME/uc-086-run/src`, script and sbatch copied there), output written
+to `data/processed/` of the checkout; the checkout's tracked files were not changed. Re-running
+after the merge with `sbatch slurm/hub_tracks.sbatch` must give the same bytes.
+
+| ✓ | Step | Command | Ticket | Expected output | Summary |
+|---|---|---|---|---|---|
+| [x] | H1 tracks | `sbatch slurm/hub_tracks.sbatch` (= `make data-hub-tracks`) | UC-086 | `data/processed/hub_tracks.parquet` + `hub_tracks_log.json`; Bern on 6 Oct 2026: S52 016223 / 000033 track 13, sectors D-F; IC1 000707 / 000011 track 8; IC81 000809 / 000011 0756 track 2, 0802 track 2; IC81 without a track from 20 Oct | jobs 24883287 and 24883300 (epyc2, 4 CPUs, 16G), COMPLETED in 0:50 and 0:40 (script 0:33 and 0:29, 0.4 GB); identical parquet bytes (sha256 `9b7f5948…`). 36,349,370 GLEISE lines read, 59,289 hub assignment lines, 102 references defined; 115,255 rows (Zürich HB 50,611, Bern 42,922, Olten 21,722; 2.1 % with a time column). Matched journeys with a track: Zürich HB 50,591 / 50,609 (0.9996), Bern 41,708 / 41,708, Olten 21,722 / 21,722; 18 matched Zürich HB journeys without a GLEISE row on their day; 0 rows without definition, 0 ambiguous, 0 days with timed and untimed rows. Bern checks all reproduced (IC81 last day with a track 18 Oct = last matched day) |
+
 ## Rules
 
 - Never edit `data/raw/`. If a step fails because of the data, open an issue with the
