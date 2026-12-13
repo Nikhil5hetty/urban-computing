@@ -9,6 +9,8 @@
 *.fdb_latexmk
 *.fls
 deck/index.html
+deck/app.json
 pptx/*.pptx
+pptx/*.key
 pptx/*.pdf
 pptx/media/

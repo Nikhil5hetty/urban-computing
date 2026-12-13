@@ -1,0 +1,6 @@
+{
+  "_about": "Results switch (UC-102). While \"pending\" is true, every macro whose name starts with one of \"prefixes\" (and contains none of \"except\") renders as a grey 'pending' tag in text and as an empty value in attributes, so the result slides keep their layout. Set \"pending\" to false once paper/numbers.tex comes from the 13-week run (12 Sep - 11 Dec 2026).",
+  "pending": true,
+  "prefixes": ["Hone", "Htwo", "Hthree", "Srqthree", "CoverageStructural"],
+  "except": ["Tcell"]
+}

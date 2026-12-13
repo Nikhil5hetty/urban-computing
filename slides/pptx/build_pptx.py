@@ -223,6 +223,49 @@ class _Slides(HTMLParser):
             self.refs[-1].append((re.sub(r"\s+", " ", data), self._href))
 
 
+class _Todos(HTMLParser):
+    """TODO slides (<section class="slide s-todo">), by data-title: kicker, heading and the
+    to-do items, as plain text."""
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.slides: dict[str, dict] = {}
+        self._cur: dict | None = None
+        self._field: str | None = None
+
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        cls = (a.get("class") or "").split()
+        if tag == "section":
+            self._cur = None
+            if "s-todo" in cls:
+                self._cur = {"kicker": "", "title": "", "items": []}
+                self.slides[a.get("data-title") or ""] = self._cur
+        elif self._cur is not None:
+            if tag == "p" and "kicker" in cls:
+                self._field = "kicker"
+            elif tag == "h2":
+                self._field = "title"
+            elif tag == "li":
+                self._cur["items"].append("")
+                self._field = "item"
+            elif tag == "aside":
+                self._field = None
+
+    def handle_endtag(self, tag):
+        if tag in ("p", "h2", "li"):
+            self._field = None
+
+    def handle_data(self, data):
+        if self._cur is None or self._field is None:
+            return
+        if self._field == "item":
+            self._cur["items"][-1] += data
+        else:
+            self._cur[self._field] += data + (" · " if self._field == "kicker" and data.strip()
+                                              == "SRQ3" else "")  # fmt: skip
+
+
 def deck_slides(path: Path = build_deck.OUTPUT) -> _Slides:
     """Notes (numbers already filled) and references of the built HTML deck."""
     parser = _Slides()
@@ -248,9 +291,9 @@ def slide_title(prs: Presentation, n: Numbers, note: str) -> None:
     text(s, 120, 202, 1100, 300,
          [("Can I trust my\n", {}), ("connection?", {"color": "red125"})], 68, bold=True,
          spacing=70, name="Title")  # fmt: skip
-    text(s, 120, 528, 990, 170, "An app that tells passengers whether\ntheir connection is "
-         "reliable, and why.\nBuilt on fuzzy linguistic summaries.", 19, "ink2",
-         spacing=27)  # fmt: skip
+    text(s, 120, 528, 990, 170, "A journey-planner feature that tells passengers\nwhether "
+         "their connection is reliable, and why.\nBuilt on fuzzy linguistic summaries.", 19,
+         "ink2", spacing=27)  # fmt: skip
     text(s, 120, 734, 1000, 48, "Nikhil Shetty · Rajeshwar Rao", 18, bold=True)
     text(s, 120, 784, 1000, 40, "Lecturer: Edy Portmann · University of Fribourg", 14, "ink2")
     r = placed("title-train.gif")
@@ -351,26 +394,27 @@ def slide_questions(prs: Presentation, n: Numbers, note: str) -> None:
     text(s, 120, 96, 1680, 36, "Research questions", 14, "ink2")
     text(s, 120, 135, 1680, 90, "What we ask", 36, bold=True, name="Title")
     text(s, 120, 270, 1500, 30, "RQ", 10, "ink3", bold=True)
-    text(s, 120, 306, 1500, 170, "Can fuzzy linguistic summaries tell passengers, in the app "
-         "they use,\nwhether their connection is reliable, and explain why?", 20, bold=True,
-         spacing=26)  # fmt: skip
+    text(s, 120, 306, 1500, 170, "Can fuzzy linguistic summaries tell passengers, in the "
+         "journey\nplanner they use, whether their connection is reliable, and explain why?",
+         20, bold=True, spacing=26)  # fmt: skip
     subs = [
         (
             "SRQ1",
             "Is the answer about my trip?",
-            "Does the app’s answer hold for my line, station and time, not just the network "
+            "Does the feature’s answer hold for my line, station and time, not just the network "
             "average?",
         ),
         (
             "SRQ2",
             "At risk for whom?",
-            "How often does the app’s verdict for my change differ from the official "
+            "How often does the feature’s verdict for my change differ from the official "
             "3\u2011minute view?",
         ),
         (
             "SRQ3",
             "Can a chatbot retell it faithfully?",
-            "If a language model rewords the app’s answer, are its claims still true to the data?",
+            "If a language model rewords the feature’s answer, are its claims still true to the "
+            "data?",
         ),
     ]
     for i, (tag, question, detail) in enumerate(subs):  # plain rows, as in the HTML deck
@@ -386,12 +430,14 @@ def slide_related(prs: Presentation, n: Numbers, note: str) -> None:
     """4 · Background and related work: the route map draws itself (GIF), then the claim."""
     s = prs.slides.add_slide(prs.slide_layouts[6])
     text(s, 120, 96, 1680, 36, "Background and related work", 14, "ink2")
-    text(s, 120, 135, 1680, 90, "Five lines of work meet in our app", 36, bold=True, name="Title")
+    text(s, 120, 135, 1680, 90, "Five lines of work meet in our feature", 36, bold=True,
+         name="Title")  # fmt: skip
     r = placed("related-map.gif")
     picture(s, MEDIA / "related-map.gif", r["x"], r["y"], w=r["w"], name="Related work map")
     link_areas(s, "related-map.gif")  # each station opens its reference
     text(s, 120, 800, 1500, 90, "No work we found combines quality\u2011checked summaries, the "
-         "passenger’s own\ntime to change, and a fuzzy check of chatbot claims in one app.", 16,
+         "passenger’s own\ntime to change, and a fuzzy check of chatbot claims in one "
+         "journey-planner feature.", 16,
          spacing=22)  # fmt: skip
     text(s, 120, 938, 1680, 30, "Full references: backup slide at the end.", 9.5, "ink3")
     notes(s, note)
@@ -492,6 +538,112 @@ def slide_method(prs: Presentation, n: Numbers, note: str) -> None:
     notes(s, note)
 
 
+def slide_limits(prs: Presentation, n: Numbers, note: str) -> None:
+    """12 · Limitations and future work: four rows, limitation -> next step (positions as in
+    the HTML slide; there the rows build one per click)."""
+    s = prs.slides.add_slide(prs.slide_layouts[6])
+    text(s, 120, 96, 1680, 36, "Limitations and future work", 14, "ink2")
+    text(s, 120, 135, 1680, 90, "What we cannot claim yet, and what comes next", 36, bold=True,
+         name="Title")  # fmt: skip
+    text(s, 120, 266, 790, 30, "LIMITATION", 10, "ink2", bold=True)
+    text(s, 1008, 266, 792, 30, "NEXT STEP", 10, "board", bold=True)
+    rows = [
+        ("No user study:", " answers are verifiable, not shown to be understood (D-004)",
+         "Ask passengers whether “at risk” and the reasons read as meant"),
+        ("Connections rebuilt", " from measured runs, at three hubs only",
+         "Open data on planned connections; more stations"),
+        ("Where “missed” begins", " is our choice; the grace minute was chosen after seeing "
+         "the data", "Measure real changes, such as walking times between platforms"),
+        ("Every train counts once:", " no passenger numbers",
+         "Weight by passenger counts where they are published"),
+    ]  # fmt: skip
+    for i, (head, rest, step) in enumerate(rows):
+        y = 302 + 125.7 * i
+        hline(s, 120, 1800, y)
+        for x, w, runs, color, bold in (
+            (120, 790, [(head, {"bold": True, "color": "ink"}), (rest, {})], "ink2", False),
+            (936, 56, "→", "ink3", False),
+            (1008, 792, step, "board", True),
+        ):
+            box = text(s, x, y + 14, w, 98, runs, 20 if x == 936 else 14.5, color, bold=bold,
+                       spacing=19)  # fmt: skip
+            box.text_frame.vertical_anchor = MSO_ANCHOR.MIDDLE
+    text(s, 120, 936, 1680, 30, "Post hoc revisions are labelled; the pre-registered results are "
+         "in the backup. SRQ3 uses one language model.", 10.5, "ink3")  # fmt: skip
+    notes(s, note)
+
+
+def slide_conclusion(prs: Presentation, n: Numbers, note: str) -> None:
+    """13 · Conclusion: the feature in a journey-planner card (a still of the HTML card, whose
+    values come from the app), three takeaways and the closing line (A, 13 Dec 2026)."""
+    s = prs.slides.add_slide(prs.slide_layouts[6])
+    text(s, 120, 96, 1680, 36, "Conclusion", 14, "ink2")
+    text(s, 120, 135, 1500, 140, "Will I make my change?\nNow the journey planner can answer.",
+         30, bold=True, spacing=33, name="Title")  # fmt: skip
+    r = placed("planner-card.gif")
+    picture(s, MEDIA / "planner-card.gif", r["x"], r["y"], w=r["w"], name="Journey-planner card")
+    takeaways = [
+        (307, "FOR PASSENGERS", [("An honest answer about ", {}),
+         ("their", {"bold": True, "color": "board"}), (" change, with a plan\u00a0B.", {})]),
+        (553, "FOR OPERATORS", [("A feature for the journey planner they already run, built "
+         "from open data. No new app.", {})]),
+        (684, "WHY IT CAN BE TRUSTED", [("The reason is the same calculation as the verdict, so "
+         "it can always be checked.", {})]),
+    ]  # fmt: skip
+    for i, (y, label, runs) in enumerate(takeaways):
+        if i:
+            hline(s, 1160, 1800, y - 17)
+        text(s, 1160, y, 640, 28, label, 9, "ink2", bold=True)
+        text(s, 1160, y + 28, 640, 72, runs, 13, spacing=17)
+    r = placed("personas.gif")
+    picture(s, MEDIA / "personas.gif", r["x"], r["y"], w=r["w"], name="The five people of slide 2")
+    text(s, 120, 913, 1680, 60, [("From “the train is on time” to ", {}),
+         ("“you will make your change, and here is why.”", {"color": "red125"})], 19,
+         bold=True)  # fmt: skip
+    notes(s, note)
+
+
+def todo_slide(title: str):
+    """A TODO slide from the HTML deck's <section class="slide s-todo" data-title=title>:
+    kicker, heading and a dashed box of to-do items (to be designed)."""
+
+    def make(prs: Presentation, n: Numbers, note: str) -> None:
+        from pptx.enum.shapes import MSO_SHAPE
+
+        parser = _Todos()
+        parser.feed(build_deck.OUTPUT.read_text(encoding="utf-8"))
+        todo = {k: re.sub(r"\s+", " ", v).strip() if isinstance(v, str) else v
+                for k, v in parser.slides[title].items()}  # fmt: skip
+        items = [re.sub(r"\s+", " ", i).strip() for i in todo["items"]]
+        s = prs.slides.add_slide(prs.slide_layouts[6])
+        text(s, 120, 96, 1680, 36, todo["kicker"], 14, "ink2")
+        text(s, 120, 135, 1680, 90, todo["title"], 36, bold=True, name="Title")
+        box = s.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, px(120), px(270), px(1400),
+                                 px(110 + 92 * len(items)))  # fmt: skip
+        box.adjustments[0] = 0.04
+        box.fill.background()
+        box.line.color.rgb = RGBColor.from_string(COLOR["line"])
+        box.line.width = px(2)
+        box.line.dash_style = 4  # MSO_LINE_DASH_STYLE.DASH
+        box.shadow.inherit = False
+        text(s, 160, 304, 1320, 30, "TO DO", 10, "red125", bold=True)
+        tb = s.shapes.add_textbox(px(160), px(346), px(1320), px(92 * len(items)))
+        tf = tb.text_frame
+        tf.word_wrap = True
+        tf.margin_left = tf.margin_right = tf.margin_top = tf.margin_bottom = 0
+        for i, item in enumerate(items):
+            p = tf.paragraphs[0] if i == 0 else tf.add_paragraph()
+            p.space_after = Pt(7)
+            r = p.add_run()
+            r.text = "• " + item
+            r.font.name, r.font.size = FONT, Pt(14)
+            r.font.color.rgb = RGBColor.from_string(COLOR["ink2"])
+        notes(s, note)
+
+    make.__name__ = f"todo_{title.lower()}"
+    return make
+
+
 # (builder, data-title of the HTML slide whose notes it carries)
 SLIDES = [
     (slide_title, "Title"),
@@ -501,13 +653,21 @@ SLIDES = [
     (slide_related, "Related"),
     (slide_design, "Design"),
     (slide_method, "Method"),
+    (todo_slide("Results"), "Results"),
+    # SRQ1 and SRQ2: in the HTML deck; ported once the 13-week results replace "pending"
+    (todo_slide("SRQ3"), "SRQ3"),
+    (todo_slide("Evaluation"), "Evaluation"),
+    (slide_limits, "Limitations"),
+    (slide_conclusion, "Conclusion"),
+    (todo_slide("Questions"), "Questions"),
     (slide_references, "References"),  # backup, stays last
 ]
 
 
 def build(out: Path = OUT) -> Path:
     n = Numbers()
-    gifs = ("title-train.gif", "journeys.gif", "trip.gif", "related-map.gif", "design-lanes.gif")
+    gifs = ("title-train.gif", "journeys.gif", "trip.gif", "related-map.gif", "design-lanes.gif",
+            "personas.gif", "planner-card.gif")  # fmt: skip
     for gif in gifs:
         if not (MEDIA / gif).is_file():
             raise FileNotFoundError(f"{MEDIA / gif} missing: run slides/pptx/render_gifs.py")

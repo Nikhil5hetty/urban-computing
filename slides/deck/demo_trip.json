@@ -1,0 +1,8 @@
+{
+  "_about": "The demo trip (chosen 13 Dec 2026): the running example of the slides. slides/app_numbers.py runs the app's journey-planner search for it on the app's data window and writes its numbers into slides/deck/app.json (Trip* values).",
+  "origin": "Burgdorf",
+  "destination": "Basel SBB",
+  "travel_date": "2026-12-16",
+  "depart_after": "06:50",
+  "connection": "IR35#2359 06:53>07:24 | IR26#2308 07:30>07:55"
+}

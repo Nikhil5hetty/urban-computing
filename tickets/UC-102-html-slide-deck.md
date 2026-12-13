@@ -41,11 +41,14 @@ HTML deck has a PDF export.
 | 4 | Background and related work: route map, five lines of work (paper/sections/related.tex) meet at our app; "no work we found combines…" | 40 |
 | 5 | Design: the fuzzy model as a two-lane flowchart from the same data, official 3-minute rule (crisp) vs my view (encoder → engine → decoder); one number gives verdict and reason | 50 |
 | 6 | Method: data (arrivals, connections at three hubs, official minimum transfer times) and how each SRQ is tested; pre-registered, no data from people | 40 |
-| 7 | SRQ1: is the answer about my trip? | 50 |
-| 8 | SRQ2: at risk for whom? (flip chart by buffer) | 60 |
-| 9 | SRQ3: can a chatbot retell it faithfully? | 60 |
-| 10 | Demo (recorded clip, screenshots as fallback) | 60 |
-| 11 | Take-aways, limitations in one line, questions | 40 |
+| 7 | Results: hypothesis outcomes (TODO; from the 13-week run) | 30 |
+| 8 | SRQ1: is the answer about my trip? (numbers pending the 13-week run) | 45 |
+| 9 | SRQ2: at risk for whom? (numbers pending) | 45 |
+| 10 | SRQ3: can a chatbot retell it faithfully? (TODO, UBELIX run pending) | 40 |
+| 11 | Evaluation: usability and robustness (TODO; no user survey, D-004) | 30 |
+| 12 | Limitations and future work (TODO) | 20 |
+| 13 | Conclusion: the contribution and how it helps people (TODO) | 20 |
+| 14 | Thank you and questions, then about 15 min of discussion (TODO) | 5 |
 | B | Backup for Q&A: references (all sources, linked), pre-registered → revised, study design and invariants, limitations | – |
 
 ## Acceptance criteria

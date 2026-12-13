@@ -39,6 +39,8 @@ ANIMATIONS = {
     "trip": ("2", "trip.gif", 1.5, False),
     "map": ("4", "related-map.gif", 1.25, False),
     "lanes": ("5", "design-lanes.gif", 1.25, False),
+    "personas": ("13.3", "personas.gif", 2.0, False),  # a still (duration 0: one frame)
+    "plannerCard": ("13.3", "planner-card.gif", 2.0, False),  # a still
 }
 HOLD_MS = 600_000  # play once: last frame holds 10 min, under the 655 s GIF cap after merging
 LOOP_HOLD_MS = 3000  # loop: last frame holds this long (or deckAnim[name].hold), then restarts
@@ -94,7 +96,7 @@ async def _render(
     n = round(duration / 1000 * fps)
     frames = []
     for k in range(n + 1):
-        await js(f"deckAnim.{name}.draw({duration * k / n})")
+        await js(f"deckAnim.{name}.draw({duration * k / n if n else 0})")  # n = 0: a still
         shot = await call("Page.captureScreenshot", format="png", clip=clip)
         frames.append(Image.open(io.BytesIO(base64.b64decode(shot["data"]))).convert("RGB"))
     await ws.close()

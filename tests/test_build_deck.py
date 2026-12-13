@@ -88,11 +88,34 @@ def test_render_fact_placeholder(tmp_path: Path) -> None:
         build_deck.render("{{fact:Nope}}", {}, {}, values)
 
 
+def test_render_app_placeholder() -> None:
+    assert build_deck.render("{{app:Arrivals}} arrivals", {}, app={"Arrivals": "12,732,172"}) == (
+        "12,732,172 arrivals"
+    )
+    with pytest.raises(KeyError, match="app:Nope"):
+        build_deck.render("{{app:Nope}}", {}, app={})
+
+
 def test_read_facts_requires_a_source(tmp_path: Path) -> None:
     facts = tmp_path / "facts.json"
     facts.write_text(json.dumps({"Sbb": {"value": "94.1%", "what": "trains", "read": "x"}}))
     with pytest.raises(ValueError, match="Sbb"):
         build_deck.read_facts(facts)
+
+
+def test_pending_results_keep_layout(tmp_path: Path) -> None:
+    cfg = tmp_path / "pending.json"
+    cfg.write_text(json.dumps({"pending": True, "prefixes": ["Hone"], "except": ["Tcell"]}))
+    pending = build_deck.read_pending(cfg)
+    macros = {"HonePct": "51\\%", "HoneTcell": "7", "Other": "3"}
+    template = ('<p data-n="{{HonePct}}">{{HonePct}} {{HoneTcell}} {{Other}}</p>'
+                '<svg><text>{{HonePct}}</text></svg>')  # fmt: skip
+    out = build_deck.render(template, macros, pending=pending)
+    assert out == ('<p data-n=""><span class="pending">pending</span> 7 3</p>'
+                   '<svg><text><tspan class="pending">pending</tspan></text></svg>')  # fmt: skip
+    cfg.write_text(json.dumps({"pending": False, "prefixes": ["Hone"]}))
+    assert build_deck.render("{{HonePct}}", macros, pending=build_deck.read_pending(cfg)) == "51%"
+    assert build_deck.read_pending(tmp_path / "missing.json")("HonePct") is False
 
 
 def test_check_flags_typed_numbers_in_visible_text_only() -> None:
@@ -121,3 +144,7 @@ def test_deck_template_uses_only_known_macros() -> None:
     configs = set(build_deck.CONFIG_PLACEHOLDER.findall(template))
     assert configs <= set(build_deck.read_config())
     assert set(build_deck.FACT_PLACEHOLDER.findall(template)) <= set(build_deck.read_facts())
+    apps = set(build_deck.APP_PLACEHOLDER.findall(template))
+    if apps and not build_deck.APP.is_file():
+        pytest.skip("slides/deck/app.json not built (slides/app_numbers.py)")
+    assert apps <= set(build_deck.read_app())

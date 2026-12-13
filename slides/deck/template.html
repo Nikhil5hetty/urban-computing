@@ -142,6 +142,11 @@ p { margin: 0; }
 .journeys .tick text { font-family: var(--mono); font-size: 17px; fill: var(--ink-2); }
 .journeys .grow { transform-box: fill-box; transform-origin: left center; }
 
+/* ---------- results not yet run on the 13-week data (slides/deck/pending.json) ---------- */
+.pending { color: var(--ink-3); fill: var(--ink-3); font-style: italic; font-weight: 400;
+  font-size: 0.8em; letter-spacing: 0.02em; }
+b .pending, h2 .pending { font-weight: 400; }
+
 /* ---------- pills of the decision words (slides 4 and later) ---------- */
 .pill.is-at-risk { color: color-mix(in srgb, var(--at-risk) 45%, var(--ink));
   background: color-mix(in srgb, var(--at-risk) 22%, var(--paper)); }
@@ -257,6 +262,66 @@ p { margin: 0; }
 .s-method .note { margin-top: 26px; font-size: 22px; color: var(--ink-2); background: var(--panel);
   border-radius: 12px; padding: 16px 22px; }
 
+/* ---------- TODO slides (placeholders to be designed) ---------- */
+.s-todo h2 { margin-top: 10px; }
+.s-todo .todo { margin-top: 56px; max-width: 1400px; border: 2px dashed var(--line);
+  border-radius: var(--radius); padding: 30px 40px; }
+.s-todo .todo .lab { font-size: 20px; font-weight: 700; letter-spacing: 0.06em;
+  text-transform: uppercase; color: var(--red-125); margin-bottom: 14px; }
+.s-todo .todo ul { margin: 0; padding-left: 1.1em; display: flex; flex-direction: column; gap: 14px; }
+.s-todo .todo li { font-size: 28px; line-height: 1.35; color: var(--ink-2); }
+.s-todo .kicker .chip { margin-right: 14px; }
+
+/* ---------- slide 12: limitations and future work ---------- */
+.s-limits { display: flex; flex-direction: column; }
+.s-limits h2 { margin-top: 10px; }
+.lim-head, .lims li { display: grid; grid-template-columns: 1fr 96px 1fr; align-items: center; }
+.lim-head { margin-top: 52px; font-size: 20px; font-weight: 700; letter-spacing: 0.06em;
+  text-transform: uppercase; color: var(--ink-2); padding-bottom: 12px; }
+.lim-head span:last-child { color: var(--mine); }
+.lims { list-style: none; margin: 0; padding: 0; }
+.lims li { border-top: 1px solid var(--line); padding: 24px 0; }
+.lims .lim { font-size: 29px; line-height: 1.32; color: var(--ink-2); }
+.lims .lim b { color: var(--ink); }
+.lims .arr { font-size: 40px; color: var(--ink-3); text-align: center; }
+.lims .next { font-size: 29px; line-height: 1.32; color: var(--mine); font-weight: 600; }
+.s-limits .foot { margin-top: auto; font-size: 21px; color: var(--ink-3); }
+
+/* ---------- slide 13: conclusion (the feature in a journey-planner card) ---------- */
+.s-concl { display: flex; flex-direction: column; }
+.s-concl h2 { margin-top: 10px; font-size: 60px; max-width: 1500px; }
+.concl-grid { margin-top: 40px; display: grid; grid-template-columns: 3fr 2fr; column-gap: 80px;
+  align-items: start; }
+.planner { border: 1px solid var(--line); border-radius: 22px; background: var(--paper);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 8%); overflow: hidden; }
+.pl-conn { padding: 26px 32px 22px; }
+.pl-times { font-size: 30px; }
+.pl-times b { font-size: 34px; }
+.pl-arrow { color: var(--ink-3); margin: 0 8px; }
+.pl-sub { margin-top: 4px; font-size: 20px; color: var(--ink-2); }
+.pl-legs { margin-top: 18px; display: flex; align-items: center; gap: 10px; }
+.pl-line { font-size: 19px; font-weight: 700; color: var(--paper); background: var(--red-125);
+  border-radius: 6px; padding: 3px 10px; }
+.pl-track { flex: 1; height: 4px; background: var(--ink-3); border-radius: 2px; }
+.pl-hub { font-size: 20px; font-weight: 700; }
+.pl-feature { border-top: 1px solid var(--line); background: color-mix(in srgb, var(--at-risk) 9%, var(--paper));
+  padding: 22px 32px 24px; }
+.pl-verdict { display: flex; align-items: center; gap: 16px; font-size: 24px; }
+.pl-verdict .pill { font-size: 24px; padding: 6px 16px 6px 12px; }
+.pl-why { margin-top: 12px; font-size: 24px; line-height: 1.35; }
+.pl-planb { margin-top: 10px; font-size: 21px; line-height: 1.35; color: var(--ink-2); }
+.pl-basis { margin-top: 10px; font-size: 17px; color: var(--ink-3); }
+.takeaways { list-style: none; margin: 0; padding: 0; }
+.takeaways li { border-top: 1px solid var(--line); padding: 16px 0 18px; font-size: 26px; line-height: 1.32; }
+.takeaways li:first-child { border-top: 0; padding-top: 0; }
+.takeaways .lab { font-size: 18px; font-weight: 700; letter-spacing: 0.06em;
+  text-transform: uppercase; color: var(--ink-2); margin-bottom: 4px; }
+.takeaways em { font-style: normal; font-weight: 700; color: var(--mine); }
+.takeaways .personas { display: block; width: 100%; height: auto; margin-top: 8px; }
+.s-concl .close { margin-top: auto; font-size: 38px; line-height: 1.25; font-weight: 600;
+  text-wrap: balance; }
+.s-concl .close em { font-style: normal; color: var(--red-125); }
+
 /* ---------- result slides (5-7): headline, three short lines, footnote ---------- */
 .result .kicker { display: flex; align-items: center; gap: 14px; }
 .result .lines { list-style: none; margin: 56px 0 0; padding: 0; display: flex;
@@ -290,8 +355,8 @@ p { margin: 0; }
 <section class="slide s-title" data-title="Title" data-chrome="none" data-scene="title">
   <p class="eyebrow">Seminar Urban Computing · Autumn semester 2026</p>
   <h1>Can I trust my <span class="q">connection?</span></h1>
-  <p class="sub">An app that tells passengers whether their connection is reliable, and
-    why.<br>Built on fuzzy linguistic summaries.</p>
+  <p class="sub">A journey-planner feature that tells passengers whether their connection is
+    reliable, and why.<br>Built on fuzzy linguistic summaries.</p>
   <p class="who">Nikhil Shetty · Rajeshwar Rao</p>
   <p class="course">Lecturer: Edy Portmann · University of Fribourg</p>
   <svg class="arrival" id="title-train" viewBox="0 0 640 400" role="img"
@@ -357,8 +422,9 @@ p { margin: 0; }
   </div>
 
   <aside class="notes">
-    We are Nikhil Shetty and Rajeshwar Rao. We built an app that tells passengers whether
-    their connection is reliable, and explains why, using fuzzy linguistic summaries. (10 s)
+    We are Nikhil Shetty and Rajeshwar Rao. We built a journey-planner feature that tells
+    passengers whether their connection is reliable, and explains why, using fuzzy linguistic
+    summaries. It could sit in the journey planner they already use. (10 s)
   </aside>
 </section>
 
@@ -586,32 +652,32 @@ p { margin: 0; }
 
 <!-- ===================== 3 · Research questions ===================== -->
 <!-- Plain on purpose: the main question and the three sub-questions of AGENTS.md section 2,
-     in plain words with the app as the assistant (decided 13 Dec 2026); the registered
+     in plain words with the journey-planner feature as the assistant (decided 13 Dec 2026); the registered
      wording is in the notes. SRQ3's citizen label changes, its research question does not. -->
 <section class="slide s-rq" data-title="Questions">
   <p class="kicker">Research questions</p>
   <h2>What we ask</h2>
-  <p class="main"><b>RQ</b>Can fuzzy linguistic summaries tell passengers, in the app they
-    use, whether their connection is reliable, and explain why?</p>
+  <p class="main"><b>RQ</b>Can fuzzy linguistic summaries tell passengers, in the journey
+    planner they use, whether their connection is reliable, and explain why?</p>
   <ol class="subs">
     <li><b>SRQ1</b><span>Is the answer about my trip?</span>
-      <i>Does the app’s answer hold for my line, station and time, not just the network
+      <i>Does the feature’s answer hold for my line, station and time, not just the network
         average?</i></li>
     <li><b>SRQ2</b><span>At risk for whom?</span>
-      <i>How often does the app’s verdict for my change differ from the official
+      <i>How often does the feature’s verdict for my change differ from the official
         3&#8209;minute view?</i></li>
     <li><b>SRQ3</b><span>Can a chatbot retell it faithfully?</span>
-      <i>If a language model rewords the app’s answer, are its claims still true to the
+      <i>If a language model rewords the feature’s answer, are its claims still true to the
         data?</i></li>
   </ol>
 
   <aside class="notes">
-    Our research question: can fuzzy linguistic summaries tell passengers, in the app they
-    use, whether their connection is reliable, and explain why? Three sub-questions. Is the
+    Our research question: can fuzzy linguistic summaries tell passengers, in the journey
+    planner they use, whether their connection is reliable, and explain why? Three sub-questions. Is the
     answer about my trip: does it hold for my line, station and time, not just the network
-    average? At risk for whom: how often does the app's verdict for my change differ from the
-    official 3-minute view? And if a chatbot rewords the app's answer, are its claims still
-    true to the data? That last one is a side test; the app is the work. (Registered wording
+    average? At risk for whom: how often does the feature's verdict for my change differ from the
+    official 3-minute view? And if a chatbot rewords the feature's answer, are its claims still
+    true to the data? That last one is a side test; the feature is the work. (Registered wording
     of the main question: can fuzzy linguistic summaries be the explainable core of a
     citizen-facing assistant that answers questions about the reliability of Swiss
     public-transport trips?) (15 s)
@@ -620,26 +686,26 @@ p { margin: 0; }
 
 <!-- ===================== 4 · Background and related work ===================== -->
 <!-- A route map, full width: five lines of work (paper/sections/related.tex, sources verified
-     in docs/literature.md) draw one after another and meet at our app (script: scenes.map).
+     in docs/literature.md) draw one after another and meet at our feature (script: scenes.map).
      Stations are author and year only; the full references are on the backup slide. -->
 <section class="slide s-map" data-title="Related" data-scene="map">
   <p class="kicker">Background and related work</p>
-  <h2>Five lines of work meet in our app</h2>
+  <h2>Five lines of work meet in our feature</h2>
 
   <svg class="rmap" viewBox="0 0 1680 520" role="img"
-       aria-label="Route map of related work. Computing with Words: Zadeh 1996, Mendel and Wu 2010, Colombo 2024, Spycher and Portmann 2026. Linguistic summaries: Yager 1982, Kacprzyk and Zadrożny 2009, Hudec et al. 2018 and 2022. Traffic summaries: Pincay, Portmann and Terán 2021, our baseline, and Pincay 2022. Summaries as explanations: PLENARY 2022, Wrede et al. 2023. Checking LLM claims: Eida et al. 2026, Gaitán-Guerrero et al. 2025, Apertus 2025. All five lines meet at our app.">
+       aria-label="Route map of related work. Computing with Words: Zadeh 1996, Mendel and Wu 2010, Colombo 2024, Spycher and Portmann 2026. Linguistic summaries: Yager 1982, Kacprzyk and Zadrożny 2009, Hudec et al. 2018 and 2022. Traffic summaries: Pincay, Portmann and Terán 2021, our baseline, and Pincay 2022. Summaries as explanations: PLENARY 2022, Wrede et al. 2023. Checking LLM claims: Eida et al. 2026, Gaitán-Guerrero et al. 2025, Apertus 2025. All five lines meet at our feature.">
     <g id="m-lines"></g>
     <g id="m-hub">
       <circle cx="1300" cy="250" r="34" fill="var(--paper)" stroke="var(--red)" stroke-width="10"/>
       <circle cx="1300" cy="250" r="13" fill="var(--red)"/>
-      <text x="1356" y="238" font-size="32" font-weight="700">Our app</text>
+      <text x="1356" y="238" font-size="32" font-weight="700">Our feature</text>
       <text x="1356" y="272" font-size="21" style="fill: var(--ink-2)">Is my connection</text>
       <text x="1356" y="298" font-size="21" style="fill: var(--ink-2)">reliable, and why?</text>
     </g>
   </svg>
 
   <p class="claim" id="m-claim">No work we found combines quality&#8209;checked summaries, the
-    passenger’s own time to change, and a fuzzy check of chatbot claims in one app.</p>
+    passenger’s own time to change, and a fuzzy check of chatbot claims in one journey-planner feature.</p>
   <p class="more">Full references: backup slide at the end.</p>
 
   <aside class="notes">
@@ -650,9 +716,9 @@ p { margin: 0; }
     and a regional measure, which we use for SRQ1. Traffic summaries: our baseline is Pincay,
     Portmann and Terán 2021. Their conclusion names two extensions, quality measures and
     regions, and we implement both, on public transport. Summaries as explanations: PLENARY
-    and Wrede et al.; in our app the summary is the decision itself. And checking language
+    and Wrede et al.; in our feature the summary is the decision itself. And checking language
     models: Eida et al. check quantified claims crisply; we add a fuzzy check, for SRQ3. No
-    work we found combines these in one app for passengers. (40 s)
+    work we found combines these in one feature for passengers. (40 s)
   </aside>
 </section>
 
@@ -702,7 +768,7 @@ p { margin: 0; }
     reason cannot contradict the verdict.</p>
 
   <aside class="notes">
-    How the app decides, next to the official view, for the same Bern example. Both lanes
+    How our feature decides, next to the official view, for the same Bern example. Both lanes
     start from the same measured connections. The official lane asks of each arrival: three or
     more minutes late, yes or no. "{{ExampleMainOfficialSentenceTwo}}" By the rule's thresholds
     that is {{ExampleMainOfficial}}, and it never looks at my change. My lane: the encoder asks
@@ -717,9 +783,10 @@ p { margin: 0; }
 </section>
 
 <!-- ===================== 6 · Method: data and study design ===================== -->
-<!-- Left: the data as a funnel (macros; the connection total is the sum of the three hubs,
-     computed by the script from their macros). Right: how each SRQ is tested
-     (eval/hypotheses.yaml, D-032..D-034). No data from people (D-004). -->
+<!-- Left: the data the demo runs on, the app's 13-week window (D-040; values generated
+     by slides/app_numbers.py into slides/deck/app.json). Right: how each SRQ is tested; the
+     results of the run on this window are pending (slides/deck/pending.json). No data from
+     people (D-004). -->
 <section class="slide s-method" data-title="Method">
   <p class="kicker">Method: data and study design</p>
   <h2>What we measured, and how</h2>
@@ -728,17 +795,18 @@ p { margin: 0; }
     <div class="col">
       <p class="lab">Data</p>
       <ol class="funnel">
-        <li><b data-group>{{IfiveArrivals}}</b>
-          <span>measured arrivals, all operators, 1–28 October 2026</span>
-          <i>opentransportdata.swiss, Ist-Daten v2</i></li>
-        <li><b data-sum="{{PairsZurichHBNPairs}} {{PairsBernNPairs}} {{PairsOltenNPairs}}"></b>
+        <li><b>{{app:Arrivals}}</b>
+          <span>measured train arrivals, {{app:WindowStart}} – {{app:WindowEnd}}
+            ({{app:WindowWeeks}} weeks)</span>
+          <i>all operators · opentransportdata.swiss, Ist-Daten v2</i></li>
+        <li><b>{{app:Connections}}</b>
           <span>observed connections at three hubs</span>
-          <i>Zürich HB <span data-group>{{PairsZurichHBNPairs}}</span> · Bern
-            <span data-group>{{PairsBernNPairs}}</span> · Olten
-            <span data-group>{{PairsOltenNPairs}}</span></i></li>
-        <li><b>{{HtwooneTcellZurichHB}} · {{HtwooneTcellBern}} · {{HtwooneTcellOlten}} min</b>
-          <span>official minimum transfer times</span>
-          <i>from the timetable (HRDF 2026)</i></li>
+          <i>Zürich HB {{app:ConnectionsZurichHB}} · Bern {{app:ConnectionsBern}} · Olten
+            {{app:ConnectionsOlten}}</i></li>
+        <li><b>{{app:TransferZurichHB}} · {{app:TransferBern}} · {{app:TransferOlten}} min</b>
+          <span>official minimum transfer times at the hubs</span>
+          <i>from the timetable (HRDF); trips from 13 Dec on the {{app:TimetableYear}}
+            timetable</i></li>
       </ol>
     </div>
     <div class="col">
@@ -760,10 +828,12 @@ p { margin: 0; }
     people: the passenger’s view is their own time to change.</p>
 
   <aside class="notes">
-    Our data: {{IfiveArrivals}} measured arrivals of all operators, 1 to 28 October 2026, from
-    opentransportdata.swiss. From them we rebuild the connections at Zürich, Bern and Olten,
-    and take each change's official minimum transfer time from the timetable:
-    {{HtwooneTcellZurichHB}}, {{HtwooneTcellBern}} and {{HtwooneTcellOlten}} minutes. Each
+    Our data: {{app:Arrivals}} measured train arrivals of all operators over
+    {{app:WindowWeeks}} weeks, {{app:WindowStart}} to {{app:WindowEnd}}, from
+    opentransportdata.swiss; the same data our prototype uses in the demo. From them we rebuild
+    {{app:Connections}} connections at Zürich, Bern and Olten, and take each hub's official
+    minimum transfer time from the timetable: {{app:TransferZurichHB}}, {{app:TransferBern}}
+    and {{app:TransferOlten}} minutes. Each
     sub-question has its own test. SRQ1: do summaries still hold on my own line, judged with a
     confidence interval over train runs? SRQ2: official against my verdict on
     {{HtwooneNCells}} questions. SRQ3: Apertus, run locally, writes quantified claims, and
@@ -773,7 +843,25 @@ p { margin: 0; }
   </aside>
 </section>
 
-<!-- ===================== 7 · SRQ1 ===================== -->
+<!-- ===================== 7 · Results: hypothesis outcomes (TODO) ===================== -->
+<section class="slide s-todo" data-title="Results">
+  <p class="kicker">Results</p>
+  <h2>Hypothesis outcomes</h2>
+  <div class="todo">
+    <p class="lab">To do</p>
+    <ul>
+      <li>One row per pre-registered hypothesis (H1a–H1c, H2a–H2b, H3a–H3c) and each post hoc
+        revision: supported, not supported or inconclusive</li>
+      <li>Fill from paper/numbers.tex once the 13-week run exists (results switch:
+        slides/deck/pending.json)</li>
+      <li>Check the outline's "7 of 8" against the run before it goes on the slide</li>
+      <li>No survey in this study (D-004): call them findings, not survey results</li>
+    </ul>
+  </div>
+  <aside class="notes">TODO: results overview, filled from the 13-week run.</aside>
+</section>
+
+<!-- ===================== 8 · SRQ1 ===================== -->
 <!-- H1.1 (post hoc, D-032) with the registered Wilson-hull result beside it (ticks on the
      bars, footnote). Bars grow on click 2, registered ticks appear on click 3
      (script: scenes.srq1). -->
@@ -823,7 +911,7 @@ p { margin: 0; }
   </aside>
 </section>
 
-<!-- ===================== 8 · SRQ2 ===================== -->
+<!-- ===================== 9 · SRQ2 ===================== -->
 <!-- H2.1 and H2.2 (post hoc, D-033). Right: one tile per official question cell, grouped by
      the buffer above the official minimum (config buffers 0, 1 | 2 | 3, 5 min); click 1 turns
      the flipped cells, click 2 adds their direction, click 3 the rate per group. Counts from
@@ -874,6 +962,160 @@ p { margin: 0; }
     net delay cuts into the minimum, so those flips are partly by definition. Both tests are
     post hoc; with the fixed 2-minute rule the rate is {{HtwooneFlipRateFixedtwominPct}}. (60 s)
   </aside>
+</section>
+
+<!-- ===================== 10 · SRQ3 (TODO) ===================== -->
+<section class="slide s-todo" data-title="SRQ3">
+  <p class="kicker"><span class="chip">SRQ3</span>Can a chatbot retell it faithfully?</p>
+  <h2>Result pending</h2>
+  <div class="todo">
+    <p class="lab">To do</p>
+    <ul>
+      <li>Apertus-8B rewrites the feature's answers from the 13-week data; every claim checked by
+        the crisp and the fuzzy checker (UBELIX run pending)</li>
+      <li>Headline, three lines and a figure in the style of SRQ1 and SRQ2</li>
+      <li>Say clearly that the chatbot is a side test; the feature is the work</li>
+    </ul>
+  </div>
+  <aside class="notes">TODO: SRQ3 result from the new run.</aside>
+</section>
+
+<!-- ===================== 11 · Evaluation (TODO) ===================== -->
+<section class="slide s-todo" data-title="Evaluation">
+  <p class="kicker">Evaluation</p>
+  <h2>Usability and robustness</h2>
+  <div class="todo">
+    <p class="lab">To do</p>
+    <ul>
+      <li>No user survey was run (D-004): decide what this slide can claim without users</li>
+      <li>Robustness: how verdicts move with the grace start (slack-grace sweep, D-038), the
+        minimum transfer time and the recency half-life (D-040)</li>
+      <li>Faithfulness: the invariants check every answer against the data</li>
+      <li>Usability: what the feature shows (verdict, Why, plan B), as screenshots, with no
+        claims about users</li>
+    </ul>
+  </div>
+  <aside class="notes">TODO: evaluation, usability and robustness.</aside>
+</section>
+
+<!-- ===================== 12 · Limitations and future work ===================== -->
+<!-- Four of the paper's limitations (paper/sections/discussion.tex), each with its next step;
+     one row per click. The rest is in the paper for Q&A. -->
+<section class="slide s-limits" data-title="Limitations">
+  <p class="kicker">Limitations and future work</p>
+  <h2>What we cannot claim yet, and what comes next</h2>
+
+  <div class="lim-head"><span>Limitation</span><span></span><span>Next step</span></div>
+  <ol class="lims">
+    <li data-step="1"><p class="lim"><b>No user study:</b> answers are verifiable, not shown to
+      be understood (D-004)</p><span class="arr" aria-hidden="true">→</span>
+      <p class="next">Ask passengers whether “at risk” and the reasons read as meant</p></li>
+    <li data-step="2"><p class="lim"><b>Connections rebuilt</b> from measured runs, at three
+      hubs only</p><span class="arr" aria-hidden="true">→</span>
+      <p class="next">Open data on planned connections; more stations</p></li>
+    <li data-step="3"><p class="lim"><b>Where “missed” begins</b> is our choice; the grace
+      minute was chosen after seeing the data</p><span class="arr" aria-hidden="true">→</span>
+      <p class="next">Measure real changes, such as walking times between platforms</p></li>
+    <li data-step="4"><p class="lim"><b>Every train counts once:</b> no passenger numbers</p>
+      <span class="arr" aria-hidden="true">→</span>
+      <p class="next">Weight by passenger counts where they are published</p></li>
+  </ol>
+
+  <p class="foot">Post hoc revisions are labelled; the pre-registered results are in the
+    backup. SRQ3 uses one language model.</p>
+
+  <aside class="notes">
+    What we cannot claim yet. Click: we ran no user study. Our answers can be checked against
+    the data, but we have not shown that passengers understand them; asking them is the next
+    step. Click: connections are rebuilt from measured runs at three hubs; open data on
+    planned connections would replace that. Click: where "missed" begins is our choice, and
+    the grace minute came after we saw the data; measuring real changes, such as walking
+    times between platforms, would settle it. Click: every train counts once; passenger
+    counts would let us weigh by people. Post hoc revisions are labelled, and the
+    pre-registered results are in the backup. (20 s)
+  </aside>
+</section>
+
+<!-- ===================== 13 · Conclusion ===================== -->
+<!-- Left: the feature in place, an unbranded journey-planner connection card for the demo
+     trip; the feature block slides in under the ordinary connection (script: scenes.concl).
+     Every value is generated from the app (slides/deck/app.json, slides/app_numbers.py).
+     Right: three takeaways, one per click. Closing line A (13 Dec 2026). The empirical
+     answer to the research question is pending the 13-week run (speaker notes). -->
+<section class="slide s-concl" data-title="Conclusion" data-scene="concl">
+  <p class="kicker">Conclusion</p>
+  <h2>Will I make my change?<br>Now the journey planner can answer.</h2>
+
+  <div class="concl-grid">
+    <figure class="planner" id="planner" style="margin: 0" role="img"
+            aria-label="A journey-planner connection card with the feature: the change is at risk, why, and plan B">
+      <div class="pl-conn">
+        <p class="pl-times"><b>{{app:TripDep}}</b> {{app:TripFrom}} <span class="pl-arrow">→</span>
+          <b>{{app:TripArr}}</b> {{app:TripTo}}</p>
+        <p class="pl-sub">{{app:TripDate}} · 1 change</p>
+        <div class="pl-legs">
+          <span class="pl-line">{{app:TripFeeder}}</span><span class="pl-track"></span>
+          <span class="pl-hub">{{app:TripHub}}</span><span class="pl-track"></span>
+          <span class="pl-line">{{app:TripConnecting}}</span>
+        </div>
+      </div>
+      <div class="pl-feature" id="pl-feature">
+        <p class="pl-verdict"><span class="pill" data-verdict>{{app:TripVerdict}}</span>
+          <b>Change at {{app:TripHub}} · {{app:TripPlanned}} min</b></p>
+        <p class="pl-why">{{app:TripHeadline}}</p>
+        <p class="pl-planb">{{app:TripPlanB}}</p>
+        <p class="pl-basis">From {{app:TripDays}} past weekdays of the same two trains</p>
+      </div>
+    </figure>
+
+    <ol class="takeaways">
+      <li data-step="1"><p class="lab">For passengers</p>
+        <p>An honest answer about <em>their</em> change, with a plan&nbsp;B.</p>
+        <svg class="personas" viewBox="0 0 900 150" role="img"
+             aria-label="The five people of slide 2: a runner, a tourist with luggage, a pregnant woman, an older person with a cane and a wheelchair user">
+          <g transform="translate(70 104)"><use href="#j-fig-runner"/></g>
+          <g transform="translate(250 104)"><use href="#j-fig-tourist"/></g>
+          <g transform="translate(430 104)"><use href="#j-fig-pregnant"/></g>
+          <g transform="translate(610 104)"><use href="#j-fig-cane"/></g>
+          <g transform="translate(800 104)"><use href="#j-fig-wheelchair"/></g>
+        </svg></li>
+      <li data-step="2"><p class="lab">For operators</p>
+        <p>A feature for the journey planner they already run, built from open data. No new
+          app.</p></li>
+      <li data-step="3"><p class="lab">Why it can be trusted</p>
+        <p>The reason is the same calculation as the verdict, so it can always be checked.</p></li>
+    </ol>
+  </div>
+
+  <p class="close">From “the train is on time” to <em>“you will make your change, and here is
+    why.”</em></p>
+
+  <aside class="notes">
+    To conclude, this is what a passenger would see: an ordinary connection in the journey
+    planner, and our feature underneath. {{app:TripVerdict}}: the change at {{app:TripHub}},
+    in plain words, with a plan B. Click: for passengers, an honest answer about their own
+    change. Click: for operators, a feature for the journey planner they already run, built
+    from open data; no new app. Click: and it can be trusted, because the reason is the same
+    calculation as the verdict, so it can always be checked. Whether the summaries hold on the
+    13-week data is the result of the new run (pending). From "the train is on time" to "you
+    will make your change, and here is why". (30 s)
+  </aside>
+</section>
+
+<!-- ===================== 14 · Thank you and questions (TODO) ===================== -->
+<section class="slide s-todo" data-title="Questions">
+  <p class="kicker">Thank you</p>
+  <h2>Questions and discussion</h2>
+  <div class="todo">
+    <p class="lab">To do</p>
+    <ul>
+      <li>Thank you, names, and the question back to the room</li>
+      <li>About 15 minutes of discussion: keep the backup slides ready (references, equations,
+        pre-registered results)</li>
+      <li>Optional: a link or QR code to the prototype</li>
+    </ul>
+  </div>
+  <aside class="notes">TODO: thank you, then about 15 minutes of discussion.</aside>
 </section>
 
 <!-- ===================== Backup · References ===================== -->
@@ -1174,6 +1416,26 @@ p { margin: 0; }
     return (step, instant, entered) => { if (entered || instant) play(instant); };
   })();
 
+  // Conclusion: the persona row as a still (one frame) for slides/pptx/render_gifs.py
+  window.deckAnim = Object.assign(window.deckAnim || {},
+    { personas: { duration: 0, selector: ".s-concl svg.personas", draw: () => {} } });
+  /* ---------- conclusion: the feature slides in under the ordinary connection ---------- */
+  scenes.concl = (() => {
+    const s = document.querySelector('[data-scene="concl"]');
+    if (!s) return null;
+    const f = s.querySelector("#pl-feature");
+    let tl = timeline(true);
+    return (step, instant, entered) => {
+      if (!entered && !instant) return;
+      tl.stop();
+      tl = timeline(instant);
+      tl.track(f, [[0, { opacity: 0, transform: "translateY(-24px)" }], [500, { opacity: 0 }],
+        [1200, { opacity: 1, transform: "translateY(0px)" }, "cubic-bezier(0.2, 0.7, 0.3, 1)"]]);
+    };
+  })();
+  window.deckAnim = Object.assign(window.deckAnim || {},
+    { plannerCard: { duration: 0, selector: "#planner", draw: () => {} } });
+
   // Pills that carry a verdict word get its colour class (the word itself is the label).
   document.querySelectorAll(".pill[data-verdict]").forEach((p) => {
     const w = p.textContent.trim().toLowerCase();
@@ -1316,6 +1578,9 @@ p { margin: 0; }
     if (Number.isFinite(n)) e.textContent = n.toLocaleString("en-US");
   });
 
+  // result numbers not yet run on the new data (slides/deck/pending.json): empty attributes
+  const PENDING = '<tspan class="pending">pending</tspan>';
+
   scenes.srq1 = (() => {
     const s = document.querySelector('[data-scene="srq1"]');
     if (!s) return null;
@@ -1329,7 +1594,7 @@ p { margin: 0; }
     rows.forEach((r, i) => {
       const y = TOP + i * RH;
       svg += `<text x="0" y="${y + 6}" font-size="${i ? 22 : 24}" font-weight="700">${r.label}</text>
-        <text x="${X1}" y="${y + 6}" text-anchor="end" font-size="18" style="fill: var(--ink-2)">n = ${r.n.toLocaleString("en-US")}</text>
+        <text x="${X1}" y="${y + 6}" text-anchor="end" font-size="18" style="fill: var(--ink-2)">${Number.isFinite(r.n) && d.nAll !== "" ? `n = ${r.n.toLocaleString("en-US")}` : PENDING}</text>
         <rect x="${X0}" y="${y + 20}" width="${X1 - X0}" height="44" rx="8" fill="var(--panel)"/>
         <rect id="b1-bar-${i}" class="grow" x="${X0}" y="${y + 20}" width="${x(r.v) - X0}" height="44" rx="8"
           fill="var(${r.v >= 0.5 ? "--safe" : "--ink-3"})"/>
@@ -1395,7 +1660,7 @@ p { margin: 0; }
     groups.forEach((g, gi) => {
       svg += `<text x="0" y="${y}" font-size="21" font-weight="700">${g.label}</text>
         <text id="t2-rate-${gi}" x="${COLS * P - G}" y="${y}" text-anchor="end" font-size="21" font-weight="700"
-          style="fill: var(--mine); opacity: 0">${Math.round((100 * g.f) / g.n)}% flip</text>`;
+          style="fill: var(--mine); opacity: 0">${g.n > 0 ? `${Math.round((100 * g.f) / g.n)}% flip` : PENDING}</text>`;
       y += 14;
       for (let i = 0; i < g.n; i++) {
         const cx = (i % COLS) * P, cy = y + Math.floor(i / COLS) * P;
@@ -1410,7 +1675,7 @@ p { margin: 0; }
     const tiles = flipped.map((_, i) => s.querySelector("#t2-f-" + i));
     const dir = s.querySelector("#t2-dir");
     dir.innerHTML = `<rect x="0" y="${y - 14}" width="18" height="18" rx="3" fill="var(--mine)"/>
-      <text x="28" y="${y + 1}" font-size="20">flipped: ${d.stricter} stricter for me, ${d.laxer} laxer</text>`;
+      <text x="28" y="${y + 1}" font-size="20">flipped: ${d.stricter || PENDING} stricter for me, ${d.laxer || PENDING} laxer</text>`;
     const rateEls = rates.map((i) => s.querySelector("#t2-rate-" + i));
 
     let tl = timeline(true), last = 0;
