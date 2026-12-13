@@ -659,6 +659,61 @@ and the Batch C prompts (built with 2 min), the old question set `eval/questions
 their ablation rows. Since D-034 the official rule is the default: the app, I4, the revised
 language-model prompts and H31-H33 (§6.1) use it.
 
+### 5.3 Exact trip (app only, D-035, UC-087)
+
+Not part of the paper, the hypotheses or results/ (D-035 (2)). `assistant/itinerary.py` answers
+one concrete trip with at most one change at a study hub from the processed October tables;
+all times are wall-clock minutes after midnight of the operating day.
+
+**Stops.** `find_stop` resolves a typed name against `arrivals.stop_name`: exact, then case-
+and accent-insensitive, then a unique prefix, then a unique match at the start of a word
+("Bumpliz Nord" → "Bern Bümpliz Nord"); no match or several matches raise an error.
+
+**Combinations.** Per operating day: an origin call of run A, a later call of A at the hub
+(leg 1), a connection row A → B at the hub (2-15 min planned window, D-009) and a later
+destination call of B (leg 2). Leg 1's departure is A's planned *arrival* at the origin
+(processed arrivals have no departure rows, so a trip cannot start at a train's first stop);
+leg 2's planned departure is A's planned hub arrival + `planned_gap_min`. A direct trip is an
+origin call and a later destination call of the same run. Combinations with the same lines,
+train numbers (from the journey id, `ch:1:sjyid:100015:16223-002` → 16223) and planned times
+form one itinerary (`Itinerary.key`); n_days = days of the weekday group with that
+combination; required_min = the most frequent T_pair (D-033); not-offered pairs (gap < T_pair)
+are kept and flagged. The departure window applies to the origin time (inclusive).
+
+**Day status** (every day of the weekday group in the data period, checked in this order):
+1. `timetable_changed`: the itinerary's trains (line + train number) ran that day with other
+   planned times at its stops (e.g. IR16 2163 reaching Zürich HB at 09:09/09:10 on 12-16 Oct).
+2. `not_planned`: with the HRDF hub trips, a train's journey has no HRDF trip at the hub that
+   day (journeys never present in the HRDF hub trips fall back to the next rule); without
+   them, the train has no row that day.
+3. A cancelled feeder → `missed_no_plan_b`, cancelled = True (no routing to another feeder).
+4. Otherwise the change is judged against required = `my_change_min` or the day's T_pair:
+   slack = actual gap − required; `made` if slack ≥ 0. A missed change or a cancelled leg 2
+   (cancelled = True) searches plan B; `missed_plan_b` or `missed_no_plan_b`.
+5. `no_data` if an actual time the rule needs (actual gap, arrival at the destination) is
+   missing.
+
+Only made / missed_plan_b / missed_no_plan_b are counted. The arrival delay is the actual
+arrival of the train caught at the destination − the itinerary's planned arrival, measured at
+the destination (delay recoveries on the way are real, e.g. IR16 2163 on 12 Oct: +16 min at
+Baden, +1.3 min at Zürich HB).
+
+**Plan B on a day.** First the same feeder's other connection rows to the destination with
+actual gap ≥ required (`connections`); else any run leaving the hub with actual departure ≥
+feeder actual arrival + required (`arrivals_fallback`). For the fallback the departure comes
+from any connection row at the hub (any feeder's planned arrival + planned gap, + dep delay),
+so runs starting at the hub count; a run known only from its hub arrival row uses that
+arrival as the departure (TODO(verify)). Among the candidates the earliest actual arrival at
+the destination is caught.
+
+**Plan-B line and tracks.** `plan_b` takes per itinerary day the not-cancelled run leaving
+the hub after leg 2's planned departure with the earliest planned arrival at the destination
+(same two sources, planned times), and reports the most frequent one (wait = its planned
+departure − leg 2's, extra = its planned arrival − the itinerary's). `planned_tracks` reads
+HUB_TRACKS (UC-086) by hub, day and train number (HRDF numbers are zero-padded), preferring
+the row whose HRDF time equals the leg's planned time at the hub; the most frequent track per
+leg over the counted days, `varies` if it differs. Always the *planned* track (D-035 (8)).
+
 ## 6. Claim checkers (UC-042)
 
 Implementation: `urban_computing.llm.checkers.check(claim, values, vocab, config)` (pure,
