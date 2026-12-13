@@ -25,7 +25,14 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from app import trip_view, words_view  # noqa: E402
-from app.data import AppData, app_config, cached_llm_answer, lines_at, load  # noqa: E402
+from app.data import (  # noqa: E402
+    AppData,
+    app_config,
+    cached_llm_answer,
+    lines_at,
+    load,
+    updated_since_last_check,
+)
 from urban_computing.assistant.contract import Question  # noqa: E402
 from urban_computing.assistant.engine import (  # noqa: E402
     NoDataError,
@@ -218,6 +225,8 @@ def main() -> None:
     args = _args()
     st.set_page_config(page_title="Swiss public-transport assistant", layout="wide")
     head = st.container()  # the title depends on the view (the journey planner has its own)
+    if updated_since_last_check():  # UC-101: new days or a new timetable from app_update.py
+        st.cache_resource.clear()
     data = _data(args.sample)
     if data.sample:
         st.warning("Synthetic sample data (test fixture), not real measurements.")

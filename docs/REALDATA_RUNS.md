@@ -266,7 +266,7 @@ slack-grace macros themselves are complete. Run I2 after a batch-G `make eval`.
 | ✓ | Step | Command | Ticket | Expected output | Summary |
 |---|---|---|---|---|---|
 | [x] | I1 tables | `make slack-grace` | UC-095 | 5 CSVs; 896,795 change days, 7.3 % short, 30 / 51 / 73 / 82 % of them < 0.5 / 1 / 2 / 3 min short; 34,588 patterns, risky 13 % → 5.8 % (cancelled left out 9.4 % → 1.8 %), 0 stricter | laptop, 11 Dec 2026: as expected, 12 s |
-| [ ] | I2 paper | `make paper-numbers` | UC-095 | `paper/numbers.tex` with `\SlackGrace…`, `paper/tables/slack_grace.tex`, `paper/figures/slack_grace.pdf`; I6 pass | |
+| [x] | I2 paper | `make paper-numbers` | UC-095 | `paper/numbers.tex` with `\SlackGrace…`, `paper/tables/slack_grace.tex`, `paper/figures/slack_grace.pdf`; I6 pass | laptop, 12 Dec 2026, on the UBELIX batch-G `results.json` (10 Dec, 18:31) and `quality.json`: 415 macros, I6 pass, both figures drawn; the paper compiles (23 pages) |
 
 ## Batch J — the Exact trip's 13-week window (UC-099, D-040; app only)
 
@@ -287,8 +287,27 @@ make app-config && uv run python scripts/download_data.py --data-dir data/app --
 
 | ✓ | Step | Command | Ticket | Expected output | Summary |
 |---|---|---|---|---|---|
-| [ ] | J1 app data | `sbatch slurm/app_data.sbatch` (= `make app-data`) | UC-099 | `data/app/study.yaml`, `data/app/MANIFEST.json`, `data/app/processed/{arrivals,connections,hub_journeys,hrdf_hub_trips,hub_tracks}.parquet` + `transfer_times.json` for the 91 days | |
-| [ ] | J2 smoke | `uv run python scripts/app_smoke.py` | UC-099 | the period; Wed 16 Dec and Sat 19 Dec Bern Bümpliz Nord → Zürich HB with verdicts (the Saturday ones no longer "only N weekend days") | |
+| [x] | J1 app data | `sbatch slurm/app_data.sbatch` (= `make app-data`) | UC-099 | `data/app/study.yaml`, `data/app/MANIFEST.json`, `data/app/processed/{arrivals,connections,hub_journeys,hrdf_hub_trips,hub_tracks}.parquet` + `transfer_times.json` for the 91 days | laptop, 12 Dec 2026, `make app-data WORKERS=8`, 37 min: 12 Sep – 11 Dec (91 days, Sep–Nov from the archives, 1–11 Dec daily files), 218,757,943 rows ingested; 12,732,172 arrivals; 4,053,693 connections; SJYID match 95.4 %; hub tracks coverage ≥ 99.98 %. The pinned atlas link was 404; the atlas came from the catalogue (`service-point-v2`), recorded in the manifest |
+| [x] | J2 smoke | `uv run python scripts/app_smoke.py` | UC-099 | the period; Wed 16 Dec and Sat 19 Dec Bern Bümpliz Nord → Zürich HB with verdicts (the Saturday ones no longer "only N weekend days") | laptop, 12 Dec 2026, on the 2027 timetable: Wed 16 Dec 6 connections, all Safe; Sat 19 Dec 6 connections, the 4 S52 > IR16 / IR35 Safe, the 2 S5 > IC81 (07:46, 08:46) no verdict, "only 6 weekend days of history" |
+
+### Nightly update (UC-101; laptop cron)
+
+`scripts/app_update.py` takes the newest timetable release (rebuilds
+data/app/processed/planned/ when it is newer) and adds every newly published day to the app
+window (needs J1's data/app/ incl. raw/service-points on the laptop). Crontab line, 03:17
+every night, log in data/app/cron.log:
+
+```
+17 3 * * * cd <repo worktree> && <path to uv> run python scripts/app_update.py >> data/app/cron.log 2>&1
+```
+
+*Check, 12 Dec 2026:* `--dry-run` and a real run: timetable 2027 (release of 11 Dec) is the
+newest, no day after 11 Dec published yet, exit 0. The one-day path (`add_day`) on 11 Dec,
+which is already in the window, gives the same rows as the full build (arrivals 146,497,
+connections 47,205, HRDF hub trips 4,427, hub journeys 4,435), 46 s.
+
+On macOS, cron needs Full Disk Access (System Settings → Privacy & Security → Full Disk
+Access → add /usr/sbin/cron) to read a repository under ~/Documents.
 
 ## Rules
 
