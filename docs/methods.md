@@ -756,17 +756,28 @@ p_miss and puts the change sentences first.
    {weekdays} with no measured arrival are left out]." or, when no day is late at all,
    "You reached {destination} at most 3 minutes late on all {n_late} {weekdays}."
    k5 = days with delay ≥ 5, k3 = days with 3 < delay < 5.
-3. Change, quantified: as 1 on p_miss: "On {Q} {weekdays} you miss the change at {hub}."
-4. Change count (always): "You made the change at {hub} on all {n} {weekdays}." or "You
-   missed the change at {hub} on {k} of {n} {weekdays}[ ({c} because a train was
-   cancelled)]" followed by what a miss cost, the largest arrival delay C on a missed day
-   (whole minutes): ", but the next train cost only about C min" (one miss) / "at most about
-   C min" (several) when every miss arrived less than 5 min late; ", and the next train cost
-   C min" / "up to C min" otherwise; ", but the next train still got you to {destination} on
-   time" for C ≤ 0; "; no later train was found on {m} of them" or ", and no later train was
-   found that day / on those days" for missed_no_plan_b days. k = days with status missed_*.
-   A direct trip has no sentences 3 and 4, only "The {line} was cancelled on {c} of {n}
-   {weekdays}." if a counted day was cancelled.
+   Wording of sentences 3 and 4 (UC-094): the data measures the time a passenger had to
+   change (the feeder's actual arrival to the connecting train's actual departure), not
+   whether they caught the train, so the change sentences say "less than {need}" instead
+   of "missed". {need} = "the official {T} minutes" (T_pair, the same on every counted day),
+   "the official minimum change time" (T_pair differed between days), or "your {m} minutes"
+   (`my_change_min`); `trip_answer.time_needed`.
+3. Change, quantified: as 1 on p_miss: "On {Q} {weekdays} you have less than {the official
+   change time | your change time} at {hub}."
+4. Change count (always): "On all {n} {weekdays} you had at least {need} at {hub}." or "On
+   {k} of {n} {weekdays} you had less than {need} at {hub}[, and on {c} more a train was
+   cancelled]." followed by what a miss would cost, the largest arrival delay C on a missed
+   day (whole minutes): " If you then miss the {connecting line}, the next train gets you
+   there only about C min later" (one day) / "at most about C min later" (several) when
+   every such day arrived less than 5 min late; "C min later" / "up to C min later"
+   otherwise; "still gets you to {destination} on time" for C ≤ 0; "; no later train was
+   found on {m} of those days" or " No later train was found that day / on those days." for
+   missed_no_plan_b days. k = days with status missed_* without a cancelled leg, c = days
+   with a cancelled leg ("A train was cancelled on {c} of {n} {weekdays}; on the other …
+   you had at least {need} at {hub}." when k = 0). A direct trip has no sentences 3 and 4,
+   only "The {line} was cancelled on {c} of {n} {weekdays}." if a counted day was
+   cancelled. Day table statuses: "enough time to change", "too little time, next train",
+   "too little time, no later train found" (UC-094).
 
 With few counted days the evidence check usually hides sentences 1 and 3 (e.g. p = 0 on 4
 days: the Clopper–Pearson guard gives hi ≈ 0.60), so the count sentences are always shown.
@@ -841,39 +852,59 @@ the reason "only {n} {Saturdays | Sundays | weekend days | weekdays} of history 
 10)" (Saturdays / Sundays when all counted days are that day, weekend days when mixed; "no
 … of history" for n = 0). The evidence below is still shown.
 
-**Late-feeder evidence** (next to the verdict, never in it), over the counted change days.
-spare = planned change − official minimum (required_min). Feeder delay = ARRIVALS
-`delay_min` of the feeder at the hub; departure delay = CONNECTIONS `dep_delay_min` of the
-feeder → connecting row.
+**Real change time and late-feeder evidence** (next to the verdict, never in it), over
+the counted change days. spare = planned change − official minimum T (required_min).
+Feeder delay = ARRIVALS `delay_min` of the feeder at the hub; departure delay =
+CONNECTIONS `dep_delay_min` of the feeder → connecting row.
 
-- Buckets of the feeder delay x: x ≤ min(2, spare) ("on time or up to 2 min late"),
-  2 < x ≤ spare (only if spare > 2), x > spare ("more than your {spare} spare min").
-  `late_days_made`: made days with x > spare, with both delays ("On 12 Oct your S52 was 6.5
-  min late, and you still made the change: the IR16 left Bern 19 min late.").
-- What-if: hypothetical feeder delays f ∈ {0, spare, spare+1, spare+2, spare+4, spare+6}
-  (whole minutes half up, ≥ 0, deduplicated); on each counted day with a known departure
-  delay d, made iff planned change + d − f ≥ the day's required minimum (T_pair). The view
-  merges the leading rows on which every day is made into "up to {f} min late".
+- "How much time did you really have at {hub}?" (UC-094; replaces the feeder-delay buckets
+  of UC-090, which read "on time 0 / late 20" whenever spare = 0). Days by real change time
+  = slack + T, bucketed on the slack so the top row equals the made days: slack ≥ 0 ("{T}
+  min or more (official minimum)"), −1 ≤ slack < 0 ("{T−1} to {T} min"), −2 ≤ slack < −1,
+  −3 ≤ slack < −2, then the rest ("under {T−3} min"); steps stop at 0 min ("the {line} had
+  already left" for a negative real change time). The note gives the range and median of
+  the feeder delays and the range of the departure delays (one decimal), names the made
+  days when they are 1 to 3 and some day was short ("You had the full 6 minutes only on 7,
+  9 and 26 Oct, when the IC1 was at most 0.5 min late."), else `late_days_made`: made days
+  with x > spare (one decimal), with both delays ("On 12 Oct your S52 was 6.5 min late, but
+  you still had the official 6 minutes: the IR16 left Bern 19 min late.").
+- What-if, "How late can your {feeder} be?": hypothetical feeder delays f ∈ {0, spare,
+  spare+1, spare+2, spare+4, spare+6} (whole minutes half up, ≥ 0, deduplicated); on each
+  counted day with a known departure delay d, made iff planned change + d − f ≥ the day's
+  required minimum (T_pair) ("You'd still have {T} min"). Next to it how often the feeder
+  really was that late, over the days with a known feeder delay: x ≥ f, and for the f = 0
+  row ("on time") x < 1 min (UC-094, so the hypothetical column is not read as a count of
+  late trains). All rows are shown.
 - Plan B (`plan_b`) and the destination arrival are shown as information: the arrival box
   counts the made days of the shown timetable (caught train = leg 2 with the shown planned
   arrival) with delay ≤ 3 min (where `late` starts, config/vocabulary.yaml) and lists the
   others ("almost 5 min late" = 4.6-4.9, rounded half up).
 
 **Views.** `list_view_model` (cards: times, duration, lines regional / long, change text with
-official minimum and planned tracks, verdict and caption "made the change on {k} of {n}
-{weekdays}" / "missed on {k} of {n} {weekdays}", plus the cancelled days, / the no-verdict
-reason)
-and `detail_view_model` (headline, plan-B line, timeline with planned tracks, change box,
-feeder, what-if, arrival, "Why" and days of §5.4; UC-093: `verdict_math`, the share the
+official minimum and planned tracks, verdict and caption "at least the official {T} min
+on {n} of {n} {weekdays}" / "under the official {T} min on {k} of {n} {weekdays}" (UC-094),
+plus the cancelled days, / the no-verdict reason)
+and `detail_view_model` (headline "On {k} of {n} {weekdays} in {month} you had less than
+the official {T} minutes to change at {hub}." with the note "Judged by the official minimum
+change time. The data shows how much time you had, not whether you made it." (UC-094),
+plan-B line, timeline with planned tracks, change box (with "Any delay of the {feeder} cuts
+into these {T} minutes." when spare = 0), real change time, what-if, arrival, "Why" and
+days of §5.4; UC-093: `verdict_math`, the share the
 verdict was decided on and its membership in each decision set, with the rule "highest
 membership, ties to the more cautious word" of §5). Every number shown is a field of the
 ConnectionCheck or its answer, or a count / rounding of those fields (faithfulness test,
 tests/test_planner.py). Real data (Bern Bümpliz Nord → Zürich HB, Fri 11 Dec 2026, from
-07:15): S52→IR16 safe, change made on 20 of 20 weekdays (15 days 08:54 + 5 construction
-days); S52→IR35 safe, 20 of 20; S5→IC81 safe, made on 11 of 11 (IC81 cancelled on 13 Oct,
-not counted; under D-036 alone it was at risk, missed on 1 of 12);
+07:15): S52→IR16 safe, at least the official 6 min on 20 of 20 weekdays (15 days 08:54 +
+5 construction days); S52→IR35 safe, 20 of 20; S5→IC81 safe, 11 of 11 (IC81 cancelled on
+13 Oct, not counted; under D-036 alone it was at risk, 1 of 12);
 S52→IC1 (5 min < 6) not listed; what-if for S52→IR16: 20/20 up to 5 min late, 12/20 at 6,
-4/20 at 8, 2/20 at 10.
+4/20 at 8, 2/20 at 10 (the S52 was under 1 min late on 8 of 20 days, at least 4 min late on
+1). Zürich HB → Bern Bümpliz Nord, Wed 23 Dec 2026 from 17:15, IC1 17:22 → S52 18:34 at
+Bern (planned change 6 = official minimum, no spare): risky, p_miss = 0.84, under the
+official 6 min on 17 of 20 weekdays; real change time ≥ 6 / 5–6 / 4–5 / 3–4 / < 3 min on 3 /
+4 / 7 / 4 / 2 days; the IC1 arrived 0.0 to 4.5 min late (median 1.9), the S52 left 0.2 to
+1.4 min late; what-if 20 / 2 / 0 / 0 of 20 at 0 / 1 / 2 / 4 min late, against 5 days under
+1 min and 15 / 10 / 2 days at least 1 / 2 / 4 min late.
 
 ## 6. Claim checkers (UC-042)
 

@@ -3,7 +3,7 @@
 Screen 1: a search card (From, To, travel date, depart at) and the list of connections the
 timetable offers, one card per connection with its verdict on the change. Screen 2: "Will I
 make this connection?" for the picked card: verdict, journey timeline with the change box,
-the feeder's delays at the hub, the late-feeder what-if, the arrival, the Why sentences and
+the real change time at the hub, the late-feeder what-if, the arrival, the Why sentences and
 the day table.
 
 Everything shown comes from the planner's view models (`planner.list_view_model`,
@@ -71,7 +71,7 @@ NO_VERDICT = "No verdict"
 DAY_COLUMNS = {
     "day": "Day",
     "status": "Status",
-    "slack": "Time to spare at the change",
+    "slack": "Change time vs official minimum",
     "delay": "Arrival delay",
     "caught": "Train taken",
 }
@@ -241,6 +241,18 @@ CSS = f"""<style>
 .tp-bar-track {{ background: #ECECE8; border-radius: 6px; height: 10px; margin-top: 5px;
   overflow: hidden; }}
 .tp-bar-fill {{ height: 10px; border-radius: 6px; }}
+.tp-vnote {{ color: #4A4C50; font-size: .85rem; margin-top: 8px; }}
+.tp-wi {{ width: 100%; border-collapse: collapse; margin-top: 12px; font-size: .9rem;
+  font-variant-numeric: tabular-nums; }}
+.tp-wi th {{ text-align: left; font-weight: 600; color: #4A4C50; font-size: .8rem;
+  padding: 0 6px 6px 0; vertical-align: bottom; }}
+.tp-wi tbody th {{ font-weight: 400; color: #17181A; font-size: .9rem; padding: 6px 6px 6px 0;
+  border-top: 1px solid #ECECE8; vertical-align: top; }}
+.tp-wi td {{ padding: 6px 6px 6px 0; border-top: 1px solid #ECECE8; vertical-align: top; }}
+.tp-wi td.tp-wi-n {{ white-space: nowrap; }}
+.tp-wi .tp-bar-track {{ min-width: 48px; }}
+.tp table.tp-wi, .tp table.tp-wi th, .tp table.tp-wi td {{ border: 0; background: none; }}
+.tp table.tp-wi tbody th, .tp table.tp-wi tbody td {{ border-top: 1px solid #ECECE8; }}
 @media (max-width: 700px) {{
   {_K} {{ padding: 12px 10px 16px; border-radius: 14px; }}
   {_K} .st-key-trip_search, {_K} [class*="st-key-tripcard_"], {_K} .st-key-trip_why {{
@@ -379,10 +391,12 @@ def verdict_card_html(vm: dict) -> str:
         extra = (
             f'<div class="tp-planb"><span class="tp-tag">Plan B</span>{_e(vm["plan_b_line"])}</div>'
         )
+    note = f'<div class="tp-vnote">{_e(vm["verdict_note"])}</div>' if vm.get("verdict_note") else ""
     return (
         f'<section class="tp-card" aria-label="Verdict"><div class="tp-verdict-row">'
         f"{verdict_chip(vm.get('verdict'), big=True)}"
-        f'<div class="tp-vhead">{_e(vm.get("verdict_headline"))}</div></div>{extra}</section>'
+        f'<div class="tp-vhead">{_e(vm.get("verdict_headline"))}</div></div>{note}{extra}'
+        "</section>"
     )
 
 
@@ -425,8 +439,8 @@ def timeline_html(vm: dict) -> str:
 
 
 def bars_html(block: dict, what_if: bool = False) -> str:
-    """Feeder card (bars coloured by tone) or what-if card (blue bars): title, subtitle,
-    one row per entry with label, count text and a bar of width `share`, note."""
+    """Change-time card (bars coloured by tone) or blue bars: title, subtitle, one row per
+    entry with label, count text and a bar of width `share`, note."""
     rows = []
     for r in block.get("rows", []):
         color = WHAT_IF_COLOR if what_if else TONE_COLOR.get(r.get("tone"), "#5C5F66")
@@ -446,6 +460,32 @@ def bars_html(block: dict, what_if: bool = False) -> str:
     )
 
 
+def what_if_html(block: dict) -> str:
+    """'How late can your IC1 be?' (UC-094): a table with the feeder delay, how often it
+    really was that late, and the days you would still have had the official time (with a
+    blue bar of width `share`); title, subtitle and note as the other cards."""
+    cols = block.get("columns") or ["", "How often it was", "You'd still have the time"]
+    head = "".join(f'<th scope="col">{_e(c)}</th>' for c in cols)
+    rows = []
+    for r in block.get("rows", []):
+        width = f"{100 * max(0.0, min(1.0, float(r['share']))):.1f}%"
+        rows.append(
+            f'<tr><th scope="row">{_e(r["label"])}</th>'
+            f'<td class="tp-wi-n">{_e(r.get("often_text"))}</td>'
+            f'<td><span class="tp-count">{_e(r["count_text"])}</span>'
+            f'<div class="tp-bar-track" aria-hidden="true"><div class="tp-bar-fill" '
+            f'style="width:{width};background:{WHAT_IF_COLOR}"></div></div></td></tr>'
+        )
+    note = f'<div class="tp-note">{_e(block["note"])}</div>' if block.get("note") else ""
+    sub = f'<div class="tp-sub">{_e(block["subtitle"])}</div>' if block.get("subtitle") else ""
+    return (
+        f'<section class="tp-card" aria-label="{_e(block["title"])}">'
+        f'<div class="tp-h3" role="heading" aria-level="2">{_e(block["title"])}</div>{sub}'
+        f'<table class="tp-wi"><thead><tr>{head}</tr></thead><tbody>{"".join(rows)}</tbody>'
+        f"</table>{note}</section>"
+    )
+
+
 def arrival_html(block: dict) -> str:
     """Arrival card (information only)."""
     note = f'<div class="tp-note">{_e(block["note"])}</div>' if block.get("note") else ""
@@ -458,13 +498,13 @@ def arrival_html(block: dict) -> str:
 
 def detail_html(vm: dict) -> str:
     """Screen 2 above the Why entries: title, subtitle, verdict card, and the two columns
-    (timeline | feeder, what-if, arrival), one column on narrow screens or if the right
-    column is empty (direct trip without arrival card)."""
+    (timeline | real change time, what-if, arrival), one column on narrow screens or if the
+    right column is empty (direct trip without arrival card)."""
     right = []
-    if vm.get("feeder"):
-        right.append(bars_html(vm["feeder"]))
+    if vm.get("change_time"):
+        right.append(bars_html(vm["change_time"]))
     if vm.get("what_if"):
-        right.append(bars_html(vm["what_if"], what_if=True))
+        right.append(what_if_html(vm["what_if"]))
     if vm.get("arrival"):
         right.append(arrival_html(vm["arrival"]))
     grid = "tp-grid" if right else "tp-grid tp-grid-one"

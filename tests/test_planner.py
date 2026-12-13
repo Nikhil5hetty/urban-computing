@@ -336,15 +336,39 @@ def test_cancelled_days_do_not_change_the_verdict(sc):
 
 
 def test_feeder_evidence(sc):
-    fe = _by_line(_search(sc))["IR16"].feeder
-    assert (fe.feeder_line, fe.hub, fe.n_days, fe.spare_min) == ("S52", "Bern", 11, 4.0)
+    """UC-094: counted days by REAL change time (feeder actual arrival -> connecting actual
+    departure), bucketed on slack so the top row equals the made days."""
+    ir16 = _by_line(_search(sc))["IR16"]
+    fe = ir16.feeder
+    assert (fe.feeder_line, fe.connecting_line, fe.hub) == ("S52", "IR16", "Bern")
+    assert (fe.n_days, fe.spare_min, fe.required_min) == (11, 4.0, 6.0)
+    # 8 Oct: 10 + 1 (IR16 late) - 7 (S52 late) = 4 min real change (slack -2); else >= 6
     assert [(b.label, b.days, b.tone) for b in fe.buckets] == [
-        ("on time or up to 2 min late", 8, "good"),
-        ("2 to 4 min late", 1, "warn"),
-        ("more than your 4 spare min", 2, "bad"),
+        ("6 min or more (official minimum)", 10, "good"),
+        ("5 to 6 min", 0, "warn"),
+        ("4 to 5 min", 1, "bad"),
+        ("3 to 4 min", 0, "bad"),
+        ("under 3 min", 0, "bad"),
     ]
+    assert fe.buckets[0].days == ir16.change_made
+    assert sorted(fe.feeder_delays) == [0.5] * 8 + [3.0, 6.5, 7.0]
+    assert sorted(fe.departure_delays) == [1.0] * 9 + [3.0, 9.0]
+    assert len(fe.full_days) == 10 and (date(2026, 10, 7), 6.5) in fe.full_days
     # 7 Oct: S52 +6.5, IR16 left +9 -> made; 8 Oct: S52 +7, IR16 +1 -> missed (not listed)
     assert fe.late_days_made == [(date(2026, 10, 7), 6.5, 9.0)]
+
+
+def test_change_buckets_edges():
+    b = planner._change_buckets(6.0, [0.0, -0.01, -1.0, -1.01, -3.0, -3.01, 2.0], "S52")
+    assert [(x.label, x.days) for x in b] == [
+        ("6 min or more (official minimum)", 2), ("5 to 6 min", 2), ("4 to 5 min", 1),
+        ("3 to 4 min", 1), ("under 3 min", 1),
+    ]  # fmt: skip
+    b = planner._change_buckets(2.0, [-0.5, -1.5, -2.5], "IR16")
+    assert [(x.label, x.days) for x in b] == [
+        ("2 min or more (official minimum)", 0), ("1 to 2 min", 1), ("0 to 1 min", 1),
+        ("the IR16 had already left", 1),
+    ]  # fmt: skip
 
 
 def test_what_if(sc):
@@ -353,6 +377,10 @@ def test_what_if(sc):
     # 10 + dep delay - feeder delay >= 6; dep delays 1.0, 9.0 (7 Oct), 3.0 (9 Oct)
     assert [(r.feeder_delay_min, r.made_days, r.n_days) for r in rows] == [
         (0.0, 11, 11), (4.0, 11, 11), (5.0, 11, 11), (6.0, 2, 11), (8.0, 1, 11), (10.0, 1, 11)
+    ]  # fmt: skip
+    # UC-094: how often the S52 really was that late (row 0: under 1 min late)
+    assert [(r.late_days, r.n_late_days) for r in rows] == [
+        (8, 11), (2, 11), (2, 11), (2, 11), (0, 11), (0, 11)
     ]  # fmt: skip
 
 
@@ -368,7 +396,8 @@ def test_what_if_steps_are_whole_deduplicated_minutes(sc):
     feeder, rows = planner._late_feeder(it, [], sc["arrivals"], sc["connections"])
     assert [r.feeder_delay_min for r in rows] == [0.0, 1.0, 2.0, 3.0, 5.0, 7.0]  # 0.5 -> 0/1
     assert feeder.n_days == 0 and [b.label for b in feeder.buckets] == [
-        "on time or up to 0.5 min late", "more than your 0.5 spare min"
+        "5.5 min or more (official minimum)", "4.5 to 5.5 min", "3.5 to 4.5 min",
+        "2.5 to 3.5 min", "under 2.5 min",
     ]  # fmt: skip
 
 
@@ -410,7 +439,8 @@ def test_list_view_model_matches_the_sample_shape(sc):
         "change_text": "Change at Bern · 10 min (official minimum 6) · planned track 4 → 6",
         "verdict": samples.AT_RISK,
         "verdict_caption": (
-            "missed on 1 of 11 weekdays; IR16 cancelled on 1 more weekday (not counted)"
+            "under the official 6 min on 1 of 11 weekdays; IR16 cancelled on 1 more weekday "
+            "(not counted)"
         ),
     }  # fmt: skip
     assert vm["cards"][2]["changes"] == "direct" and vm["cards"][2]["change_text"] is None
@@ -447,8 +477,12 @@ def test_detail_view_model(sc):
     assert vm["subtitle"] == "Bern Bümpliz Nord → Zürich HB · Fri 11 Dec 2026 · 1 h 34 · 1 change"
     assert vm["verdict"] == samples.AT_RISK
     assert vm["verdict_headline"] == (
-        "You missed this change on 1 of 11 weekdays in October. The IR16 was cancelled on 1 "
-        "more weekday (14 Oct); cancelled days are not counted."
+        "On 1 of 11 weekdays in October you had less than the official 6 minutes to change at "
+        "Bern. The IR16 was cancelled on 1 more weekday (14 Oct); cancelled days are not counted."
+    )
+    assert vm["verdict_note"] == (
+        "Judged by the official minimum change time. The data shows how much time you had, not "
+        "whether you made it."
     )
     assert vm["no_verdict_reason"] is None
     assert vm["plan_b_line"] == (
@@ -460,35 +494,46 @@ def test_detail_view_model(sc):
     assert vm["timeline"][2]["detail"] == "from planned track 6, to Zürich HB"
     assert vm["change_box"] == {
         "title": "Change at Bern · 10 min",
-        "text": "Official minimum 6 min, so 4 min to spare. Planned track 4 → 6.",
+        "text": "Official minimum 6 min, so 4 min to spare. If the S52 arrives more than 4 min "
+        "late and the IR16 leaves on time, you have less than the official 6 minutes. Planned "
+        "track 4 → 6.",
     }
     assert vm["track_note"] == samples.detail_vm()["track_note"]
-    fd = vm["feeder"]
-    assert (fd["title"], fd["subtitle"]) == ("How late was your S52 at Bern?",
-                                             "11 weekdays, October 2026")  # fmt: skip
-    assert [(r["count_text"], r["share"], r["tone"]) for r in fd["rows"]] == [
-        ("8 days", 8 / 11, "good"), ("1 day", 1 / 11, "warn"), ("2 days", 2 / 11, "bad")
+    ct = vm["change_time"]
+    assert (ct["title"], ct["subtitle"]) == (
+        "How much time did you really have at Bern?",
+        "S52 actual arrival → IR16 actual departure, 11 weekdays in October 2026",
+    )
+    assert [(r["label"], r["count_text"], r["share"], r["tone"]) for r in ct["rows"]] == [
+        ("6 min or more (official minimum)", "10 days", 10 / 11, "good"),
+        ("5 to 6 min", "0 days", 0.0, "warn"), ("4 to 5 min", "1 day", 1 / 11, "bad"),
+        ("3 to 4 min", "0 days", 0.0, "bad"), ("under 3 min", "0 days", 0.0, "bad"),
     ]  # fmt: skip
-    assert fd["note"] == (
-        "On 7 Oct your S52 was 6.5 min late, and you still made the change: the IR16 left "
-        "Bern 9 min late."
+    assert ct["note"] == (
+        "Your S52 arrived 0.5 to 7.0 min late (median 0.5 min late); the IR16 left 1.0 to 9.0 "
+        "min late. On 7 Oct your S52 was 6.5 min late, but you still had the official 6 "
+        "minutes: the IR16 left Bern 9 min late."
     )
     wi = vm["what_if"]
-    assert [(r["label"], r["count_text"]) for r in wi["rows"]] == [
-        ("up to 5 min late", "11 of 11 days"), ("6 min late", "2 of 11 days"),
-        ("8 min late", "1 of 11 days"), ("10 min late", "1 of 11 days"),
-    ]  # fmt: skip
-    assert wi["subtitle"] == (
-        "Would you still have caught the IR16, given how late it really left Bern on the same "
-        "11 weekdays?"
-    )
+    assert (wi["title"], wi["subtitle"]) == ("How late can your S52 be?",
+                                             "Bern, 11 weekdays in October 2026")  # fmt: skip
+    assert wi["columns"] == ["S52", "How often it was", "You'd still have 6 min"]
+    assert [(r["label"], r["often_text"], r["count_text"]) for r in wi["rows"]] == [
+        ("on time", "8 of 11 days", "11 of 11 days"),
+        ("4 min late", "2 of 11 days", "11 of 11 days"),
+        ("5 min late", "2 of 11 days", "11 of 11 days"),
+        ("6 min late", "2 of 11 days", "2 of 11 days"),
+        ("8 min late", "0 of 11 days", "1 of 11 days"),
+        ("10 min late", "0 of 11 days", "1 of 11 days"),
+    ]
     assert wi["note"] == (
-        "You have 4 spare minutes; beyond that, it depends on how late the IR16 itself leaves Bern."
+        'How often it was: "on time" = under 1 min late, the other rows = at least that late. '
+        "You'd still have 6 min: uses how late the IR16 really left Bern on each day."
     )
     assert vm["arrival"] == {
         "title": "Arrival in Zürich HB",
-        "text": "On 6 of the 8 weekdays you made this change with this timetable, you arrived "
-        "at most 3 min late; almost 5 min late on 1 day, 8 min late on 1 day.",
+        "text": "On 6 of the 8 weekdays with the official 6 minutes at Bern and this timetable, "
+        "you arrived at most 3 min late; almost 5 min late on 1 day, 8 min late on 1 day.",
         "note": "Shown for information; the verdict is about the change.",
     }
     trip = trip_view_model(ir16.answer)
@@ -503,9 +548,9 @@ def test_detail_view_model(sc):
     assert vm["footer"] == samples.FOOTER
     math_ = vm["verdict_math"]  # UC-093: p_miss = 1/11 = 0.09 -> safe 0.18, at risk 0.82
     assert (math_["input"], math_["value"]) == ("p_miss", ir16.p_miss)
-    assert math_["share_text"].startswith(
-        "Share of the 11 counted weekdays on which you missed the change: p_miss = 0.09 "
-        "(missed on 1 of 11;"
+    assert math_["share_text"] == (
+        "Share of the 11 counted weekdays with less than the official 6 minutes at Bern: "
+        "p_miss = 0.09 (1 of 11; a day only a few seconds short counts partly)."
     )
     sets = decision_sets(CONFIG)
     assert [(r["label"], r["share"], r["chosen"]) for r in math_["rows"]] == [
@@ -526,7 +571,10 @@ def test_detail_view_model_without_verdict_and_direct(sc):
     assert vm["verdict"] is None and vm["why"] == [] and vm["days"] == []
     assert vm["verdict_math"] is None
     assert vm["no_verdict_reason"] == "only 2 Saturdays of history (minimum 10)"
-    assert vm["arrival"] is None and vm["feeder"]["subtitle"] == "2 weekend days, October 2026"
+    assert vm["arrival"] is None and vm["verdict_note"] is None
+    assert vm["change_time"]["subtitle"] == (
+        "S52 actual arrival → IR16 actual departure, 2 weekend days in October 2026"
+    )
     re_ = _by_line(_search(sc))["RE"]
     vm = detail_view_model(_query(), re_)
     assert vm["title"] == "07:35 → 08:59 · direct RE, no change"
@@ -536,7 +584,8 @@ def test_detail_view_model_without_verdict_and_direct(sc):
         "1 more weekday (6 Oct); cancelled days are not counted."
     )
     assert [r["kind"] for r in vm["timeline"]] == ["start", "end"]
-    assert vm["change_box"] is vm["feeder"] is vm["what_if"] is vm["plan_b_line"] is None
+    assert vm["change_box"] is vm["change_time"] is vm["what_if"] is vm["plan_b_line"] is None
+    assert vm["verdict_note"] is None
     assert vm["arrival"]["text"] == (
         "On all 11 weekdays the RE ran, you arrived at most 3 min late."
     )
@@ -570,13 +619,13 @@ def _allowed(query: PlannerQuery, checks: list[ConnectionCheck]) -> set[str]:
     allowed = _numbers(query.model_dump_json()) | {"2026", "10"}
     allowed |= {str(query.travel_date.day), "1.1"}  # "1.1": the H1.1 check's name
     late = VOCAB.summarizers["arrival_delay_minutes"]["late"]
-    allowed |= {f"{late.a:g}", f"{late.b:g}", f"{planner.ON_TIME_MIN:g}"}
+    allowed |= {f"{late.a:g}", f"{late.b:g}", f"{planner.ON_TIME_BELOW:g}"}
     for c in checks:
         dump = c.model_dump(mode="json")
         allowed |= _numbers(c.model_dump_json())
         for x in _floats(dump):
             allowed |= {f"{x:g}", f"{abs(round(x, 1)):g}", f"{x:.2f}", f"{np.floor(x + 0.5):g}",
-                        f"{np.ceil(x):g}"}  # fmt: skip
+                        f"{np.ceil(x):g}", f"{abs(round(x, 1)):.1f}"}  # fmt: skip
         it = c.itinerary
         total = minutes_of(it.planned_arrival) - minutes_of(it.legs[0].planned_dep)
         allowed |= {str(total // 60), f"{total % 60:02d}", str(total % 60)}
@@ -597,6 +646,10 @@ def _allowed(query: PlannerQuery, checks: list[ConnectionCheck]) -> set[str]:
         allowed |= {str(len(c.cancelled_days))}
         for d, _, _ in c.feeder.late_days_made if c.feeder else []:
             allowed |= {str(d.day)}
+        if c.feeder is not None:  # UC-094: full-time days, median feeder delay (one decimal)
+            allowed |= {str(d.day) for d, _ in c.feeder.full_days}
+            if c.feeder.feeder_delays:
+                allowed |= {f"{abs(round(float(np.median(c.feeder.feeder_delays)), 1)):.1f}"}
     return allowed
 
 
@@ -612,7 +665,7 @@ def test_every_number_shown_is_a_field(sc, travel):
     for c in checks:  # shares are the checks' counts divided, in [0, 1]
         vm = detail_view_model(q, c)
         if c.feeder is not None:
-            for row, b in zip(vm["feeder"]["rows"], c.feeder.buckets, strict=True):
+            for row, b in zip(vm["change_time"]["rows"], c.feeder.buckets, strict=True):
                 assert row["share"] == pytest.approx(b.days / c.feeder.n_days)
                 assert 0.0 <= row["share"] <= 1.0
         if vm["what_if"] is not None:
@@ -671,27 +724,26 @@ def test_design_board_on_october_data():
     assert list(cards)[:3] == [ir16, ir35, ic81]
     assert not any("IC1#707" in k for k in cards)  # 5 min < official 6: not offered
     for key, word, caption in [
-        (ir16, "safe", "made the change on 20 of 20 weekdays"),
-        (ir35, "safe", "made the change on 20 of 20 weekdays"),
+        (ir16, "safe", "at least the official 6 min on 20 of 20 weekdays"),
+        (ir35, "safe", "at least the official 6 min on 20 of 20 weekdays"),
         (
             ic81,
             "safe",
-            "made the change on 11 of 11 weekdays; IC81 cancelled on 1 more weekday (not counted)",
+            "at least the official 6 min on 11 of 11 weekdays; IC81 cancelled on 1 more weekday "
+            "(not counted)",
         ),  # D-037: 13 Oct (IC81 cancelled) is not counted
     ]:
         assert cards[key]["verdict"]["word"] == word and cards[key]["verdict_caption"] == caption
     assert cards[ir16]["change_text"] == samples.list_vm()["cards"][0]["change_text"]
     detail = detail_view_model(q, next(c for c in checks if c.itinerary.key == ir16))
     board = samples.detail_vm()
-    for k in ("title", "subtitle", "verdict", "verdict_headline", "plan_b_line", "change_box",
-              "track_note", "footer"):  # fmt: skip
+    for k in ("title", "subtitle", "verdict", "verdict_headline", "verdict_note", "plan_b_line",
+              "change_box", "track_note", "footer", "change_time"):  # fmt: skip
         assert detail[k] == board[k], k
-    assert [(r["label"], r["count_text"]) for r in detail["feeder"]["rows"]] == [
-        (r["label"], r["count_text"]) for r in board["feeder"]["rows"]
-    ]
-    assert detail["feeder"]["note"] == board["feeder"]["note"]
-    assert [(r["label"], r["count_text"]) for r in detail["what_if"]["rows"]] == [
-        (r["label"], r["count_text"]) for r in board["what_if"]["rows"]
+    for k in ("title", "subtitle", "columns", "note"):
+        assert detail["what_if"][k] == board["what_if"][k], k
+    assert [(r["label"], r["often_text"], r["count_text"]) for r in detail["what_if"]["rows"]] == [
+        (r["label"], r["often_text"], r["count_text"]) for r in board["what_if"]["rows"]
     ]
     assert detail["arrival"]["text"] == board["arrival"]["text"]
     for c in checks:
