@@ -95,12 +95,12 @@ p { margin: 0; }
 /* ---------- slide 0: title (minimal, no animation) ---------- */
 .s-title { display: flex; flex-direction: column; }
 .s-title .eyebrow { font-size: 26px; }
-.s-title h1 { margin-top: 104px; font-size: 136px; line-height: 1.04; letter-spacing: -0.025em;
+.s-title h1 { margin-top: 80px; font-size: 136px; line-height: 1.04; letter-spacing: -0.025em;
   max-width: 1500px; }
 .s-title h1 .q { color: var(--red-125); }
 .s-title .sub { margin-top: 34px; font-size: 38px; line-height: 1.4; font-weight: 400;
   color: var(--ink-2); max-width: 980px; text-wrap: balance; letter-spacing: 0.01em; }
-.s-title .who { margin-top: 64px; font-size: 34px; font-weight: 600; }
+.s-title .who { margin-top: 48px; font-size: 34px; font-weight: 600; }
 .s-title .course { margin-top: 10px; font-size: 26px; color: var(--ink-2); }
 .s-title .arrival { position: absolute; right: var(--margin); top: 290px; width: 620px; height: auto; }
 .s-title .logos { margin-top: auto; padding-top: 34px; border-top: 1px solid var(--line);
@@ -180,51 +180,82 @@ p { margin: 0; }
   font-weight: 700; text-wrap: balance; }
 .s-rq .main b, .s-rq .subs b { display: block; font-size: 20px; letter-spacing: 0.06em;
   color: var(--ink-3); margin-bottom: 8px; }
-.s-rq .subs { list-style: none; margin: 48px 0 0; padding: 0; display: grid;
-  grid-template-columns: repeat(3, 1fr); gap: 56px; }
-.s-rq .subs li { border-top: 1px solid var(--line); padding-top: 22px; }
-.s-rq .subs span { display: block; font-size: 34px; font-weight: 700; line-height: 1.2; }
-.s-rq .subs i { display: block; margin-top: 12px; font-style: normal; font-size: 24px;
+.s-rq .subs { list-style: none; margin: 48px 0 0; padding: 0; max-width: 1500px; }
+.s-rq .subs li { display: grid; grid-template-columns: 130px 1fr; align-items: baseline;
+  border-top: 1px solid var(--line); padding: 22px 0; }
+.s-rq .subs b { grid-row: span 2; margin: 0; }
+.s-rq .subs span { font-size: 34px; font-weight: 700; line-height: 1.2; }
+.s-rq .subs i { grid-column: 2; margin-top: 6px; font-style: normal; font-size: 25px;
   line-height: 1.35; color: var(--ink-2); }
 
-/* ---------- slide 3: the idea ---------- */
-.s-idea .points { list-style: none; margin: 56px 0 0; padding: 0; display: flex;
-  flex-direction: column; gap: 30px; max-width: 1080px; }
-.s-idea .points li { font-size: 38px; line-height: 1.35; padding-top: 26px;
-  border-top: 1px solid var(--line); }
-.s-idea .points .mine { color: var(--mine); }
-.idea text { fill: var(--ink); }
-.idea .tick text { font-family: var(--mono); font-size: 17px; fill: var(--ink-2); }
-.s-idea .outs { display: flex; flex-direction: column; gap: 14px; }
-.s-idea .out { border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 22px; }
-.s-idea .out .lab { font-size: 17px; font-weight: 700; letter-spacing: 0.06em;
-  text-transform: uppercase; color: var(--ink-2); margin-bottom: 8px; }
-.s-idea .out .sent { font-size: 25px; line-height: 1.35; }
-.s-idea .out .sent .q { font-weight: 700; color: var(--mine); }
-.s-idea .out .truth { margin-top: 6px; font-family: var(--mono); font-size: 18px; color: var(--ink-2); }
+/* ---------- slide 4: background and related work (route map, full width) ---------- */
+.s-map { display: flex; flex-direction: column; }
+.s-map h2 { margin-top: 10px; }
+.s-map .rmap { display: block; width: 100%; height: auto; margin-top: 40px; }
+.rmap text { fill: var(--ink); }
+.rmap .lnk { text-decoration: underline; text-decoration-color: var(--line); cursor: pointer; }
+.rmap a:hover .lnk { fill: var(--mine); text-decoration-color: var(--mine); }
+.s-map .claim { margin-top: 24px; font-size: 32px; line-height: 1.35; max-width: 1500px;
+  text-wrap: balance; }
+.s-map .more { margin-top: auto; font-size: 19px; color: var(--ink-3); }
 
-/* ---------- slide 4: the system ---------- */
+/* ---------- backup: references ---------- */
+.s-refs h2 { margin-top: 10px; }
+.reflist { margin: 34px 0 0; padding: 0 0 0 1.4em; columns: 2; column-gap: 72px;
+  font-size: 19px; line-height: 1.38; color: var(--ink-2); }
+.reflist li { break-inside: avoid; margin-bottom: 10px; padding-left: 4px; }
+.reflist a { color: var(--ink); font-weight: 600; text-decoration: underline;
+  text-decoration-color: var(--ink-3); text-underline-offset: 3px; }
+
+/* ---------- SRQ chips (result slides) ---------- */
 .chip { flex: none; font-size: 20px; font-weight: 700; letter-spacing: 0.04em; color: var(--mine);
   border: 2px solid var(--mine); border-radius: 999px; padding: 3px 12px; line-height: 1.2; }
-.s-system .note { margin-top: auto; font-size: 25px; line-height: 1.4; color: var(--ink-2);
-  background: var(--panel); border-radius: 12px; padding: 18px 24px; max-width: 1080px; }
-.pipe { position: relative; display: flex; flex-direction: column; gap: 20px; }
-.pipe::before { content: ""; position: absolute; left: 27px; top: 40px; bottom: 40px; width: 3px;
-  background: var(--line); }
-.pstage { position: relative; border: 1px solid var(--line); border-radius: 14px; background: var(--paper);
-  padding: 13px 16px 13px 58px; transition: border-color 0.3s ease, box-shadow 0.3s ease; }
-.pstage::before { content: ""; position: absolute; left: 20px; top: 50%; width: 12px; height: 12px;
-  margin-top: -8px; border-radius: 50%; border: 3px solid var(--ink-3); background: var(--paper); }
-.pstage h4 { margin: 0; font-size: 22px; line-height: 1.25; font-weight: 700; }
-.pstage p { margin: 3px 0 0; font-size: 18px; line-height: 1.35; color: var(--ink-2); }
-.pstage .chip { position: absolute; right: 12px; top: 12px; font-size: 15px; padding: 1px 9px;
-  border-width: 1.5px; }
-.pstage.chat { border-style: dashed; }
-.pstage.is-on { border-color: var(--mine); box-shadow: 0 0 0 3px color-mix(in srgb, var(--mine) 18%, transparent); }
-.pstage.is-on::before { border-color: var(--mine); background: var(--mine); }
-.pstage.is-on .chip { background: var(--mine); color: var(--paper); }
-.pipe .token { position: absolute; left: 19px; top: 0; width: 20px; height: 20px; border-radius: 50%;
-  background: var(--red); border: 3px solid var(--paper); z-index: 2; opacity: 0; }
+
+/* ---------- slide 5: design, two-lane flowchart (full width) ---------- */
+.s-design { display: flex; flex-direction: column; }
+.s-design h2 { margin-top: 10px; }
+.flow { position: relative; margin-top: 44px; display: grid; background: var(--paper);
+  grid-template-columns: 250px repeat(4, 1fr); column-gap: 52px; row-gap: 10px; }
+.flow .wires { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; z-index: 0; }
+.flow .node { position: relative; z-index: 1; background: var(--paper); border: 1px solid var(--line);
+  border-radius: 14px; padding: 16px 20px; font-size: 23px; line-height: 1.32; min-width: 0; }
+.flow .node p + p { margin-top: 4px; }
+.flow .node .lab { font-size: 15px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
+  color: var(--ink-2); margin-bottom: 6px; }
+.flow .node .dim { font-size: 18px; color: var(--ink-2); }
+.flow .node.mine { border: 2px solid var(--mine); }
+.flow .node.mine .lab { color: var(--mine); }
+.flow .node.verdict { border: 0; padding: 4px 0 0 18px; }
+.flow .node.verdict .pill { font-size: 28px; padding: 8px 20px 8px 16px; }
+.flow .node.verdict .why { margin-top: 10px; font-size: 21px; line-height: 1.32; }
+.flow .node.verdict .truth { font-family: var(--mono); font-size: 16px; color: var(--ink-2); }
+.flow .input { grid-column: 1; grid-row: 1 / 5; align-self: center; background: var(--panel);
+  border-color: var(--panel); }
+.flow .lane { grid-column: 2 / 6; position: relative; z-index: 1; font-size: 18px; font-weight: 700;
+  letter-spacing: 0.06em; text-transform: uppercase; color: var(--official); }
+.flow .lane.mine { margin-top: 56px; color: var(--mine); }
+#f-o1, #f-o2, #f-o3, #f-o4 { grid-row: 2; }
+#f-m1, #f-m2, #f-m3, #f-m4 { grid-row: 4; }
+.s-design .claim { margin-top: 64px; font-size: 32px; line-height: 1.35; }
+.s-design .claim em { font-style: normal; font-weight: 700; color: var(--mine); }
+
+/* ---------- slide 6: method, data and study design ---------- */
+.s-method h2 { margin-top: 10px; }
+.s-method .cols { margin-top: 48px; display: grid; grid-template-columns: 1fr 1fr; column-gap: 96px; }
+.s-method .lab { font-size: 20px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
+  color: var(--ink-2); margin-bottom: 14px; }
+.s-method .funnel, .s-method .srqrows { list-style: none; margin: 0; padding: 0; }
+.s-method li { border-top: 1px solid var(--line); padding: 20px 0; }
+.s-method .funnel b { display: block; font-size: 52px; line-height: 1.05; letter-spacing: -0.01em;
+  color: var(--ink); }
+.s-method .funnel > li > span, .s-method .srqrows > li > span { display: block; margin-top: 6px;
+  font-size: 26px; }
+.s-method i { display: block; margin-top: 4px; font-style: normal; font-size: 20px; color: var(--ink-3); }
+.s-method .srqrows b { display: block; font-size: 18px; letter-spacing: 0.06em; color: var(--ink-3); }
+.s-method .srqrows > li > span { margin-top: 2px; font-size: 30px; font-weight: 700; }
+.s-method .srqrows i { color: var(--ink-2); font-size: 21px; line-height: 1.35; }
+.s-method .note { margin-top: 26px; font-size: 22px; color: var(--ink-2); background: var(--panel);
+  border-radius: 12px; padding: 16px 22px; }
 
 /* ---------- result slides (5-7): headline, three short lines, footnote ---------- */
 .result .kicker { display: flex; align-items: center; gap: 14px; }
@@ -259,8 +290,8 @@ p { margin: 0; }
 <section class="slide s-title" data-title="Title" data-chrome="none" data-scene="title">
   <p class="eyebrow">Seminar Urban Computing · Autumn semester 2026</p>
   <h1>Can I trust my <span class="q">connection?</span></h1>
-  <p class="sub">Fuzzy linguistic summaries as the explainable core of a Swiss
-    public&#8209;transport assistant</p>
+  <p class="sub">An app that tells passengers whether their connection is reliable, and
+    why.<br>Built on fuzzy linguistic summaries.</p>
   <p class="who">Nikhil Shetty · Rajeshwar Rao</p>
   <p class="course">Lecturer: Edy Portmann · University of Fribourg</p>
   <svg class="arrival" id="title-train" viewBox="0 0 640 400" role="img"
@@ -326,8 +357,8 @@ p { margin: 0; }
   </div>
 
   <aside class="notes">
-    We are Nikhil Shetty and Rajeshwar Rao. Our question: can a commuter trust their
-    connection, and can an assistant answer that in a way you can check? (10 s)
+    We are Nikhil Shetty and Rajeshwar Rao. We built an app that tells passengers whether
+    their connection is reliable, and explains why, using fuzzy linguistic summaries. (10 s)
   </aside>
 </section>
 
@@ -554,135 +585,195 @@ p { margin: 0; }
 </section>
 
 <!-- ===================== 3 · Research questions ===================== -->
-<!-- Plain on purpose: the main question and the three sub-questions (AGENTS.md section 2). -->
+<!-- Plain on purpose: the main question and the three sub-questions of AGENTS.md section 2,
+     in plain words with the app as the assistant (decided 13 Dec 2026); the registered
+     wording is in the notes. SRQ3's citizen label changes, its research question does not. -->
 <section class="slide s-rq" data-title="Questions">
   <p class="kicker">Research questions</p>
   <h2>What we ask</h2>
-  <p class="main"><b>RQ</b>Can fuzzy linguistic summaries be the explainable core of a
-    citizen&#8209;facing assistant that answers questions about the reliability of Swiss
-    public&#8209;transport trips?</p>
+  <p class="main"><b>RQ</b>Can fuzzy linguistic summaries tell passengers, in the app they
+    use, whether their connection is reliable, and explain why?</p>
   <ol class="subs">
     <li><b>SRQ1</b><span>Is the answer about my trip?</span>
-      <i>Which summaries still hold for my line, station and time?</i></li>
+      <i>Does the app’s answer hold for my line, station and time, not just the network
+        average?</i></li>
     <li><b>SRQ2</b><span>At risk for whom?</span>
-      <i>How often does the official 3&#8209;minute rule disagree with my time to change?</i></li>
-    <li><b>SRQ3</b><span>Can I trust the chatbot?</span>
-      <i>Are an LLM’s claims faithful to the data?</i></li>
+      <i>How often does the app’s verdict for my change differ from the official
+        3&#8209;minute view?</i></li>
+    <li><b>SRQ3</b><span>Can a chatbot retell it faithfully?</span>
+      <i>If a language model rewords the app’s answer, are its claims still true to the
+        data?</i></li>
   </ol>
 
   <aside class="notes">
-    Our research question: can fuzzy linguistic summaries be the explainable core of a
+    Our research question: can fuzzy linguistic summaries tell passengers, in the app they
+    use, whether their connection is reliable, and explain why? Three sub-questions. Is the
+    answer about my trip: does it hold for my line, station and time, not just the network
+    average? At risk for whom: how often does the app's verdict for my change differ from the
+    official 3-minute view? And if a chatbot rewords the app's answer, are its claims still
+    true to the data? That last one is a side test; the app is the work. (Registered wording
+    of the main question: can fuzzy linguistic summaries be the explainable core of a
     citizen-facing assistant that answers questions about the reliability of Swiss
-    public-transport trips? We split it into three questions a citizen would ask. Is the
-    answer about my trip, or only about the whole network? At risk for whom: by the official
-    3-minute rule, or by my own time to change? And can I trust a chatbot that phrases the
-    answer? (15 s)
+    public-transport trips?) (15 s)
   </aside>
 </section>
 
-<!-- ===================== 4 · The idea ===================== -->
-<!-- Left: three builds and the main research question. Right: the core quantifiers of
-     config/vocabulary.yaml; on click 2 the share from slide 2 meets "few" at the answer's
-     truth, and the same number yields the verdict and the reason (script: scenes.idea). -->
-<section class="slide s-idea" data-title="Idea" data-scene="idea"
-         data-p="{{ExampleMainPMiss}}" data-truth="{{ExampleMainTruthOne}}"
-         data-q="{{config:Quantifiers}}">
-  <div class="split">
-    <div class="words">
-      <p class="kicker">The idea: Computing with Words</p>
-      <h2>One computation: the verdict and its reason</h2>
-      <ul class="points">
-        <li data-step="1"><b>Fuzzy words:</b> <i>few</i>, <i>most</i> fit a share to a
-          degree, from 0 to 1.</li>
-        <li data-step="2"><b>{{ExampleMainPMiss}} missed:</b> fits <i>at risk</i>, the verdict;
-          fits <i>few</i>, the reason.</li>
-        <li data-step="3"><b class="mine">Faithful by construction:</b> the reason cannot
-          contradict the verdict.</li>
+<!-- ===================== 4 · Background and related work ===================== -->
+<!-- A route map, full width: five lines of work (paper/sections/related.tex, sources verified
+     in docs/literature.md) draw one after another and meet at our app (script: scenes.map).
+     Stations are author and year only; the full references are on the backup slide. -->
+<section class="slide s-map" data-title="Related" data-scene="map">
+  <p class="kicker">Background and related work</p>
+  <h2>Five lines of work meet in our app</h2>
+
+  <svg class="rmap" viewBox="0 0 1680 520" role="img"
+       aria-label="Route map of related work. Computing with Words: Zadeh 1996, Mendel and Wu 2010, Colombo 2024, Spycher and Portmann 2026. Linguistic summaries: Yager 1982, Kacprzyk and Zadrożny 2009, Hudec et al. 2018 and 2022. Traffic summaries: Pincay, Portmann and Terán 2021, our baseline, and Pincay 2022. Summaries as explanations: PLENARY 2022, Wrede et al. 2023. Checking LLM claims: Eida et al. 2026, Gaitán-Guerrero et al. 2025, Apertus 2025. All five lines meet at our app.">
+    <g id="m-lines"></g>
+    <g id="m-hub">
+      <circle cx="1300" cy="250" r="34" fill="var(--paper)" stroke="var(--red)" stroke-width="10"/>
+      <circle cx="1300" cy="250" r="13" fill="var(--red)"/>
+      <text x="1356" y="238" font-size="32" font-weight="700">Our app</text>
+      <text x="1356" y="272" font-size="21" style="fill: var(--ink-2)">Is my connection</text>
+      <text x="1356" y="298" font-size="21" style="fill: var(--ink-2)">reliable, and why?</text>
+    </g>
+  </svg>
+
+  <p class="claim" id="m-claim">No work we found combines quality&#8209;checked summaries, the
+    passenger’s own time to change, and a fuzzy check of chatbot claims in one app.</p>
+  <p class="more">Full references: backup slide at the end.</p>
+
+  <aside class="notes">
+    Our work stands on five lines of research. Computing with words: Zadeh's idea that words
+    are fuzzy sets, Mendel and Wu's architecture for such systems, and work here at Human-IST
+    by Colombo and by Spycher and Portmann. Linguistic summaries: sentences like "most trains
+    are on time", going back to Yager; Hudec and colleagues added quality measures, coverage
+    and a regional measure, which we use for SRQ1. Traffic summaries: our baseline is Pincay,
+    Portmann and Terán 2021. Their conclusion names two extensions, quality measures and
+    regions, and we implement both, on public transport. Summaries as explanations: PLENARY
+    and Wrede et al.; in our app the summary is the decision itself. And checking language
+    models: Eida et al. check quantified claims crisply; we add a fuzzy check, for SRQ3. No
+    work we found combines these in one app for passengers. (40 s)
+  </aside>
+</section>
+
+<!-- ===================== 5 · Design: the fuzzy model ===================== -->
+<!-- Two lanes from the same measured connections (docs/methods.md §5 and the crisp baseline):
+     the official lane (3-minute rule, crisp) and my lane (Perceptual-Computer encoder, engine,
+     decoder). The real Bern IR35 example; every number is a macro. Wires and nodes appear lane
+     by lane, step by step (script: scenes.lanes); the PPTX deck shows it as a GIF. -->
+<section class="slide s-design" data-title="Design" data-scene="lanes">
+  <p class="kicker">Design: the fuzzy model</p>
+  <h2>Two ways to judge the same connection</h2>
+
+  <div class="flow" id="flow" role="img"
+       aria-label="Flowchart: from the same measured connections, the official view (3-minute rule, yes or no per arrival) says safe; my view (how badly each change is missed, the fuzzy share missed, the word that fits) says at risk, with a reason sentence from the same number.">
+    <svg class="wires" id="f-wires"></svg>
+    <div class="node input" id="f-in">
+      <p class="lab">Same input</p>
+      <p><b>Bern · IR35 · evening peak</b></p>
+      <p>{{ExampleMainMargin}} min to change</p>
+      <p class="dim">{{ExampleMainNOwn}} past connections, measured</p>
+    </div>
+
+    <p class="lane official" id="f-lane-0">Official view · 3&#8209;minute rule · crisp</p>
+    <div class="node official" id="f-o1"><p class="lab">Each arrival</p>
+      <p>3 or more minutes late? <b>yes / no</b></p></div>
+    <div class="node official" id="f-o2"><p class="lab">Count</p>
+      <p>{{ExampleMainOfficialSentenceTwo}}</p></div>
+    <div class="node official" id="f-o3"><p class="lab">Rule</p>
+      <p>share late → safe · at risk · risky</p></div>
+    <div class="node verdict" id="f-o4"><span class="pill" data-verdict>{{ExampleMainOfficial}}</span>
+      <p class="dim">about the trains, not my change</p></div>
+
+    <p class="lane mine" id="f-lane-1">My view · my time to change · fuzzy</p>
+    <div class="node mine" id="f-m1"><p class="lab">Encoder</p>
+      <p>Each change: how badly missed, <b>0 to 1</b>, from my {{ExampleMainMargin}} min and the
+        actual delays</p></div>
+    <div class="node mine" id="f-m2"><p class="lab">Engine</p>
+      <p>Fuzzy share missed: <b>{{ExampleMainPMiss}}</b> of {{ExampleMainNOwn}}</p></div>
+    <div class="node mine" id="f-m3"><p class="lab">Decoder</p>
+      <p>Which word fits? safe · <b>at risk</b> · risky</p></div>
+    <div class="node verdict mine" id="f-m4"><span class="pill" data-verdict>{{ExampleMainBadge}}</span>
+      <p class="why">“{{ExampleMainSentenceOne}}”</p>
+      <p class="truth">truth {{ExampleMainTruthOne}}</p></div>
+  </div>
+
+  <p class="claim" id="f-claim">One number gives the verdict <em>and</em> its reason, so the
+    reason cannot contradict the verdict.</p>
+
+  <aside class="notes">
+    How the app decides, next to the official view, for the same Bern example. Both lanes
+    start from the same measured connections. The official lane asks of each arrival: three or
+    more minutes late, yes or no. "{{ExampleMainOfficialSentenceTwo}}" By the rule's thresholds
+    that is {{ExampleMainOfficial}}, and it never looks at my change. My lane: the encoder asks
+    of each past connection how badly my change would have been missed, a degree from zero to
+    one, from my {{ExampleMainMargin}} minutes, the actual delays and the minimum transfer
+    time. The engine takes the fuzzy share: {{ExampleMainPMiss}} of {{ExampleMainNOwn}}. The
+    decoder asks which word fits: {{ExampleMainBadge}}. The reason comes from the same share:
+    "{{ExampleMainSentenceOne}}", truth {{ExampleMainTruthOne}}. Both lanes use the same
+    thresholds; only crispness and my time to change differ. And because one number gives the
+    verdict and its reason, the reason cannot contradict the verdict. (50 s)
+  </aside>
+</section>
+
+<!-- ===================== 6 · Method: data and study design ===================== -->
+<!-- Left: the data as a funnel (macros; the connection total is the sum of the three hubs,
+     computed by the script from their macros). Right: how each SRQ is tested
+     (eval/hypotheses.yaml, D-032..D-034). No data from people (D-004). -->
+<section class="slide s-method" data-title="Method">
+  <p class="kicker">Method: data and study design</p>
+  <h2>What we measured, and how</h2>
+
+  <div class="cols">
+    <div class="col">
+      <p class="lab">Data</p>
+      <ol class="funnel">
+        <li><b data-group>{{IfiveArrivals}}</b>
+          <span>measured arrivals, all operators, 1–28 October 2026</span>
+          <i>opentransportdata.swiss, Ist-Daten v2</i></li>
+        <li><b data-sum="{{PairsZurichHBNPairs}} {{PairsBernNPairs}} {{PairsOltenNPairs}}"></b>
+          <span>observed connections at three hubs</span>
+          <i>Zürich HB <span data-group>{{PairsZurichHBNPairs}}</span> · Bern
+            <span data-group>{{PairsBernNPairs}}</span> · Olten
+            <span data-group>{{PairsOltenNPairs}}</span></i></li>
+        <li><b>{{HtwooneTcellZurichHB}} · {{HtwooneTcellBern}} · {{HtwooneTcellOlten}} min</b>
+          <span>official minimum transfer times</span>
+          <i>from the timetable (HRDF 2026)</i></li>
+      </ol>
+    </div>
+    <div class="col">
+      <p class="lab">Study design</p>
+      <ul class="srqrows">
+        <li><b>SRQ1</b><span>Is the answer about my trip?</span>
+          <i>Summaries judged on my own line, with a confidence interval over train runs</i></li>
+        <li><b>SRQ2</b><span>At risk for whom?</span>
+          <i>Official vs my verdict on {{HtwooneNCells}} questions: hub, line, time band, days
+            and buffer</i></li>
+        <li><b>SRQ3</b><span>Can a chatbot retell it faithfully?</span>
+          <i>Apertus&#8209;8B, run locally, writes quantified claims; each is checked by a crisp
+            and a fuzzy checker</i></li>
       </ul>
     </div>
-
-    <figure class="visual" style="margin: 0">
-      <svg class="idea" viewBox="0 0 480 440" role="img"
-           aria-label="The fuzzy quantifiers few, about half and most over a share; the share of my connections missed fits few to the answer's truth value">
-        <text x="0" y="46" font-size="52" font-weight="700" style="fill: var(--mine)">{{ExampleMainPMiss}}</text>
-        <text x="0" y="80" font-size="20" style="fill: var(--ink-2)">of my connections missed</text>
-        <g id="t-plot"></g>
-        <g id="t-marker" style="opacity: 0">
-          <line id="t-stem" stroke="var(--mine)" stroke-width="3"/>
-          <line id="t-level" stroke="var(--mine)" stroke-width="2" stroke-dasharray="5 6"/>
-          <circle id="t-dot" r="10" fill="var(--mine)" stroke="var(--paper)" stroke-width="3"/>
-          <text id="t-truth" font-size="19" font-weight="700" style="fill: var(--mine); font-family: var(--mono)"></text>
-        </g>
-      </svg>
-      <div class="outs">
-        <div class="out" id="t-verdict" style="opacity: 0">
-          <p class="lab">Verdict</p>
-          <span class="pill" data-verdict>{{ExampleMainBadge}}</span>
-        </div>
-        <div class="out" id="t-reason" style="opacity: 0">
-          <p class="lab">Reason</p>
-          <p class="sent" id="t-sent" data-sentence="{{ExampleMainSentenceOne}}"></p>
-          <p class="truth" id="t-tv">truth {{ExampleMainTruthOne}}</p>
-        </div>
-      </div>
-    </figure>
   </div>
 
+  <p class="note">Hypotheses pre-registered; later revisions are labelled post hoc. No data from
+    people: the passenger’s view is their own time to change.</p>
+
   <aside class="notes">
-    Our idea is Computing with Words. Click: words like few or most are fuzzy sets, they fit a
-    share to a degree between zero and one. Click: the {{ExampleMainPMiss}} from the last slide
-    fits "at risk", which is the verdict, and fits "few" with truth {{ExampleMainTruthOne}},
-    which is the reason: "{{ExampleMainSentenceOne}}" Click: both
-    come from the same number, so the explanation is faithful by construction; it cannot
-    contradict the verdict. (55 s)
+    Our data: {{IfiveArrivals}} measured arrivals of all operators, 1 to 28 October 2026, from
+    opentransportdata.swiss. From them we rebuild the connections at Zürich, Bern and Olten,
+    and take each change's official minimum transfer time from the timetable:
+    {{HtwooneTcellZurichHB}}, {{HtwooneTcellBern}} and {{HtwooneTcellOlten}} minutes. Each
+    sub-question has its own test. SRQ1: do summaries still hold on my own line, judged with a
+    confidence interval over train runs? SRQ2: official against my verdict on
+    {{HtwooneNCells}} questions. SRQ3: Apertus, run locally, writes quantified claims, and
+    every claim is checked by a crisp and a fuzzy checker. We pre-registered hypotheses; later
+    revisions are labelled post hoc. We collected no data from people: the passenger's view is
+    their own time to change. (40 s)
   </aside>
 </section>
 
-<!-- ===================== 5 · The system ===================== -->
-<!-- Left: the pre-registration line (the questions are on slide 3). Right: the pipeline; on
-     entry a token runs through it, each click lights the stage an SRQ tests (scenes.system). -->
-<section class="slide s-system" data-title="System" data-scene="system" data-steps="3">
-  <div class="split">
-    <div class="words">
-      <p class="kicker">The system</p>
-      <h2>From train data to an answer you can check</h2>
-      <p class="note">Hypotheses pre-registered first; later revisions are post hoc and
-        labelled.</p>
-    </div>
-
-    <figure class="visual" style="margin: 0">
-      <div class="pipe" id="p-pipe">
-        <span class="token" id="p-token"></span>
-        <div class="pstage"><h4><span data-group>{{IfiveArrivals}}</span> measured arrivals</h4>
-          <p>all operators, 1–28 October 2026</p></div>
-        <div class="pstage"><h4>Connections at three hubs</h4>
-          <p>Zürich HB · Bern · Olten</p></div>
-        <div class="pstage" data-srq="2"><span class="chip">SRQ2</span>
-          <h4>Official minimum transfer time</h4>
-          <p>{{HtwooneTcellZurichHB}} · {{HtwooneTcellBern}} · {{HtwooneTcellOlten}} min, from the
-            timetable</p></div>
-        <div class="pstage" data-srq="1"><span class="chip">SRQ1</span><h4>Fuzzy truth</h4>
-          <p>a sentence is shown only if the data back it</p></div>
-        <div class="pstage"><h4>Answer</h4><p>verdict and reason</p></div>
-        <div class="pstage chat" data-srq="3"><span class="chip">SRQ3</span>
-          <h4>Chatbot text, checked</h4><p>Apertus-8B, run locally; each checkable claim is
-            tested</p></div>
-      </div>
-    </figure>
-  </div>
-
-  <aside class="notes">
-    The system. Measured arrivals of all operators, 1 to 28 October 2026. We rebuild the
-    connections at Zürich, Bern and Olten, take each change's official minimum transfer time
-    from the timetable, compute fuzzy truth, and answer with a verdict and a reason. A
-    language model ({{LlmModelId}}) phrases answers, and we check its claims. Where each
-    question is tested: click, SRQ1 at the fuzzy truth; click, SRQ2 at the official minimum;
-    click, SRQ3 at the checked text. We pre-registered hypotheses first; the revisions came later and are
-    labelled as post hoc. (40 s)
-  </aside>
-</section>
-
-<!-- ===================== 6 · SRQ1 ===================== -->
+<!-- ===================== 7 · SRQ1 ===================== -->
 <!-- H1.1 (post hoc, D-032) with the registered Wilson-hull result beside it (ticks on the
      bars, footnote). Bars grow on click 2, registered ticks appear on click 3
      (script: scenes.srq1). -->
@@ -732,7 +823,7 @@ p { margin: 0; }
   </aside>
 </section>
 
-<!-- ===================== 7 · SRQ2 ===================== -->
+<!-- ===================== 8 · SRQ2 ===================== -->
 <!-- H2.1 and H2.2 (post hoc, D-033). Right: one tile per official question cell, grouped by
      the buffer above the official minimum (config buffers 0, 1 | 2 | 3, 5 min); click 1 turns
      the flipped cells, click 2 adds their direction, click 3 the rate per group. Counts from
@@ -782,6 +873,66 @@ p { margin: 0; }
     {{HtwotwoFlipRateLargePct}} at three minutes or more, p {{HtwotwoP}}. With no buffer any
     net delay cuts into the minimum, so those flips are partly by definition. Both tests are
     post hoc; with the fixed 2-minute rule the rate is {{HtwooneFlipRateFixedtwominPct}}. (60 s)
+  </aside>
+</section>
+
+<!-- ===================== Backup · References ===================== -->
+<!-- Every source the deck cites, from docs/literature.md (verified entries) and the slide
+     footers. Links are DOIs or the source page; the link text stays a word, not the DOI, so
+     the I6 check (no decimals in visible text) holds. build_pptx.py reads this list. -->
+<section class="slide s-refs" data-title="References" data-backup="1">
+  <p class="kicker">Backup</p>
+  <h2>References</h2>
+  <ol class="reflist">
+    <li>Bundesamt für Verkehr BAV (2026). Qualitätsmesssystem im regionalen Personenverkehr:
+      Analyse der Daten 2025. <a href="https://www.bav.admin.ch/dam/de/sd-web/EumtSAzzCpCw/qms_rpv_bericht_bav_2025.pdf">PDF</a></li>
+    <li>Colombo, M. (2024). Phenotropic Interaction: Improving Interfaces with Computing with
+      Words and Perceptions. Springer. <a href="https://doi.org/10.1007/978-3-031-42819-7">DOI</a></li>
+    <li>Eida, M. M., Anand, G., Singh, A., Maskharashvili, A. (2026). From Tables to Quantified
+      Statements: Evaluating LLM Inference Generation through Executable Verification.
+      Preprint. <a href="https://arxiv.org/abs/2609.23966">arXiv</a></li>
+    <li>Gaitán-Guerrero, J. F., et al. (2025). A novel fine-tuning and evaluation methodology
+      for large language models on IoT raw data summaries (LLM-RawDMeth). Computer Methods
+      and Programs in Biomedicine 269. <a href="https://doi.org/10.1016/j.cmpb.2025.108878">DOI</a></li>
+    <li>Hernández-Cano, A., et al. (2025). Apertus: Democratizing Open and Compliant LLMs for
+      Global Language Environments. <a href="https://arxiv.org/abs/2509.14233">arXiv</a></li>
+    <li>Hudec, M., Bednárová, E., Holzinger, A. (2018). Augmenting statistical data
+      dissemination by short quantified sentences of natural language. Journal of Official
+      Statistics 34(4). <a href="https://doi.org/10.2478/jos-2018-0048">DOI</a></li>
+    <li>Hudec, M., Malovcová, K., Trumic, R., Rakovská, E. (2022). A New Quality Measure and
+      Visualization of the Short-Quantified Sentences of Natural Language on Maps.
+      Informatica 33(2). <a href="https://doi.org/10.15388/22-INFOR492">DOI</a></li>
+    <li>Kacprzyk, J., Zadrożny, S. (2009). Protoforms of Linguistic Database Summaries as a
+      Human Consistent Tool for Using Natural Language in Data Mining. IJSSCI 1(1).
+      <a href="https://doi.org/10.4018/jssci.2009010107">DOI</a></li>
+    <li>Kaczmarek-Majer, K., et al. (2022). PLENARY: Explaining black-box models in natural
+      language through fuzzy linguistic summaries. Information Sciences 614.
+      <a href="https://doi.org/10.1016/j.ins.2022.10.010">DOI</a></li>
+    <li>Mendel, J. M., Wu, D. (2010). Perceptual Computing: Aiding People in Making
+      Subjective Judgments. Wiley-IEEE Press. <a href="https://doi.org/10.1002/9780470599655">DOI</a></li>
+    <li>opentransportdata.swiss. Ist-Daten v2, October 2026.
+      <a href="https://data.opentransportdata.swiss/dataset/ist-daten-v2">Dataset</a></li>
+    <li>Pincay, J., Portmann, E., Terán, L. (2021). Mining Linguistic Summaries in Traffic.
+      IJCCI 2021, FCTA. <a href="https://doi.org/10.5220/0010650100003063">DOI</a></li>
+    <li>Pincay Nieves, J. (2022). Fuzzifying Geospatial Traffic Data to Convey Information. In
+      Smart Urban Logistics, Springer. <a href="https://doi.org/10.1007/978-3-031-16704-1_4">DOI</a></li>
+    <li>SBB (2026). Pünktlichkeit, Zahlen &amp; Fakten (read 12 December 2026).
+      <a href="https://reporting.sbb.ch/puenktlichkeit">Page</a></li>
+    <li>Spycher, J., Portmann, E. (2026). The Limits of Crispness: A Systematic Evaluation and
+      New Perspective for Open Government Data (OGD) Taxonomies. IJCCI 2025, CCIS, Springer.
+      <a href="https://doi.org/10.1007/978-3-032-15632-7_31">DOI</a></li>
+    <li>Transport Focus, Office of Rail and Road (2015). Train punctuality: the passenger
+      perspective. <a href="https://www.transportfocus.org.uk/publication/train-punctuality-the-passenger-perspective/">Page</a></li>
+    <li>Wrede, C., Winands, M. H. M., Smirnov, E., Wilbik, A. (2023). Towards Explainable
+      Linguistic Summaries. FUZZ-IEEE 2023. <a href="https://doi.org/10.1109/FUZZ52849.2023.10309707">DOI</a></li>
+    <li>Yager, R. R. (1982). A new approach to the summarization of data. Information Sciences
+      28(1). <a href="https://doi.org/10.1016/0020-0255(82)90033-0">DOI</a></li>
+    <li>Zadeh, L. A. (1996). Fuzzy logic = computing with words. IEEE Transactions on Fuzzy
+      Systems 4(2). <a href="https://doi.org/10.1109/91.493904">DOI</a></li>
+  </ol>
+
+  <aside class="notes">
+    Backup: the full references, with links, for questions.
   </aside>
 </section>
 
@@ -947,6 +1098,82 @@ p { margin: 0; }
     };
   })();
 
+  /* ---------- slide 4: related work as a route map that draws itself ----------
+     deckAnim.map.draw(t) draws the frame at time t (ms) for slides/pptx/render_gifs.py. */
+  scenes.map = (() => {
+    const s = document.querySelector('[data-scene="map"]');
+    if (!s) return null;
+    const $ = (id) => s.querySelector("#" + id);
+    // lines of work (paper/sections/related.tex); stations: [x, label parts [text, link]];
+    // base = our baseline. Links as on the references slide (docs/literature.md).
+    const DOI = "https://doi.org/", ARXIV = "https://arxiv.org/abs/";
+    const one = (x, label, href) => [x, [[label, href]]];
+    const LINES = [
+      ["Computing with Words", [one(410, "Zadeh 1996", DOI + "10.1109/91.493904"),
+        one(580, "Mendel & Wu 2010", DOI + "10.1002/9780470599655"),
+        one(760, "Colombo 2024", DOI + "10.1007/978-3-031-42819-7"),
+        one(960, "Spycher & Portmann 2026", DOI + "10.1007/978-3-032-15632-7_31")]],
+      ["Linguistic summaries", [one(410, "Yager 1982", DOI + "10.1016/0020-0255(82)90033-0"),
+        one(640, "Kacprzyk & Zadrożny 2009", DOI + "10.4018/jssci.2009010107"),
+        [920, [["Hudec et al. ", null], ["2018", DOI + "10.2478/jos-2018-0048"], [", ", null],
+          ["2022", DOI + "10.15388/22-INFOR492"]]]]],
+      ["Traffic summaries", [one(520, "Pincay, Portmann & Terán 2021", DOI + "10.5220/0010650100003063"),
+        one(880, "Pincay 2022", DOI + "10.1007/978-3-031-16704-1_4")], true],
+      ["Summaries as explanations", [one(480, "PLENARY 2022", DOI + "10.1016/j.ins.2022.10.010"),
+        one(800, "Wrede et al. 2023", DOI + "10.1109/FUZZ52849.2023.10309707")]],
+      ["Checking LLM claims", [one(440, "Eida et al. 2026", ARXIV + "2609.23966"),
+        one(700, "Gaitán-Guerrero et al. 2025", DOI + "10.1016/j.cmpb.2025.108878"),
+        one(960, "Apertus 2025", ARXIV + "2509.14233")]],
+    ];
+    const label = (parts) => parts.map(([txt, href]) => (href
+      ? `<a href="${href}" target="_blank" rel="noopener"><tspan class="lnk">${txt}</tspan></a>`
+      : `<tspan>${txt}</tspan>`)).join("");
+    const X0 = 340, XC = 1040, HX = 1300, HY = 250, S = 4400, D = LINES.length * S + 1600;
+    $("m-lines").innerHTML = LINES.map(([name, stations, base], k) => {
+      const y = 50 + 100 * k, color = base ? "var(--red)" : "var(--ink-2)";
+      return `<g id="m-line-${k}">
+        <text id="m-name-${k}" x="0" y="${y + 8}" font-size="24" font-weight="700"
+          style="fill: ${base ? "var(--red-125)" : "var(--ink)"}">${name}</text>
+        <path id="m-path-${k}" d="M${X0} ${y} H${XC} C${XC + 140} ${y}, ${HX - 140} ${HY}, ${HX - 34} ${HY}"
+          fill="none" stroke="${color}" stroke-width="${base ? 10 : 6}" stroke-linecap="round"/>
+        ${stations.map(([x, parts], j) => `<g id="m-st-${k}-${j}">
+          <circle cx="${x}" cy="${y}" r="11" fill="var(--paper)" stroke="${color}" stroke-width="5"/>
+          <text x="${x}" y="${y - 22}" text-anchor="middle" font-size="19"
+            font-weight="${base && !j ? 700 : 400}">${label(parts)}</text>
+          ${base && !j ? `<text x="${x}" y="${y + 40}" text-anchor="middle" font-size="17" font-weight="700"
+            letter-spacing="0.06em" style="fill: var(--red-125)">BASELINE</text>` : ""}</g>`).join("")}
+      </g>`;
+    }).join("");
+    const lens = LINES.map((_, k) => {
+      const p = $("m-path-" + k), L = p.getTotalLength();
+      p.style.strokeDasharray = `${L} ${L}`;
+      return L;
+    });
+    $("m-hub").style.transformBox = "fill-box";
+
+    let tl = timeline(true), captured = false;
+    const play = (instant) => {
+      tl.stop();
+      tl = timeline(instant);
+      const { track } = tl;
+      const show = (el, t0, ms = 350) => track(el, [[0, { opacity: 0 }], [t0, { opacity: 0 }], [t0 + ms, { opacity: 1 }]]);
+      LINES.forEach(([, stations], k) => {
+        const t0 = 400 + k * S, draw = S * 0.8, L = lens[k];
+        show($("m-name-" + k), t0 - 300);
+        track($("m-path-" + k), [[0, { strokeDashoffset: `${L}` }], [t0, { strokeDashoffset: `${L}` }],
+          [t0 + draw, { strokeDashoffset: "0" }]]);
+        stations.forEach(([x], j) => show($(`m-st-${k}-${j}`), t0 + draw * ((x - X0) / L)));
+      });
+      show($("m-hub"), LINES.length * S, 600);
+      show($("m-claim"), D - 600, 600);
+    };
+    window.deckAnim = Object.assign(window.deckAnim || {}, { map: {
+      duration: D, selector: "svg.rmap",
+      draw: (t) => { if (!captured) { play(false); captured = true; } tl.seek(t); },
+    } });
+    return (step, instant, entered) => { if (entered || instant) play(instant); };
+  })();
+
   // Pills that carry a verdict word get its colour class (the word itself is the label).
   document.querySelectorAll(".pill[data-verdict]").forEach((p) => {
     const w = p.textContent.trim().toLowerCase();
@@ -1024,110 +1251,70 @@ p { margin: 0; }
     return (step, instant, entered) => { if (entered || instant) play(instant); };
   })();
 
-  scenes.idea = (() => {
-    const s = document.querySelector('[data-scene="idea"]');
+  /* ---------- slide 5: two lanes from the same data, wired step by step ----------
+     deckAnim.lanes.draw(t) draws the frame at time t (ms) for slides/pptx/render_gifs.py. */
+  scenes.lanes = (() => {
+    const s = document.querySelector('[data-scene="lanes"]');
     if (!s) return null;
     const $ = (id) => s.querySelector("#" + id);
-    const Q = JSON.parse(s.dataset.q);
-    const truth = parseFloat(s.dataset.truth);
-    const P = parseFloat(s.dataset.p) / 100;
-    const few = trapezoid(Q.few);
-    // the share at which "few" has the answer's truth (on the side of P): exact, not rounded
-    const [, , c, d] = Q.few;
-    const at = P > c && d !== null ? d - truth * (d - c) : P;
-    if (Math.abs(few(at) - truth) > 1e-6) console.warn("idea: truth not on the few curve");
-
-    const X0 = 66, X1 = 460, Y0 = 390, Y1 = 150;
-    const x = (v) => X0 + v * (X1 - X0), y = (m) => Y0 - m * (Y0 - Y1);
-    const curve = (z) => Array.from({ length: 201 }, (_, i) => `${x(i / 200)},${y(trapezoid(z)(i / 200))}`).join(" ");
-    let svg = `<line x1="${X0}" x2="${X1}" y1="${Y0}" y2="${Y0}" stroke="var(--ink-2)" stroke-width="2"/>
-      <line x1="${X0}" x2="${X0}" y1="${Y1 - 12}" y2="${Y0}" stroke="var(--ink-2)" stroke-width="2"/>`;
-    [["about_half", "about half", 0.5], ["most", "most", 0.93]].forEach(([k, l, lx]) => {
-      svg += `<polyline points="${curve(Q[k])}" fill="none" stroke="var(--ink-3)" stroke-width="2.5" stroke-linejoin="round"/>
-        <text x="${x(lx)}" y="${y(1) - 12}" text-anchor="middle" font-size="20" style="fill: var(--ink-2)">${l}</text>`;
-    });
-    svg += `<polyline points="${curve(Q.few)}" fill="none" stroke="var(--ink)" stroke-width="4" stroke-linejoin="round"/>
-      <text x="${x(0.02)}" y="${y(1) - 12}" font-size="22" font-weight="700">few</text>`;
-    [[0, "0%"], [0.5, "50%"], [1, "100%"]].forEach(([v, l]) => {
-      svg += `<g class="tick"><line x1="${x(v)}" x2="${x(v)}" y1="${Y0}" y2="${Y0 + 8}" stroke="var(--ink-2)" stroke-width="2"/>
-        <text x="${x(v)}" y="${Y0 + 30}" text-anchor="${v === 0 ? "start" : v === 1 ? "end" : "middle"}">${l}</text></g>`;
-    });
-    [[0, "0"], [1, "1"]].forEach(([m, l]) => {
-      svg += `<g class="tick"><text x="${X0 - 10}" y="${y(m) + 6}" text-anchor="end">${l}</text></g>`;
-    });
-    $("t-plot").innerHTML = svg;
-
-    const xp = x(at), yt = y(truth);
-    const set = (el, attrs) => Object.entries(attrs).forEach(([k, v]) => el.setAttribute(k, v));
-    set($("t-stem"), { x1: xp, x2: xp, y1: Y0, y2: yt });
-    set($("t-level"), { x1: X0, x2: xp, y1: yt, y2: yt });
-    set($("t-dot"), { cx: xp, cy: yt });
-    set($("t-truth"), { x: X0 - 10, y: yt + 7, "text-anchor": "end" });
-    $("t-truth").textContent = s.dataset.truth;
-    $("t-stem").style.transformBox = "fill-box";
-    $("t-stem").style.transformOrigin = "bottom";
-
-    // the reason sentence, one word at a time; the quantifier word is highlighted
-    const sent = $("t-sent");
-    const words = sent.dataset.sentence.split(" ");
-    sent.innerHTML = words.map((w) => `<span class="${/^few$/i.test(w) ? "q" : ""}">${w}</span>`).join(" ");
-    const spans = [...sent.querySelectorAll("span")];
-
-    let tl = timeline(true), last = 0;
-    const parts = () => [$("t-marker"), $("t-verdict"), $("t-reason"), $("t-tv"), ...spans];
-    const run = (instant) => {
+    const flow = $("flow"), wires = $("f-wires");
+    const lanes = [["o", "var(--official)"], ["m", "var(--mine)"]];
+    let built = false, lens = {};
+    // wires from the node boxes; built on first play (layout must exist)
+    const build = () => {
+      const f = flow.getBoundingClientRect(), sc = f.width / flow.offsetWidth;
+      const box = (el) => { const r = el.getBoundingClientRect();
+        return { l: (r.left - f.left) / sc, r: (r.right - f.left) / sc, cy: (r.top + r.height / 2 - f.top) / sc }; };
+      const inp = box($("f-in"));
+      let svg = "";
+      lanes.forEach(([k, color]) => {
+        const n = [1, 2, 3, 4].map((i) => box($(`f-${k}${i}`)));
+        const d = [`M${inp.r} ${inp.cy} C${inp.r + 30} ${inp.cy}, ${n[0].l - 30} ${n[0].cy}, ${n[0].l} ${n[0].cy}`]
+          .concat([0, 1, 2].map((i) => `M${n[i].r} ${n[i].cy} L${n[i + 1].l} ${n[i + 1].cy}`));
+        d.forEach((p, i) => { svg += `<path id="f-w-${k}${i + 1}" d="${p}" fill="none" stroke="${color}"
+          stroke-width="${k === "m" ? 4 : 3}" stroke-linecap="round"/>`; });
+      });
+      wires.innerHTML = svg;
+      wires.querySelectorAll("path").forEach((p) => {
+        const L = p.getTotalLength(); lens[p.id] = L; p.style.strokeDasharray = `${L} ${L}`;
+      });
+      built = true;
+    };
+    const STEP = 1300, D = 600 + 4 * STEP + 400;
+    let tl = timeline(true), captured = false;
+    const play = (instant) => {
+      if (!built) build();
       tl.stop();
       tl = timeline(instant);
       const { track } = tl;
-      track($("t-marker"), [[0, { opacity: 0 }], [200, { opacity: 1 }]]);
-      track($("t-stem"), [[0, { transform: "scaleY(0)" }, "cubic-bezier(0.2, 0.7, 0.3, 1)"], [1200, { transform: "scaleY(1)" }]]);
-      track($("t-dot"), [[0, { opacity: 0 }], [1150, { opacity: 0 }], [1350, { opacity: 1 }]]);
-      track($("t-level"), [[0, { opacity: 0 }], [1350, { opacity: 0 }], [1600, { opacity: 1 }]]);
-      track($("t-truth"), [[0, { opacity: 0 }], [1400, { opacity: 0 }], [1650, { opacity: 1 }]]);
-      track($("t-verdict"), [[0, { opacity: 0 }], [1900, { opacity: 0 }], [2200, { opacity: 1 }]]);
-      track($("t-reason"), [[0, { opacity: 0 }], [2300, { opacity: 0 }], [2550, { opacity: 1 }]]);
-      spans.forEach((w, i) => track(w, [[0, { opacity: 0 }], [2550 + i * 110, { opacity: 0 }], [2700 + i * 110, { opacity: 1 }]]));
-      const end = 2700 + spans.length * 110;
-      track($("t-tv"), [[0, { opacity: 0 }], [end, { opacity: 0 }], [end + 250, { opacity: 1 }]]);
+      const show = (el, t0, ms = 350) => track(el, [[0, { opacity: 0 }], [t0, { opacity: 0 }], [t0 + ms, { opacity: 1 }]]);
+      show($("f-in"), 0, 400);
+      show($("f-lane-0"), 400); show($("f-lane-1"), 400);
+      lanes.forEach(([k]) => [1, 2, 3, 4].forEach((i) => {
+        const t0 = 600 + (i - 1) * STEP, w = $(`f-w-${k}${i}`), L = lens[w.id];
+        track(w, [[0, { strokeDashoffset: `${L}` }], [t0, { strokeDashoffset: `${L}` }], [t0 + 600, { strokeDashoffset: "0" }]]);
+        show($(`f-${k}${i}`), t0 + 550);
+      }));
+      show($("f-claim"), D, 500);
     };
-    return (step, instant) => {
-      if (step < 2) {
-        tl.stop();
-        parts().forEach((e) => { e.style.opacity = 0; });
-      } else if (instant || last !== 1 || step !== 2) run(true);
-      else run(false);
-      last = step;
-    };
+    window.deckAnim = Object.assign(window.deckAnim || {}, { lanes: {
+      duration: D, selector: "#flow",
+      draw: (t) => { if (!captured) { play(false); captured = true; } tl.seek(t); },
+    } });
+    return (step, instant, entered) => { if (entered || instant) play(instant); };
   })();
+
+  // Totals of several macros, grouped for reading (data-sum="a b c" -> a + b + c).
+  document.querySelectorAll("[data-sum]").forEach((e) => {
+    const n = e.dataset.sum.trim().split(/\s+/).map(Number).reduce((a, b) => a + b, 0);
+    if (Number.isFinite(n)) e.textContent = n.toLocaleString("en-US");
+  });
 
   // Large counts from the numbers file, grouped for reading (3810367 -> 3,810,367).
   document.querySelectorAll("[data-group]").forEach((e) => {
     const n = Number(e.textContent.trim());
     if (Number.isFinite(n)) e.textContent = n.toLocaleString("en-US");
   });
-
-  scenes.system = (() => {
-    const s = document.querySelector('[data-scene="system"]');
-    if (!s) return null;
-    const token = s.querySelector("#p-token");
-    const stages = [...s.querySelectorAll(".pstage")];
-    let tl = timeline(true);
-    return (step, instant, entered) => {
-      stages.forEach((st) => st.classList.toggle("is-on", +st.dataset.srq === step));
-      if (!entered && !instant) return;
-      tl.stop();
-      tl = timeline(instant);
-      const keys = [[0, { opacity: 0, transform: `translateY(${stages[0].offsetTop + stages[0].offsetHeight / 2 - 10}px)` }],
-        [200, { opacity: 1 }]];
-      stages.forEach((st, i) => {
-        const t = 300 + i * 520;
-        tl.track(st, [[0, { opacity: 0.25 }], [t, { opacity: 0.25 }], [t + 250, { opacity: 1 }]]);
-        keys.push([t, { transform: `translateY(${st.offsetTop + st.offsetHeight / 2 - 10}px)` }, "ease-in-out"]);
-      });
-      keys.push([300 + stages.length * 520, { opacity: 1 }], [300 + stages.length * 520 + 400, { opacity: 0 }]);
-      tl.track(token, keys);
-    };
-  })();
 
   scenes.srq1 = (() => {
     const s = document.querySelector('[data-scene="srq1"]');
@@ -1369,6 +1556,9 @@ p { margin: 0; }
     else if (k === "b" || k === "B" || k === ".") document.body.classList.toggle("is-blank");
     else return;
     e.preventDefault();
+  });
+  document.querySelectorAll('.slide a[href^="http"]').forEach((a) => {   // HTML and SVG links
+    a.setAttribute("target", "_blank"); a.setAttribute("rel", "noopener");
   });
   document.getElementById("stage").addEventListener("click", (e) => { if (!e.target.closest("a")) next(); });
   addEventListener("resize", fit);

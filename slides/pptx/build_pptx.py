@@ -153,40 +153,85 @@ def register_notes_master(prs: Presentation) -> None:
         del size.attrib["type"]
 
 
-def placed(gif: str) -> dict[str, float]:
-    """Where render_gifs.py found the animation on the 1920 x 1080 HTML slide (x, y, w, h)."""
+def placed(gif: str) -> dict:
+    """Where render_gifs.py found the animation on the 1920 x 1080 HTML slide (x, y, w, h),
+    and its links (``links``: href, x, y, w, h)."""
     return json.loads((MEDIA / gif).with_suffix(".json").read_text())
 
 
-class _Notes(HTMLParser):
-    """Speaker notes (<aside class="notes">) of each <section class="slide">, in order."""
+def link_areas(slide, gif: str, pad: float = 6) -> int:
+    """Invisible click areas over the links drawn in a GIF (a GIF itself cannot link), at the
+    boxes render_gifs.py measured on the HTML slide. Returns how many were added."""
+    from pptx.enum.shapes import MSO_SHAPE
+    from pptx.oxml.ns import qn
+
+    links = placed(gif).get("links", [])
+    for i, a in enumerate(links):
+        x, y, w, h = a["x"] - pad, a["y"] - pad, a["w"] + 2 * pad, a["h"] + 2 * pad
+        area = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, px(x), px(y), px(w), px(h))
+        area.name = f"Link {i + 1}"
+        # Keynote drops the link of a shape without fill, so: white at alpha 0 (invisible)
+        area.fill.solid()
+        area.fill.fore_color.rgb = RGBColor.from_string("FFFFFF")
+        clr = area.fill._xPr.find(qn("a:solidFill")).find(qn("a:srgbClr"))
+        clr.append(clr.makeelement(qn("a:alpha"), {"val": "0"}))
+        area.line.fill.background()
+        area.shadow.inherit = False
+        area.click_action.hyperlink.address = a["href"]
+    return len(links)
+
+
+class _Slides(HTMLParser):
+    """Per <section class="slide">, by its data-title: the speaker notes (<aside class="notes">)
+    and the references list (<ol class="reflist">) as runs of (text, link or None)."""
 
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
-        self.notes: list[str] = []
-        self._in = False
+        self.notes: dict[str, str] = {}
+        self.refs: list[list[tuple[str, str | None]]] = []
+        self._title = ""
+        self._in = self._in_refs = False
+        self._href: str | None = None
 
     def handle_starttag(self, tag, attrs):
-        cls = dict(attrs).get("class") or ""
-        if tag == "section" and "slide" in cls.split():
-            self.notes.append("")
-        elif tag == "aside" and "notes" in cls.split():
+        a = dict(attrs)
+        cls = (a.get("class") or "").split()
+        if tag == "section" and "slide" in cls:
+            self._title = a.get("data-title") or ""
+            self.notes[self._title] = ""
+        elif tag == "aside" and "notes" in cls:
             self._in = True
+        elif tag == "ol" and "reflist" in cls:
+            self._in_refs = True
+        elif tag == "li" and self._in_refs:
+            self.refs.append([])
+        elif tag == "a" and self._in_refs:
+            self._href = a.get("href")
 
     def handle_endtag(self, tag):
         if tag == "aside":
             self._in = False
+        elif tag == "ol":
+            self._in_refs = False
+        elif tag == "a":
+            self._href = None
 
     def handle_data(self, data):
         if self._in:
-            self.notes[-1] += data
+            self.notes[self._title] += data
+        elif self._in_refs and self.refs and data.strip():
+            self.refs[-1].append((re.sub(r"\s+", " ", data), self._href))
 
 
-def deck_notes(path: Path = build_deck.OUTPUT) -> list[str]:
-    """Notes of the built HTML deck (numbers already filled), one string per slide."""
-    parser = _Notes()
+def deck_slides(path: Path = build_deck.OUTPUT) -> _Slides:
+    """Notes (numbers already filled) and references of the built HTML deck."""
+    parser = _Slides()
     parser.feed(path.read_text(encoding="utf-8"))
-    return [re.sub(r"\s+", " ", n).strip() for n in parser.notes]
+    # whitespace collapsed; counts grouped for reading as on the slides (3810367 -> 3,810,367)
+    group = lambda m: f"{int(m.group()):,}"  # noqa: E731
+    parser.notes = {k: re.sub(r"(?<![\d.,])\d{5,}(?![\d.,])", group, re.sub(r"\s+", " ", v)).strip()
+                    for k, v in parser.notes.items()}  # fmt: skip
+    return parser
 
 
 def notes(slide, text_: str) -> None:
@@ -200,13 +245,14 @@ def slide_title(prs: Presentation, n: Numbers, note: str) -> None:
     """0 · Title: minimal; on the right a train arrives and passengers change or leave (GIF)."""
     s = prs.slides.add_slide(prs.slide_layouts[6])
     text(s, 120, 92, 1100, 40, "Seminar Urban Computing · Autumn semester 2026", 14, "ink2")
-    text(s, 120, 226, 1100, 300,
+    text(s, 120, 202, 1100, 300,
          [("Can I trust my\n", {}), ("connection?", {"color": "red125"})], 68, bold=True,
          spacing=70, name="Title")  # fmt: skip
-    text(s, 120, 552, 990, 120, "Fuzzy linguistic summaries as the explainable core of a "
-         "Swiss public‑transport assistant", 20, "ink2", spacing=27)  # fmt: skip
-    text(s, 120, 714, 1000, 48, "Nikhil Shetty · Rajeshwar Rao", 18, bold=True)
-    text(s, 120, 766, 1000, 40, "Lecturer: Edy Portmann · University of Fribourg", 14, "ink2")
+    text(s, 120, 528, 990, 170, "An app that tells passengers whether\ntheir connection is "
+         "reliable, and why.\nBuilt on fuzzy linguistic summaries.", 19, "ink2",
+         spacing=27)  # fmt: skip
+    text(s, 120, 734, 1000, 48, "Nikhil Shetty · Rajeshwar Rao", 18, bold=True)
+    text(s, 120, 784, 1000, 40, "Lecturer: Edy Portmann · University of Fribourg", 14, "ink2")
     r = placed("title-train.gif")
     picture(s, MEDIA / "title-train.gif", r["x"], r["y"], w=r["w"], name="Arriving train")
     hline(s, 120, 1800, 830)
@@ -305,45 +351,172 @@ def slide_questions(prs: Presentation, n: Numbers, note: str) -> None:
     text(s, 120, 96, 1680, 36, "Research questions", 14, "ink2")
     text(s, 120, 135, 1680, 90, "What we ask", 36, bold=True, name="Title")
     text(s, 120, 270, 1500, 30, "RQ", 10, "ink3", bold=True)
-    text(s, 120, 306, 1500, 170, "Can fuzzy linguistic summaries be the explainable core\n"
-         "of a citizen\u2011facing assistant that answers questions\nabout the reliability of "
-         "Swiss public\u2011transport trips?", 20, bold=True, spacing=26)  # fmt: skip
+    text(s, 120, 306, 1500, 170, "Can fuzzy linguistic summaries tell passengers, in the app "
+         "they use,\nwhether their connection is reliable, and explain why?", 20, bold=True,
+         spacing=26)  # fmt: skip
     subs = [
         (
             "SRQ1",
             "Is the answer about my trip?",
-            "Which summaries still hold for my line, station and time?",
+            "Does the app’s answer hold for my line, station and time, not just the network "
+            "average?",
         ),
         (
             "SRQ2",
             "At risk for whom?",
-            "How often does the official 3\u2011minute rule disagree with my time to change?",
+            "How often does the app’s verdict for my change differ from the official "
+            "3\u2011minute view?",
         ),
-        ("SRQ3", "Can I trust the chatbot?", "Are an LLM’s claims faithful to the data?"),
+        (
+            "SRQ3",
+            "Can a chatbot retell it faithfully?",
+            "If a language model rewords the app’s answer, are its claims still true to the data?",
+        ),
     ]
-    for i, (tag, question, detail) in enumerate(subs):
-        x = 120 + 579 * i
-        hline(s, x, x + 523, 508)
-        text(s, x, 531, 523, 30, tag, 10, "ink3", bold=True)
-        text(s, x, 565, 523, 50, question, 17, bold=True)
-        text(s, x, 618, 523, 80, detail, 12, "ink2", spacing=16)
+    for i, (tag, question, detail) in enumerate(subs):  # plain rows, as in the HTML deck
+        y = 456 + 125.5 * i
+        hline(s, 120, 1620, y)
+        text(s, 120, y + 38, 130, 30, tag, 10, "ink3", bold=True)
+        text(s, 250, y + 24, 1370, 50, question, 17, bold=True)
+        text(s, 250, y + 72, 1370, 40, detail, 12.5, "ink2")
     notes(s, note)
 
 
-SLIDES = [slide_title, slide_background, slide_problem, slide_questions]
+def slide_related(prs: Presentation, n: Numbers, note: str) -> None:
+    """4 · Background and related work: the route map draws itself (GIF), then the claim."""
+    s = prs.slides.add_slide(prs.slide_layouts[6])
+    text(s, 120, 96, 1680, 36, "Background and related work", 14, "ink2")
+    text(s, 120, 135, 1680, 90, "Five lines of work meet in our app", 36, bold=True, name="Title")
+    r = placed("related-map.gif")
+    picture(s, MEDIA / "related-map.gif", r["x"], r["y"], w=r["w"], name="Related work map")
+    link_areas(s, "related-map.gif")  # each station opens its reference
+    text(s, 120, 800, 1500, 90, "No work we found combines quality\u2011checked summaries, the "
+         "passenger’s own\ntime to change, and a fuzzy check of chatbot claims in one app.", 16,
+         spacing=22)  # fmt: skip
+    text(s, 120, 938, 1680, 30, "Full references: backup slide at the end.", 9.5, "ink3")
+    notes(s, note)
+
+
+def slide_references(prs: Presentation, n: Numbers, note: str, refs=None) -> None:
+    """Backup · References: the list of the HTML deck (one source), two columns, links live."""
+    s = prs.slides.add_slide(prs.slide_layouts[6])
+    text(s, 120, 96, 1680, 36, "Backup", 14, "ink2")
+    text(s, 120, 135, 1680, 90, "References", 36, bold=True, name="Title")
+    refs = refs if refs is not None else deck_slides().refs
+    half = (len(refs) + 1) // 2
+    for col, chunk in enumerate((refs[:half], refs[half:])):
+        box = s.shapes.add_textbox(px(120 + 864 * col), px(248), px(816), px(700))
+        tf = box.text_frame
+        tf.word_wrap = True
+        tf.margin_left = tf.margin_right = tf.margin_top = tf.margin_bottom = 0
+        for i, runs in enumerate(chunk):
+            p = tf.paragraphs[0] if i == 0 else tf.add_paragraph()
+            p.space_after = Pt(6)
+            number = half * col + i + 1
+            for k, (piece, link) in enumerate([(f"{number}. ", None), *runs]):
+                r = p.add_run()
+                r.text = piece.lstrip() if k == 1 else piece
+                r.font.name, r.font.size, r.font.bold = FONT, Pt(10.5), bool(link)
+                r.font.color.rgb = RGBColor.from_string(COLOR["ink" if link else "ink2"])
+                if link:
+                    r.hyperlink.address = link
+    notes(s, note)
+
+
+def slide_design(prs: Presentation, n: Numbers, note: str) -> None:
+    """5 · Design: the two-lane flowchart (official 3-minute rule vs my view) as a GIF from
+    the HTML deck, then the one-number claim."""
+    s = prs.slides.add_slide(prs.slide_layouts[6])
+    text(s, 120, 96, 1680, 36, "Design: the fuzzy model", 14, "ink2")
+    text(s, 120, 135, 1680, 90, "Two ways to judge the same connection", 36, bold=True,
+         name="Title")  # fmt: skip
+    r = placed("design-lanes.gif")
+    picture(s, MEDIA / "design-lanes.gif", r["x"], r["y"], w=r["w"], name="Two-lane flowchart")
+    text(s, 120, 756, 1680, 50, [("One number gives the verdict ", {}),
+         ("and", {"bold": True, "color": "board"}),
+         (" its reason, so the reason cannot contradict the verdict.", {})], 16)  # fmt: skip
+    notes(s, note)
+
+
+def slide_method(prs: Presentation, n: Numbers, note: str) -> None:
+    """6 · Method: the data as three big numbers (macros; connections = sum of the hubs) and
+    how each SRQ is tested. Positions measured on the HTML slide."""
+    from pptx.enum.shapes import MSO_SHAPE
+
+    s = prs.slides.add_slide(prs.slide_layouts[6])
+    text(s, 120, 96, 1680, 36, "Method: data and study design", 14, "ink2")
+    text(s, 120, 135, 1680, 90, "What we measured, and how", 36, bold=True, name="Title")
+    hubs = ("ZurichHB", "Bern", "Olten")
+    pairs = {h: int(n[f"Pairs{h}NPairs"]) for h in hubs}
+    data = [
+        (f"{int(n['IfiveArrivals']):,}", "measured arrivals, all operators, 1–28 October 2026",
+         "opentransportdata.swiss, Ist-Daten v2"),
+        (f"{sum(pairs.values()):,}", "observed connections at three hubs",
+         f"Zürich HB {pairs['ZurichHB']:,} · Bern {pairs['Bern']:,} · Olten {pairs['Olten']:,}"),
+        (f"{n['HtwooneTcellZurichHB']} · {n['HtwooneTcellBern']} · {n['HtwooneTcellOlten']} min",
+         "official minimum transfer times", "from the timetable (HRDF 2026)"),
+    ]  # fmt: skip
+    design = [
+        ("SRQ1", "Is the answer about my trip?",
+         "Summaries judged on my own line, with a confidence interval over train runs"),
+        ("SRQ2", "At risk for whom?",
+         f"Official vs my verdict on {n['HtwooneNCells']} questions: hub, line, time band, days "
+         "and buffer"),
+        ("SRQ3", "Can a chatbot retell it faithfully?",
+         "Apertus\u20118B, run locally, writes quantified claims; each is checked by a crisp "
+         "and a fuzzy checker"),
+    ]  # fmt: skip
+    for x, label in ((120, "DATA"), (1008, "STUDY DESIGN")):
+        text(s, x, 262, 792, 30, label, 10, "ink2", bold=True)
+    for i, (big, what, src) in enumerate(data):
+        y = 300 + 161 * i
+        hline(s, 120, 912, y)
+        text(s, 120, y + 22, 792, 60, big, 26, bold=True)
+        text(s, 120, y + 84, 792, 34, what, 13)
+        text(s, 120, y + 118, 792, 30, src, 10, "ink3")
+    for i, (tag, question, how) in enumerate(design):
+        y = (300, 433, 565)[i]
+        hline(s, 1008, 1800, y)
+        text(s, 1008, y + 21, 792, 26, tag, 9, "ink3", bold=True)
+        text(s, 1008, y + 45, 792, 40, question, 15, bold=True)
+        text(s, 1008, y + 86, 792, 60, how, 10.5, "ink2", spacing=14)
+    note_box = s.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, px(120), px(808), px(1680), px(58))
+    note_box.adjustments[0] = 0.2
+    note_box.fill.solid()
+    note_box.fill.fore_color.rgb = RGBColor.from_string(COLOR["panel"])
+    note_box.line.fill.background()
+    note_box.shadow.inherit = False
+    text(s, 142, 823, 1640, 30, "Hypotheses pre-registered; later revisions are labelled post "
+         "hoc. No data from people: the passenger’s view is their own time to change.", 11,
+         "ink2")  # fmt: skip
+    notes(s, note)
+
+
+# (builder, data-title of the HTML slide whose notes it carries)
+SLIDES = [
+    (slide_title, "Title"),
+    (slide_background, "Background"),
+    (slide_problem, "Problem"),
+    (slide_questions, "Questions"),
+    (slide_related, "Related"),
+    (slide_design, "Design"),
+    (slide_method, "Method"),
+    (slide_references, "References"),  # backup, stays last
+]
 
 
 def build(out: Path = OUT) -> Path:
     n = Numbers()
-    for gif in ("title-train.gif", "journeys.gif", "trip.gif"):
+    gifs = ("title-train.gif", "journeys.gif", "trip.gif", "related-map.gif", "design-lanes.gif")
+    for gif in gifs:
         if not (MEDIA / gif).is_file():
             raise FileNotFoundError(f"{MEDIA / gif} missing: run slides/pptx/render_gifs.py")
     prs = Presentation()
     prs.slide_width, prs.slide_height = px(1920), px(1080)
     set_theme_fonts(prs)
-    note = deck_notes()
-    for i, make in enumerate(SLIDES):
-        make(prs, n, note[i])
+    deck = deck_slides()
+    for make, title in SLIDES:
+        make(prs, n, deck.notes[title])
     register_notes_master(prs)
     prs.core_properties.title = "Can I trust my connection?"
     prs.core_properties.author = "Nikhil Shetty, Rajeshwar Rao"

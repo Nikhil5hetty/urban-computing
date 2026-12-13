@@ -37,15 +37,16 @@ HTML deck has a PDF export.
 | 0 | Title, minimal (no animation): team, course, JMCS and BeNeFri logos | 10 |
 | 1 | Background and motivation: Punctual · Everyone · Missed; "same delay, five people" animation (looping); linked sources | 45 |
 | 2 | Problem statement, full width: what the railway reports (SBB 2025, cited) vs one trip (illustration: punctual train, missed change, +30 min for me) | 25 |
-| 3 | Research questions, plain: RQ and SRQ1-3 | 15 |
-| 4 | Why Computing with Words: quantifier curves, one truth gives verdict and "why" | 60 |
-| 5 | The system: data → connections → official minimum → fuzzy truth → answer; LLM audit | 40 |
-| 6 | SRQ1: is the answer about my trip? | 50 |
-| 7 | SRQ2: at risk for whom? (flip chart by buffer) | 60 |
-| 8 | SRQ3: can I trust the chatbot? | 60 |
-| 9 | Demo (recorded clip, screenshots as fallback) | 60 |
-| 10 | Take-aways, limitations in one line, questions | 40 |
-| B | Backup for Q&A: pre-registered → revised, study design and invariants, limitations | – |
+| 3 | Research questions, plain: RQ and SRQ1-3, the app as the assistant (registered wording in the notes) | 15 |
+| 4 | Background and related work: route map, five lines of work (paper/sections/related.tex) meet at our app; "no work we found combines…" | 40 |
+| 5 | Design: the fuzzy model as a two-lane flowchart from the same data, official 3-minute rule (crisp) vs my view (encoder → engine → decoder); one number gives verdict and reason | 50 |
+| 6 | Method: data (arrivals, connections at three hubs, official minimum transfer times) and how each SRQ is tested; pre-registered, no data from people | 40 |
+| 7 | SRQ1: is the answer about my trip? | 50 |
+| 8 | SRQ2: at risk for whom? (flip chart by buffer) | 60 |
+| 9 | SRQ3: can a chatbot retell it faithfully? | 60 |
+| 10 | Demo (recorded clip, screenshots as fallback) | 60 |
+| 11 | Take-aways, limitations in one line, questions | 40 |
+| B | Backup for Q&A: references (all sources, linked), pre-registered → revised, study design and invariants, limitations | – |
 
 ## Acceptance criteria
 - [ ] `python3 slides/build_deck.py` fills `slides/deck/template.html` from

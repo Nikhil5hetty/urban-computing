@@ -37,6 +37,8 @@ ANIMATIONS = {
     "titleTrain": ("0", "title-train.gif", 2.0, False),
     "journeys": ("1", "journeys.gif", 1.5, True),
     "trip": ("2", "trip.gif", 1.5, False),
+    "map": ("4", "related-map.gif", 1.25, False),
+    "lanes": ("5", "design-lanes.gif", 1.25, False),
 }
 HOLD_MS = 600_000  # play once: last frame holds 10 min, under the 655 s GIF cap after merging
 LOOP_HOLD_MS = 3000  # loop: last frame holds this long (or deckAnim[name].hold), then restarts
@@ -80,8 +82,15 @@ async def _render(
     rect = f"document.querySelector(deckAnim.{name}.selector).getBoundingClientRect()"
     box = await js(f"(() => {{ const r = {rect}; return [r.x, r.y, r.width, r.height]; }})()")
     clip = dict(zip(("x", "y", "width", "height"), box, strict=True), scale=1)
-    # where the element sits on the 1920 x 1080 slide, for build_pptx.py
-    out.with_suffix(".json").write_text(json.dumps(dict(zip("xywh", box, strict=True))))
+    # where the element sits on the 1920 x 1080 slide, and its links (href and box), for
+    # build_pptx.py, which lays click areas over the GIF there
+    links = await js(
+        f"[...document.querySelector(deckAnim.{name}.selector).querySelectorAll('a[href]')]"
+        ".map((a) => { const r = a.getBoundingClientRect();"
+        " return {href: a.getAttribute('href'), x: r.x, y: r.y, w: r.width, h: r.height}; })"
+    )
+    place = dict(zip("xywh", box, strict=True), links=links)
+    out.with_suffix(".json").write_text(json.dumps(place))
     n = round(duration / 1000 * fps)
     frames = []
     for k in range(n + 1):
