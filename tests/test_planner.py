@@ -407,6 +407,27 @@ def test_cluster_graph_data(sc):
     assert detail_view_model(_query(), official)["verdict_math"]["cluster"] is None
 
 
+def test_fuzzy_parts_of_the_planned_verdict(sc):
+    """UC-108: Q = the core quantifier with the highest truth on 1 - p_miss (the headline's
+    'most'), R = the counted days and the period, p_miss as the verdict's; none under the
+    official yardstick."""
+    ir16 = _by_line(_search(sc, config=CONFIG))["IR16"]
+    vm = detail_view_model(_query(), ir16)
+    fp = vm["fuzzy_parts"]
+    assert fp["p_miss"] == pytest.approx(ir16.p_miss) == pytest.approx(vm["verdict_math"]["value"])
+    assert fp["q"]["share"] == pytest.approx(1 - ir16.p_miss)
+    truths = {
+        q: float(fn(np.asarray(1 - ir16.p_miss))) for q, fn in VOCAB.quantifiers["core"].items()
+    }
+    assert fp["q"]["word"] == max(truths, key=truths.get) == "most"
+    assert fp["q"]["truth"] == pytest.approx(truths["most"])
+    assert fp["q"]["label"].lower() in vm["verdict_headline"].lower()  # the headline's word
+    assert (fp["r"]["n"], fp["r"]["unit"], fp["r"]["cancelled"]) == (11, "weekdays", 1)
+    assert fp["r"]["period"].endswith("2026") and " – " in fp["r"]["period"]
+    official = _by_line(_search(sc))["IR16"]
+    assert detail_view_model(_query(), official)["fuzzy_parts"] is None
+
+
 def test_recency_weights_and_the_recently_note(sc):
     """D-040: weights halve every 28 days back from the window's end (here 5 Nov). The
     IR16's two bad days (5 and 8 Oct) are older than 4 weeks, so the last 4 weeks alone are
@@ -607,6 +628,7 @@ def test_list_view_model_matches_the_sample_shape(sc):
         "changes": "1 change",
         "lines": [{"label": "S52", "kind": "regional"}, {"label": "IR16", "kind": "long"}],
         "change_text": "Change at Bern · 10 min (official minimum 6) · planned track 4 → 6",
+        "change_at": "Bern", "change_arr": "07:29", "change_dep": "07:39",  # UC-108
         "verdict": samples.AT_RISK,
         "verdict_caption": (
             "under the official 6 min on 1 of 11 weekdays; IR16 cancelled on 1 more weekday "
@@ -614,6 +636,7 @@ def test_list_view_model_matches_the_sample_shape(sc):
         ),
     }  # fmt: skip
     assert vm["cards"][2]["changes"] == "direct" and vm["cards"][2]["change_text"] is None
+    assert vm["cards"][2]["change_arr"] is None and vm["cards"][2]["change_at"] is None
     assert vm["cards"][2]["verdict"] is None
     assert vm["cards"][2]["verdict_caption"] == (
         "direct train, no change to check; ran on 11 weekdays; RE cancelled on 1 more weekday "

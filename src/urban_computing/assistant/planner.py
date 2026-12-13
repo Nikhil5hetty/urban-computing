@@ -1116,6 +1116,48 @@ def _change_text(check: ConnectionCheck) -> str | None:
     return text + (f" · {tracks}" if tracks else "")
 
 
+def _change_times(it: Itinerary) -> dict:
+    """UC-108: {change_at, change_arr, change_dep} of a one-change trip (planned times at the
+    hub), all None for a direct trip."""
+    if len(it.legs) == 1:
+        return {"change_at": None, "change_arr": None, "change_dep": None}
+    return {"change_at": it.legs[0].to_stop, "change_arr": it.legs[0].planned_arr,
+            "change_dep": it.legs[1].planned_dep}  # fmt: skip
+
+
+def _fuzzy_parts(check: ConnectionCheck) -> dict | None:
+    """UC-108: the parts of "Q of the R days are S" behind a planned-yardstick verdict, for
+    the detail's Q / R / verdict expanders. Keys: q {share (1 - p_miss, the weighted share
+    of days that kept the planned time), word (core quantifier of the highest truth, as the
+    headline), label, truth}, r {n (counted days), unit, period ('12 Sep – 6 Dec 2026'),
+    cancelled (days left out, D-037), half_life_days (D-040; None = equal weights)},
+    p_miss. None without a planned-yardstick verdict."""
+    if not _planned(check) or check.answer is None or check.p_miss is None:
+        return None
+    if check.verdict is None:
+        return None
+    share = 1.0 - float(check.p_miss)
+    word, truth = _best_quantifier(share, _vocabulary())
+    lo, hi = _period([check])
+    n = check.change_days
+    return {
+        "q": {
+            "share": share,
+            "word": word,
+            "label": QUANTIFIER_TEXT.get(word, word),
+            "truth": float(truth),
+        },  # fmt: skip
+        "r": {
+            "n": n,
+            "unit": _counted_unit(check, n),
+            "period": f"{lo.day} {lo:%b} – {hi.day} {hi:%b %Y}",
+            "cancelled": len(check.cancelled_days),
+            "half_life_days": check.half_life_days,
+        },  # fmt: skip
+        "p_miss": float(check.p_miss),
+    }
+
+
 def _stops(query: PlannerQuery, checks: list[ConnectionCheck]) -> tuple[str, str]:
     """Resolved origin / destination names (from the itineraries), else as typed."""
     if checks:
@@ -1132,7 +1174,9 @@ def list_view_model(query: PlannerQuery, checks: list[ConnectionCheck]) -> dict:
     """The connection list. Keys:
     header (str), day_note (str), empty_note (str | None), footer (str),
     cards: list of {key, dep, arr, duration, changes, lines: [{label, kind}],
-    change_text (str | None), verdict: {word, label, color} | None, verdict_caption (str)}.
+    change_text (str | None), change_at / change_arr / change_dep (hub, planned arrival and
+    departure there, HH:MM; None for a direct trip; UC-108: places the change on the card's
+    time line), verdict: {word, label, color} | None, verdict_caption (str)}.
     kind: "regional" (S, R, RE, ...) | "long" (IC, IR, EC, ICE, ...). Every number shown is a
     field of the ConnectionCheck (faithfulness test as render.answer_view_model)."""
     origin, destination = _stops(query, checks)
@@ -1150,6 +1194,7 @@ def list_view_model(query: PlannerQuery, checks: list[ConnectionCheck]) -> dict:
             "changes": _changes(c.itinerary),
             "lines": [_line(leg) for leg in c.itinerary.legs],
             "change_text": _change_text(c),
+            **_change_times(c.itinerary),
             "verdict": _verdict(c),
             "verdict_caption": _caption(c),
         }
@@ -1706,7 +1751,8 @@ def detail_view_model(query: PlannerQuery, check: ConnectionCheck) -> dict:
     why: list of explanation entries (render.answer_view_model style),
     days: list of {day, status, slack, delay, caught}, footer,
     verdict_math: {title, share_text, rows: [{label, count_text, share, tone, chosen}],
-      note, input, value} | None (UC-093: memberships of the share in the decision sets).
+      note, input, value} | None (UC-093: memberships of the share in the decision sets),
+    fuzzy_parts: see `_fuzzy_parts` | None (UC-108: Q, R and p_miss for the expanders).
     share is in [0, 1]. Every number shown is a field of the ConnectionCheck (or the
     membership of one in a decision set)."""
     it = check.itinerary
@@ -1737,4 +1783,5 @@ def detail_view_model(query: PlannerQuery, check: ConnectionCheck) -> dict:
         "days": [] if trip is None else _day_rows(check, trip["days"]),
         "footer": _footer([check]),
         "verdict_math": _verdict_math(check),
+        "fuzzy_parts": _fuzzy_parts(check),
     }

@@ -251,7 +251,7 @@ def test_no_verdict_card_is_grey_with_its_caption(monkeypatch):
     _patch(monkeypatch, Fakes(cards=[samples.no_verdict_card()]))
     at = _run(monkeypatch, _app_data())
     card = next(m.value for m in at.markdown if 'class="tp tp-conn"' in m.value)
-    assert 'background:#ECECEA;color:#3F4145">No verdict</span>' in card
+    assert 'background:#ECEDEF;color:#4A4A4A">No verdict</span>' in card
     assert "only 3 Saturdays of history (minimum 10)" in card
     st.cache_resource.clear()
 
@@ -296,11 +296,24 @@ def _assert_detail(at, fakes) -> None:
     for r in wi["rows"]:
         assert f'<th scope="row">{r["label"]}</th><td class="tp-wi-n">{r["often_text"]}</td>' in md
         assert r["count_text"] in md
-    assert "width:60.0%;background:#1F4FA8" in md
+    assert "width:60.0%;background:#04378B" in md
     assert vm["arrival"]["text"] in md and vm["arrival"]["note"] in md
     assert vm["why"][0]["sentence"] in md
     assert "Measured share, based on 20 observations." in [c.value for c in at.caption]
-    assert [e.label for e in at.expander] == ["How is this verdict computed?", "Day by day"]
+    # UC-108: the answer at the change; every explanation in a closed "How we know" card
+    assert f'<div class="tp-change-said">{escape(vm["verdict_headline"])}</div>' in md
+    assert tv.KNOW_TITLE in md
+    assert [e.label for e in at.expander] == tv.know_items(vm) == [
+        "S · Each day at the change: kept or lost the planned time",
+        "Q · How many days: “most”",
+        "R · Which days count",
+        "Verdict · from the share of lost days to safe, at risk or risky",
+        vm["change_time"]["title"], vm["what_if"]["title"], vm["arrival"]["title"],
+        "Why · the sentences and their evidence",
+        "Day by day",
+    ]  # fmt: skip
+    assert not any(e.proto.expanded for e in at.expander)  # all closed
+    assert "R = the 20 counted weekdays from 1 Oct – 31 Oct 2026" in md
     math_ = vm["verdict_math"]  # UC-093: share, memberships, rule and the fuzzy-words link
     assert math_["share_text"] in md and math_["note"] in md
     assert "Safe ← verdict" in md and "membership 1.00" in md
@@ -316,10 +329,23 @@ def _assert_detail(at, fakes) -> None:
 
 
 def test_picking_a_card_opens_the_detail_and_back_returns(monkeypatch, fakes):
+    from app import words_view
+
+    marks = []
+    figure = words_view.figure
+    monkeypatch.setattr(
+        words_view,
+        "figure",
+        lambda panel, marker=None, marker_label=None: (
+            marks.append((panel["key"], marker, marker_label))
+            or figure(panel, marker, marker_label)
+        ),
+    )
     at = _run(monkeypatch, _app_data())
     _ok(at.button(key="trip_pick_0").click().run())
     assert _qp(at)["pick"] == CARDS[0]["key"]
     _assert_detail(at, fakes)
+    assert marks == [("q_core", 1.0, "your share = 1.00"), ("d_verdict", 0.0, "your p_miss = 0.00")]
     _ok(at.button(key="trip_back").click().run())
     p = _qp(at)
     assert "pick" not in p and (p["from"], p["time"]) == ("Bumpliz Nord", "07:15")
@@ -344,9 +370,10 @@ def test_unknown_pick_shows_the_list_with_a_note(monkeypatch, fakes):
 def test_detail_without_verdict_shows_the_reason(monkeypatch, fakes):
     vm = samples.detail_vm()
     vm.update(verdict=None, plan_b_line=None, no_verdict_reason="only 3 Saturdays of history")
-    html = tv.verdict_card_html(vm)
-    assert ">No verdict</span>" in html and "only 3 Saturdays of history" in html
-    assert "Plan B" not in html
+    html = tv.detail_html(vm)
+    assert ">No verdict</span>" in tv.header_html(vm)
+    assert '<div class="tp-change-said">only 3 Saturdays of history</div>' in tv.change_box_html(vm)
+    assert "Plan B" not in html and vm["verdict_headline"] not in html
 
 
 # ------------------------------------------------------------------ notes and errors
@@ -452,12 +479,30 @@ def test_the_view_shows_only_numbers_of_the_view_model():
         assert n in source, n
 
 
-def test_direct_trip_detail_has_one_column():
+def test_direct_trip_detail_has_the_headline_in_the_header():
     vm = samples.detail_vm()
-    vm.update(change_time=None, what_if=None, arrival=None, change_box=None)
+    vm.update(change_time=None, what_if=None, arrival=None, change_box=None,
+              verdict_headline="No change on this trip. The RE ran on 11 weekdays.")  # fmt: skip
     vm["timeline"] = [vm["timeline"][0], vm["timeline"][-1]]
     html = tv.detail_html(vm)
-    assert 'class="tp-grid tp-grid-one"' in html and "tp-change" not in html
+    assert "tp-change" not in html
+    assert f'<div class="tp-planb">{vm["verdict_headline"]}</div>' in tv.header_html(vm)
+
+
+def test_change_sits_on_the_time_line_in_proportion():
+    """UC-108: Bern Bümpliz Nord 07:19 → Bern 07:26, change, 07:36 → Zürich HB 08:54: the
+    change comes early (about 7 % and 18 % of the trip), not in the middle."""
+    f1, f2 = tv.leg_fractions("07:19", "07:26", "07:36", "08:54")
+    assert (round(f1, 3), round(f2, 3)) == (round(7 / 95, 3), round(17 / 95, 3))
+    assert tv.leg_fractions("23:40", "23:55", "00:05", "00:40") == (0.25, 25 / 60)  # midnight
+    assert tv.leg_fractions("07:00", "07:00", "07:00", "07:00") == (0.5, 0.5)
+    html = tv.card_html(CARDS[0])
+    mid = 100 * (7 + 17) / 2 / 95
+    assert f'class="tp-xdot" style="left:{mid:.1f}%"' in html
+    assert f'class="tp-leg" style="left:0;width:{100 * 7 / 95:.1f}%"' in html
+    assert f'class="tp-xname" style="left:{mid:.1f}%">Bern</span>' in html
+    direct = {**CARDS[0], "change_text": None, "change_arr": None, "change_dep": None}
+    assert "tp-split" not in tv.card_html(direct) and "tp-xdot" not in tv.card_html(direct)
 
 
 def _luminance(hex_color: str) -> float:

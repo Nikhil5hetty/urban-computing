@@ -17,7 +17,7 @@ import numpy as np  # noqa: E402
 import streamlit as st  # noqa: E402
 from matplotlib.figure import Figure  # noqa: E402
 
-INK, MUTED, GRID = "#1B1B1B", "#5C5F66", "#E4E4E4"
+INK, MUTED, GRID = "#212121", "#5A5A5A", "#E4E4E4"
 ZONE = {  # colour (Okabe-Ito), marker, background tint, label
     "kept": ("#009E73", "o", "#E6F4EF", "kept the planned time"),
     "partly": ("#E69F00", "^", "#FCF1DC", "partly lost"),

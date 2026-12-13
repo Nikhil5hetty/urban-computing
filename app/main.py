@@ -3,6 +3,10 @@
     uv run streamlit run app/main.py                 # processed data (data/processed)
     uv run streamlit run app/main.py -- --sample     # synthetic fixture
 
+The switcher shows three tabs (UC-108, D-044): Strict vs fuzzy punctuality (?view=explore,
+the default), Strict vs fuzzy connection (?view=trip) and About (?view=about). The views
+answer, official, chatbot and words stay reachable by link.
+
 Query parameters preset a question and the view, e.g.
     ?hub=Olten&arr_line=S3&time_band=midday&day=all&margin=4&view=answer
 The "Exact trip" view (?view=trip, app/trip_view.py, D-036) is a journey planner: From, To,
@@ -24,7 +28,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from app import chrome, explore_view, trip_view, words_view  # noqa: E402
+from app import about_view, chrome, explore_view, trip_view, words_view  # noqa: E402
 from app.data import (  # noqa: E402
     AppData,
     app_config,
@@ -42,14 +46,19 @@ from urban_computing.assistant.engine import (  # noqa: E402
 from urban_computing.assistant.render import answer_view_model, chatbot_view_model  # noqa: E402
 from urban_computing.assistant.transfer import cell_minimum  # noqa: E402
 
-VIEWS = {
+VIEWS = {  # every view; the switcher shows TABS only (UC-108, D-044)
+    "explore": "Strict vs fuzzy punctuality",
+    "trip": "Strict vs fuzzy connection",
+    "about": "About",
     "answer": "Answer",
     "official": "Official view",
     "chatbot": "Chatbot view",
-    "trip": "Exact trip",
-    "explore": "Strict vs fuzzy punctuality",
     "words": "Fuzzy words",
 }
+# SRQ1 (punctuality: is the answer about my trip?) and SRQ2 (connection: at risk for whom?)
+# plus About. The other views stay reachable by link (?view=words is linked from both pages;
+# the paper's figures and backup slides use answer / official / chatbot).
+TABS = ("explore", "trip", "about")
 DAYS = {
     "all": "All days",
     "weekday": "Weekdays",
@@ -82,7 +91,7 @@ def _pick(label: str, options: list[str], value: str | None, fmt=str, key: str |
 
 BADGE_WORD = {"green": "safe", "orange": "at_risk", "red": "risky"}  # same pills as Exact trip
 CARD_CSS = """<style>
-[class*="st-key-ans_"] { background: #FFFFFF; border: 1px solid #E4E4DF; border-radius: 14px;
+[class*="st-key-ans_"] { background: #FFFFFF; border: 1px solid #DCDCDC; border-radius: 14px;
   padding: 16px 18px;
   box-shadow: 0 1px 2px rgba(23,24,26,.05), 0 4px 14px rgba(23,24,26,.05); }
 [class*="st-key-ans_"] h3 { padding-top: 0; }
@@ -247,24 +256,29 @@ def main() -> None:
     args = _args()
     st.set_page_config(page_title=chrome.APP_NAME, layout="wide")
     st.markdown(chrome.CSS + CARD_CSS, unsafe_allow_html=True)
-    view = _param("view", "answer")
-    keys = list(VIEWS)
+    view = _param("view", TABS[0])
+    view = view if view in VIEWS else TABS[0]
+    keys = list(TABS)
     with st.container(key=chrome.NAV_KEY):  # app bar + view tabs (UC-098)
         st.markdown(chrome.bar_html(), unsafe_allow_html=True)
         choice = st.radio(
             "View",
             keys,
-            index=keys.index(view) if view in keys else 0,
+            index=keys.index(view) if view in keys else None,  # a linked view: no tab lit
             format_func=VIEWS.get,
             horizontal=True,
             label_visibility="collapsed",
         )
+    choice = choice or view
     head = st.container()  # the title depends on the view (the journey planner has its own)
     if updated_since_last_check():  # UC-101: new days or a new timetable from app_update.py
         st.cache_resource.clear()
     data = _data(args.sample)
     if data.sample:
         st.warning("Synthetic sample data (test fixture), not real measurements.")
+    if choice == "about":  # the seminar, the two views, the team and contact (UC-108)
+        about_view.render(data)
+        return
     if choice not in ("trip", "words", "explore"):  # those views have their own heading
         head.title("Is my connection reliable?")
     if choice == "trip":  # journey planner with its own search card and heading (D-036, UC-091)

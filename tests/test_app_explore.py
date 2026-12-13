@@ -58,7 +58,8 @@ def _text(at) -> str:
 
 def test_view_is_listed_and_starts_between_two_stations(monkeypatch):
     at = _run(monkeypatch)
-    assert "Strict vs fuzzy punctuality" in at.radio[0].options
+    assert at.radio[0].options == ["Strict vs fuzzy punctuality", "Strict vs fuzzy connection",
+                                   "About"]  # UC-108: the three tabs  # fmt: skip
     assert at.title[0].value == "Strict vs fuzzy punctuality statistics"
     assert at.radio[1].value == "od"
     assert "reporting.sbb.ch/puenktlichkeit" in _text(at)  # the official figure is cited
@@ -120,3 +121,24 @@ def test_a_chosen_line_is_drawn_as_a_route(monkeypatch):
     at = _run(monkeypatch, data=_od_arrivals(), mode="explore", line="SBB/R/R9")
     spec = at.get("deck_gl_json_chart")[0].proto.json
     assert '"@@type": "PathLayer"' in spec and "navy line" in " ".join(m.value for m in at.markdown)
+
+
+def test_hidden_views_stay_reachable_by_link(monkeypatch):
+    """UC-108 (D-044): the switcher shows three tabs; ?view=words still renders, no tab lit."""
+    at = _run(monkeypatch, view="words")
+    assert at.radio[0].value is None
+    assert at.title[0].value == "How the assistant's words work"
+
+
+def test_about_page(monkeypatch):
+    at = _run(monkeypatch, view="about")
+    page = " ".join(m.value for m in at.markdown)
+    from app import about_view
+
+    for name, mail in about_view.TEAM:
+        assert name in page and f'href="mailto:{mail}"' in page
+    assert "Seminar Urban Computing" in page and "Human-IST" in page
+    assert "?view=explore" in page and "?view=trip" in page and "?view=words" in page
+    f = about_view.facts(CONFIG)
+    assert f"β = {CONFIG['mining']['beta']:g}" in page
+    assert f"{f['weeks']} weeks" in page and ", ".join(CONFIG["connections"]["hubs"][:-1]) in page
