@@ -1,7 +1,7 @@
 ---
 id: UC-106
 title: "AGENTS.md: current state of the study and the app (13 weeks, two timetables, Exact trip rules)"
-epic: infra
+epic: setup
 milestone: M4
 status: done
 owner: nikhil

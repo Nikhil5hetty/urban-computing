@@ -42,7 +42,9 @@ Recent decisions changed what the study and the app run on. Accepted decisions i
   not October any more. `config/study.yaml data.period`; halves 12 Sep – 27 Oct and 28 Oct –
   11 Dec. Hypotheses, thresholds, vocabulary and seeds are unchanged. The pre-registered
   October results are kept as a check in `results_october/` and
-  `paper/tables/october_check.tex`. `make data-download` reads the period from the config
+  `paper/tables/october_check.tex` (both generated, gitignored). Batch K (13 Dec 2026): I1–I6
+  pass; 13 of 14 verdicts as in October, H2b *not supported* on 13 weeks (it was supported on
+  October). `make data-download` reads the period from the config
   (`scripts/study_period.py`). Tests that need the October period use
   `tests/factories.py: preregistered_period()`.
 - **App data window: its own 13 weeks** (D-040, UC-099), built into `data/app/` (gitignored)
