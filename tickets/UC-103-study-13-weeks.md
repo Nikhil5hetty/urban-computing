@@ -3,7 +3,7 @@ id: UC-103
 title: "The study on 13 weeks (12 Sep - 11 Dec 2026): data, questions, LLM runs, evaluation, paper"
 epic: evaluation
 milestone: M4
-status: in-progress
+status: done
 owner: nikhil
 estimate_h: 6
 depends_on: [UC-101]
@@ -36,7 +36,22 @@ The October results stay as the pre-registered check in the paper.
   new results.
 
 ## Acceptance criteria
-- [ ] `make check` green; tests that check the period filter or recorded October texts pin
+- [x] `make check` green; tests that check the period filter or recorded October texts pin
   October explicitly (`tests/factories.preregistered_period`)
-- [ ] Batch K: I1-I6 pass; H1a-H33 on 13 weeks; October check table in the paper
-- [ ] The paper compiles; every number from results.json (I6)
+- [x] Batch K: I1-I6 pass; H1a-H33 on 13 weeks; October check table in the paper
+- [x] The paper compiles; every number from results.json (I6)
+
+## Result (batch K, 13 Dec 2026)
+13 of 14 verdicts as in October. H2b (flips concentrate on short margins) is *not supported*
+on 13 weeks: +0.07, Fisher p = 0.145 (October +0.12, p = 0.015, supported). All other
+hypotheses keep their verdict. See `paper/tables/october_check.tex` (generated).
+
+The sample-run snapshots (`tests/fixtures/regression/sample_before_d033.json`,
+`tests/test_srq1_h11.py`) and the question-file pins changed only because the committed
+question files were drawn again; with the October files of 4d049ed every one of them still
+passes (code unchanged).
+
+## Open
+- `paper/sections/prototype.tex` example and the app screenshots predate the 13 weeks;
+  on 13 weeks the IR35 at Bern (evening peak, 4 min) is *risky*, official *at risk*
+  (TODO(verify) in the file).

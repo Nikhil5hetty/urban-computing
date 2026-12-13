@@ -77,15 +77,19 @@ fewer than twenty connections matched. The verdict is \emph{\HtwoaVerdict}.
 
 \emph{H2b} asks whether the flips concentrate on short margins. The difference between the
 flip rates for margins of at most four and at least six minutes is \HtwobPoint{} (Fisher
-exact test, $p$ \HtwobP), and the verdict is \emph{\HtwobVerdict}. For a passenger, a flip
+exact test, $p$ \HtwobP), and the verdict is \emph{\HtwobVerdict}. This is the one verdict
+that differs from the pre-registered October data, where the difference was \OctHtwobPoint{}
+and the verdict \emph{\OctHtwobVerdict} (Table~\ref{tab:october-check}): over thirteen weeks,
+flips are only slightly more frequent with short margins than with long ones, and the
+difference is not significant. For a passenger, a flip
 means that the official figure and their own situation give different advice: a train that
 is punctual by the official rule can still be too late for a short change, and a train that
-is officially late can still be fine for a long one. For example, a passenger who arrives at Bern on the IR35 in the evening peak
+is officially late can still be fine for a long one. For example, a passenger who arrives at Bern by train in the evening peak
 and has four minutes to change is told by the official view that the trip is safe, because
-few IR35 arrivals are three or more minutes late. The perception-aware view says
+few trains arriving there are three or more minutes late. The perception-aware view says
 \emph{at risk}, and its explanation reads ``With 4 minutes to change, few of your
 connections at Bern are missed'': few is not none, and for a short change those few misses
-matter. The opposite flip also occurs: on the S20 into Olten on Friday nights the official
+matter. The opposite flip also occurs: for trains into Olten on Friday nights the official
 view says \emph{at risk}, while a passenger with ten minutes to change is \emph{safe}.
 
 \subsubsection{Post hoc: where does \emph{missed} begin?}
@@ -159,8 +163,9 @@ our fuzzy checker disagree on \HthreecNDisagreements{} of \HthreecNCompared{} co
 claims, a share of \HthreecPointPct{} (\CILevel{} Wilson interval \HthreecCIPct). In
 \HthreecCrispFalseFuzzyTrue{} cases the crisp checker calls a claim false that the fuzzy
 checker accepts, and in \HthreecCrispTrueFuzzyFalse{} cases the reverse. The verdict is
-\emph{\HthreecVerdict}. For example, in a sampled answer without grounding, the model claimed that
-\emph{most} transfers at Olten from the S20 on Monday evenings, with three minutes to change,
-\emph{are comfortable}. The crisp checker accepts the claim, because more than half of the
-observed connections are comfortable. The fuzzy checker gives it a truth just below one
-half, because that share is more than half but not clearly \emph{most} in our vocabulary.
+\emph{\HthreecVerdict}. For example, in a sampled answer with grounding, asked about the S16 into
+Zürich HB in the weekday morning peak, the model claimed that \emph{most} arrivals at Zürich HB
+\emph{are on time}. The crisp checker accepts the claim, because far more than half of the
+observed arrivals are on time by its sharp definition. The fuzzy checker gives it a truth just below one
+half, because many of those arrivals are on time only to a degree: counted with the fuzzy word,
+the share is about two thirds, which is not clearly \emph{most} in our vocabulary.
