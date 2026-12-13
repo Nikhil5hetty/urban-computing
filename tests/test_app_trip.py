@@ -1,18 +1,19 @@
-"""UC-089 (D-035): the "Exact trip" view of the Streamlit app.
+"""UC-091 (D-036): the "Exact trip" view of the Streamlit app as a journey planner.
 
-AppTest runs app/main.py with `?view=trip` on the exact-trip scenario of
-`tests/factories.exact_trip_scenario()` (AppData monkeypatched into `app.data.load`). The
-finder / replay (UC-087, `assistant/itinerary.py`) and the verdict / view model (UC-088,
-`assistant/trip_answer.py`) are soft dependencies: they are replaced with `monkeypatch` by
-hand-built stand-ins with the scenario's values, so these tests do not depend on their
-bodies (AGENTS.md §5.2) and stay valid once they merge. The view itself computes no number;
-it shows what the (stand-in) view model returns.
+AppTest runs app/main.py with `?view=trip&from=…&to=…&date=…&time=…` on the exact-trip
+scenario of `tests/factories.exact_trip_scenario()` (AppData monkeypatched into
+`app.data.load`). The planner backend (UC-090, `assistant/planner.py`) is a soft dependency:
+`planner.search / list_view_model / detail_view_model` are replaced with `monkeypatch` by
+stand-ins that return the sample view models of `tests/planner_samples.py` (real October
+2026 values), so these tests do not depend on the backend's bodies (AGENTS.md §5.2) and stay
+valid once it merges. The view computes no number; it lays out what the view models hold.
 """
 
 from __future__ import annotations
 
+import re
 import sys
-from datetime import date
+from datetime import date, datetime, time, timedelta
 from pathlib import Path
 
 import pandas as pd
@@ -20,186 +21,77 @@ import pytest
 import yaml
 
 from tests import factories as f
+from tests import planner_samples as samples
 
 AppTest = pytest.importorskip("streamlit.testing.v1").AppTest
 st = pytest.importorskip("streamlit")
 
 import app.data as app_data  # noqa: E402
-from app import trip_view  # noqa: E402
-from urban_computing.assistant import itinerary as itin  # noqa: E402
-from urban_computing.assistant import trip_answer as ta  # noqa: E402
-from urban_computing.assistant.contract import Explanation, Provenance  # noqa: E402
-from urban_computing.assistant.render import (  # noqa: E402
-    DECISION_COLOR,
-    DECISION_LABEL,
-    truth_badge,
-    truth_bar_html,
-)
+from app import trip_view as tv  # noqa: E402
+from urban_computing.assistant import planner  # noqa: E402
 from urban_computing.assistant.transfer import with_official  # noqa: E402
-from urban_computing.assistant.trip_contract import (  # noqa: E402
-    DayReplay,
-    Itinerary,
-    Leg,
-    PlanB,
-    TrackInfo,
-    TripAnswer,
-    itinerary_key,
-)
+from urban_computing.assistant.trip_contract import Itinerary, Leg, itinerary_key  # noqa: E402
 from urban_computing.fuzzy.vocabulary import load_vocabulary  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT / "app" / "main.py"
-BASE = {"view": "trip", "from": "Bumpliz Nord", "to": "Zürich HB", "change": "Bern",
-        "day": "weekday", "dep_from": "07:00", "dep_to": "08:00"}  # fmt: skip
-PLAN_B = "If you miss the IC1, the IR16 leaves 5 min later, arrives 08:54, +26 min."
-TRACKS = "Planned track: arrive on 4, depart from 7 (planned; the actual platform may differ)."
-EVIDENCE = "holds over 95 % range 60–90 %"
-SKIPPED = "2 days skipped: 1 not planned by the timetable, 1 with another timetable."
+TRAVEL = date.today() + timedelta(days=7)  # always today or later
+BASE = {"view": "trip", "from": "Bumpliz Nord", "to": "Zürich HB",
+        "date": TRAVEL.isoformat(), "time": "07:15"}  # fmt: skip
+CARDS = samples.list_vm()["cards"]
 
 
-# ------------------------------------------------------------------ scenario stand-ins
-
-S52 = Leg(line="S52", train_no="15201", from_stop="Bern Bümpliz Nord", to_stop="Bern",
-          planned_dep="07:20", planned_arr="07:29")  # fmt: skip
-IC1 = Leg(line="IC1", train_no="701", from_stop="Bern", to_stop="Zürich HB",
-          planned_dep="07:34", planned_arr="08:28")  # fmt: skip
-IR16 = Leg(line="IR16", train_no="2001", from_stop="Bern", to_stop="Zürich HB",
-           planned_dep="07:39", planned_arr="08:54")  # fmt: skip
+# ------------------------------------------------------------------ planner stand-ins
 
 
-def _itinerary(leg2: Leg, n_days: int) -> Itinerary:
-    gap = float(int(leg2.planned_dep[3:]) - 29)  # minutes after 07:29, same hour
-    return Itinerary(key=itinerary_key([S52, leg2]), legs=[S52, leg2], change_at="Bern",
-                     planned_change_min=gap, required_min=f.TRIP_MIN_TRANSFER_BERN,
-                     offered=gap >= f.TRIP_MIN_TRANSFER_BERN, planned_arrival=leg2.planned_arr,
-                     n_days=n_days)  # fmt: skip
-
-
-IT_IC1 = _itinerary(IC1, 6)  # planned change 5 min < 6: not offered
-IT_IR16 = _itinerary(IR16, 4)  # 10 min: offered; Thu not planned, 12 Oct other timetable
-
-
-def _days(it: Itinerary, required: float) -> list[DayReplay]:
-    """Scenario days (factories.TRIP_DAYS, weekdays) as UC-087 would replay them."""
-    out = []
-    for day in f.TRIP_DAYS:
-        if day.weekday() >= 5:
-            continue
-        feeder = f.TRIP_FEEDER_DELAY.get(day, 0.0)
-        line = it.legs[1].line
-        if line == "IR16" and day == f.TRIP_THU:
-            out.append(DayReplay(operating_day=day, status="not_planned"))
-            continue
-        if line == "IR16" and day == f.TRIP_CHANGED:
-            out.append(DayReplay(operating_day=day, status="timetable_changed"))
-            continue
-        actual = it.planned_change_min - feeder
-        slack = actual - required
-        if slack >= 0:
-            delay = f.TRIP_ZH_DELAY[line].get(day, 0.0)
-            out.append(DayReplay(operating_day=day, status="made", required_min=required,
-                                 actual_change_min=actual, slack_min=slack, caught=it.legs[1],
-                                 arrival_delay_min=delay))  # fmt: skip
-        else:
-            delay = 26.0 + f.TRIP_ZH_DELAY["IR16"].get(day, 0.0)
-            out.append(DayReplay(operating_day=day, status="missed_plan_b", required_min=required,
-                                 actual_change_min=actual, slack_min=slack, caught=IR16,
-                                 arrival_delay_min=delay, plan_b_source="connections"))  # fmt: skip
-    return out
+def _check(card: dict) -> planner.ConnectionCheck:
+    """A ConnectionCheck whose itinerary key is the sample card's key."""
+    stops = ["Bern Bümpliz Nord", "Bern", "Zürich HB"]
+    legs = []
+    for i, part in enumerate(card["key"].split(" | ")):
+        m = re.fullmatch(r"(\w+)#(\d+) (\d\d:\d\d)>(\d\d:\d\d)", part)
+        legs.append(Leg(line=m[1], train_no=m[2], from_stop=stops[i], to_stop=stops[i + 1],
+                        planned_dep=m[3], planned_arr=m[4]))  # fmt: skip
+    gap = (
+        (int(legs[1].planned_dep[:2]) - int(legs[0].planned_arr[:2])) * 60
+        + int(legs[1].planned_dep[3:])
+        - int(legs[0].planned_arr[3:])
+    )
+    it = Itinerary(key=itinerary_key(legs), legs=legs, change_at="Bern",
+                   planned_change_min=float(gap), required_min=6.0, offered=True,
+                   planned_arrival=legs[1].planned_arr, n_days=20)  # fmt: skip
+    return planner.ConnectionCheck(itinerary=it, day_type="weekday", change_days=20,
+                                   change_made=20, change_missed=0)  # fmt: skip
 
 
 class Fakes:
-    """Stand-ins for the UC-087 / UC-088 functions; records the calls."""
+    """Stand-ins for planner.search / list_view_model / detail_view_model; records calls."""
 
-    def __init__(self) -> None:
+    def __init__(self, cards: list[dict] | None = None, empty_note: str | None = None):
+        self.cards = CARDS if cards is None else cards
+        self.empty_note = empty_note
         self.calls: dict[str, list] = {}
 
     def _log(self, fn: str, **kw) -> None:
         self.calls.setdefault(fn, []).append(kw)
 
-    def find_stop(self, name, arrivals):
-        self._log("find_stop", name=name)
-        names = {"bumpliz nord": "Bern Bümpliz Nord", "zürich hb": "Zürich HB"}
-        if name.lower() not in names:
-            raise ValueError(f"no stop matches {name!r}")
-        return names[name.lower()]
+    def search(self, query, arrivals, connections, vocab, config, hub_trips=None, tracks=None):
+        self._log("search", query=query, connections=connections, vocab=vocab, config=config,
+                  hub_trips=hub_trips, tracks=tracks)  # fmt: skip
+        if query.origin == "Nowhere":
+            raise ValueError("no stop matches 'Nowhere'")
+        return [_check(c) for c in self.cards]
 
-    def find_itineraries(self, question, arrivals, connections, config):
-        self._log("find_itineraries", question=question, connections=connections)
-        return [IT_IC1, IT_IR16]
+    def list_view_model(self, query, checks):
+        self._log("list_view_model", query=query, checks=checks)
+        vm = samples.list_vm()
+        vm["cards"] = list(self.cards)
+        vm["empty_note"] = self.empty_note
+        return vm
 
-    def replay(self, itinerary, question, arrivals, connections, config, hub_trips=None):
-        self._log("replay", question=question, hub_trips=hub_trips)
-        return _days(itinerary, question.my_change_min or itinerary.required_min)
-
-    def plan_b(self, itinerary, question, arrivals, connections, config, tracks=None):
-        self._log("plan_b", tracks=tracks)
-        if itinerary.legs[1].line != "IC1":
-            return None
-        return PlanB(leg=IR16, wait_min=5.0, extra_min=26.0, planned_track="6", n_days=4)
-
-    def planned_tracks(self, itinerary, days, tracks):
-        self._log("planned_tracks")
-        dep = {"IC1": "7", "IR16": "6"}[itinerary.legs[1].line]
-        return TrackInfo(hub="Bern", arrival_track="4", departure_track=dep, n_days=len(days))
-
-    def trip_answer(self, question, itinerary, days, vocab, config, plan_b=None, tracks=None):
-        self._log("trip_answer", question=question)
-        risky = itinerary.legs[1].line == "IC1"
-        why = Explanation(sentence="On most of your weekdays you arrive on time.",
-                          quantifier="most", summarizer="on_time", truth=0.8, n=5)  # fmt: skip
-        return TripAnswer(
-            question=question, itinerary=itinerary, decision="risky" if risky else "safe",
-            explanations=[why], days=days, plan_b=plan_b, tracks=tracks,
-            judged_against="own" if question.my_change_min else "official",
-            provenance=Provenance(period="2026-10-01..2026-10-31", config_hash="test"),
-        )  # fmt: skip
-
-    def trip_view_model(self, ans):
-        self._log("trip_view_model")
-        e = ans.explanations[0]
-        counts = ans.status_counts()
-        skipped = sum(v for k, v in counts.items() if k not in ("made", "missed_plan_b"))
-        return {
-            "question": "Bern Bümpliz Nord → Bern → Zürich HB, weekdays, leaving 07:00–08:00",
-            "itinerary": [f"{g.line} {g.planned_dep} → {g.to_stop}" for g in ans.itinerary.legs],
-            "offered_note": None if ans.itinerary.offered else "The timetable does not offer it.",
-            "decision": {
-                "word": ans.decision,
-                "label": DECISION_LABEL[ans.decision],
-                "color": DECISION_COLOR[ans.decision],
-            },
-            "explanations": [
-                {
-                    "sentence": e.sentence,
-                    "truth": f"{e.truth:.2f}",
-                    "truth_value": e.truth,
-                    "badge": truth_badge(e.truth),
-                    "bar": e.truth,
-                    "bar_html": truth_bar_html(e.truth, truth_badge(e.truth)),
-                    "coverage": None,
-                    "n": e.n,
-                    "n_text": f"based on {e.n} observations",
-                    "evidence_text": None,
-                    "evidence_caption": f"based on {e.n} observations, {EVIDENCE}",
-                }
-            ],
-            "plan_b_text": PLAN_B if ans.plan_b else None,
-            "tracks_text": TRACKS if ans.tracks else None,
-            "days": [
-                {
-                    "day": d.operating_day.isoformat(),
-                    "status": d.status,
-                    "slack": d.slack_min,
-                    "delay": d.arrival_delay_min,
-                    "caught": d.caught.line if d.caught else None,
-                }
-                for d in ans.days
-            ],
-            "skipped_note": SKIPPED if skipped else None,
-            "period": ans.provenance.period,
-            "footer": "Data: opentransportdata.swiss (Ist-Daten, Oct 2026)",
-        }
+    def detail_view_model(self, query, check):
+        self._log("detail_view_model", query=query, check=check)
+        return samples.detail_vm()
 
 
 def _app_data(tables: bool = True, official: bool = True) -> app_data.AppData:
@@ -218,176 +110,411 @@ def _app_data(tables: bool = True, official: bool = True) -> app_data.AppData:
     return data
 
 
+def _patch(monkeypatch, fk: Fakes) -> Fakes:
+    for name in ("search", "list_view_model", "detail_view_model"):
+        monkeypatch.setattr(planner, name, getattr(fk, name))
+    return fk
+
+
 @pytest.fixture
 def fakes(monkeypatch):
-    fk = Fakes()
-    for name in ("find_stop", "find_itineraries", "replay", "plan_b", "planned_tracks"):
-        monkeypatch.setattr(itin, name, getattr(fk, name))
-    for name in ("trip_answer", "trip_view_model"):
-        monkeypatch.setattr(ta, name, getattr(fk, name))
     st.cache_resource.clear()
-    yield fk
+    yield _patch(monkeypatch, Fakes())
     st.cache_resource.clear()
 
 
-def _run(monkeypatch, data: app_data.AppData, **params):
+def _app(monkeypatch, data: app_data.AppData, **params):
     monkeypatch.setattr(app_data, "load", lambda sample, root=ROOT: data)
     monkeypatch.setattr(sys, "argv", [str(APP)])
     at = AppTest.from_file(str(APP), default_timeout=120)
     for key, value in {**BASE, **params}.items():
-        at.query_params[key] = value
+        if value is not None:
+            at.query_params[key] = value
+    return at
+
+
+def _run(monkeypatch, data: app_data.AppData, **params):
+    at = _app(monkeypatch, data, **params)
     at.run()
     assert not at.exception, [e.value for e in at.exception]
     return at
 
 
-def _texts(at) -> dict[str, list[str]]:
-    return {
-        "caption": [c.value for c in at.caption],
-        "markdown": [m.value for m in at.markdown],
-        "warning": [w.value for w in at.warning],
-        "error": [e.value for e in at.error],
-        "info": [i.value for i in at.info],
-        "text": [m.value for m in at.markdown] + [c.value for c in at.caption],
-    }
+def _ok(at):
+    assert not at.exception, [e.value for e in at.exception]
+    return at
 
 
-# ------------------------------------------------------------------ AppTest
+def _md(at) -> str:
+    return "\n".join(m.value for m in at.markdown)
 
 
-def test_ic1_with_own_change_time_is_risky_with_plan_b(monkeypatch, fakes):
+def _qp(at) -> dict:
+    return {k: at.query_params[k] for k in at.query_params}
+
+
+def _first(value):
+    return value[0] if isinstance(value, list) else value
+
+
+# ------------------------------------------------------------------ screen 1: search + list
+
+
+def test_list_shows_three_cards_with_chips_and_verdicts(monkeypatch, fakes):
     data = _app_data()
-    at = _run(monkeypatch, data, my_change="4", trip=IT_IC1.key)
-    t = _texts(at)
-    assert at.radio[0].value == "trip" and "Exact trip" in at.radio[0].options
-    # the typed name is resolved by find_stop and the resolution is shown
-    assert [c["name"] for c in fakes.calls["find_stop"]] == ["Bumpliz Nord", "Zürich HB"]
-    assert "From: “Bumpliz Nord” is Bern Bümpliz Nord." in t["caption"]
-    q = fakes.calls["replay"][0]["question"]
-    assert (q.origin, q.destination, q.change_at, q.weekday_group) == (
-        "Bern Bümpliz Nord", "Zürich HB", "Bern", "weekday")  # fmt: skip
-    assert (q.depart_from, q.depart_to, q.my_change_min) == ("07:00", "08:00", 4.0)
-    # the official (T_pair-annotated) connections and the optional tables are passed on
-    assert "t_pair" in fakes.calls["find_itineraries"][0]["connections"]
-    assert fakes.calls["replay"][0]["hub_trips"] is data.hub_trips
-    assert fakes.calls["plan_b"][0]["tracks"] is data.hub_tracks
-    # step 1: every combination, the not-offered one flagged
-    table = at.dataframe[0].value
-    assert list(table["Trains"]) == ["S52 → IC1", "S52 → IR16"]
-    assert table["Note"][0] == (
-        "not offered by the timetable: below the official minimum of 6 min (you have 5 min)"
+    at = _run(monkeypatch, data)
+    assert at.radio[0].value == "trip"
+    md = _md(at)
+    assert tv.TITLE in md and "Is my connection reliable?" not in [t.value for t in at.title]
+    # the search went to the planner with the query parameters and the app's tables
+    call = fakes.calls["search"][0]
+    q = call["query"]
+    assert (q.origin, q.destination, q.travel_date, q.depart_after, q.max_results) == (
+        "Bumpliz Nord",
+        "Zürich HB",
+        TRAVEL,
+        "07:15",
+        data.config["exact_trip"]["max_results"],
     )
-    assert table["Note"][1] == ""
-    assert at.selectbox(key="trip_pick").value == IT_IC1.key
-    # step 2: verdict, Why with truth / evidence caption, plan B, planned track, days, footer
-    assert any(">Risky</span>" in m for m in t["markdown"])
-    assert "On most of your weekdays you arrive on time." in t["markdown"]
-    assert "truth 0.80" in t["caption"]
-    assert "based on 5 observations, holds over 95 % range 60–90 %" in t["caption"]
-    assert f"**Plan B:** {PLAN_B}" in t["markdown"]
-    assert TRACKS in t["caption"]
-    assert "The timetable does not offer it." in t["warning"]
-    days = at.dataframe[1].value
-    assert list(days.columns) == list(trip_view.DAY_COLUMNS.values())
-    assert list(days["Status"]) == ["made", "made", "missed_plan_b", "made", "made", "made"]
-    assert "Data: opentransportdata.swiss (Ist-Daten, Oct 2026)" in t["caption"]
-    assert not any("actual platform is" in s.lower() for s in t["text"])
+    assert "t_pair" in call["connections"] and call["vocab"] is data.vocab
+    assert call["hub_trips"] is data.hub_trips and call["tracks"] is data.hub_tracks
+    # header, day note, three cards, footer
+    vm = samples.list_vm()
+    assert vm["header"] in md and vm["day_note"] in md
+    cards = [m.value for m in at.markdown if 'class="tp tp-conn"' in m.value]
+    assert len(cards) == 3
+    assert "07:19" in cards[0] and "08:54" in cards[0] and "1 h 35 · 1 change" in cards[0]
+    assert '<span class="tp-chip tp-chip-regional" title="regional train">S52</span>' in cards[0]
+    assert '<span class="tp-chip tp-chip-long" title="long-distance train">IR16</span>' in cards[0]
+    assert "Change at Bern · 10 min (official minimum 6) · planned track 13 → 12" in cards[0]
+    assert ">Safe</span>" in cards[0] and "made the change on 20 of 20 weekdays" in cards[0]
+    assert (
+        ">At risk</span>" in cards[2] and "missed on 1 of 12 weekdays (IC81 cancelled)" in cards[2]
+    )
+    assert "background:#FCEBD7;color:#8A4B00" in cards[2]
+    assert samples.FOOTER in md
+    labels = [b.label for b in at.button]
+    assert {"‹ Earlier", "Later ›", "Search", "⇄ Swap"} <= set(labels)
+    assert [b.label for b in at.button if b.key.startswith("trip_pick_")] == [
+        "Check 07:19 → 08:54", "Check 07:19 → 09:06", "Check 07:46 → 08:58"]  # fmt: skip
+    assert not at.sidebar.text_input and not at.sidebar.selectbox  # the form is in the main area
 
 
-def test_ir16_shows_the_skipped_days_note(monkeypatch, fakes):
-    at = _run(monkeypatch, _app_data(), trip=IT_IR16.key)
-    t = _texts(at)
-    assert fakes.calls["replay"][0]["question"].my_change_min is None  # official minimum
-    assert any(">Safe</span>" in m for m in t["markdown"])
-    assert SKIPPED in t["caption"]
-    assert not any(m.startswith("**Plan B:**") for m in t["markdown"])
-    days = at.dataframe[1].value
-    assert "not_planned" in list(days["Status"]) and "timetable_changed" in list(days["Status"])
+def test_search_card_widgets_swap_and_search(monkeypatch, fakes):
+    at = _run(monkeypatch, _app_data())
+    assert at.text_input(key="trip_from").value == "Bumpliz Nord"
+    assert at.text_input(key="trip_to").value == "Zürich HB"
+    assert at.date_input(key="trip_date").value == TRAVEL
+    assert at.time_input(key="trip_time").value == time(7, 15)
+    assert any("verdict from past runs of the same trains" in c.value for c in at.caption)
+    _ok(at.button(key="trip_swap").click().run())
+    assert at.text_input(key="trip_from").value == "Zürich HB"
+    assert at.text_input(key="trip_to").value == "Bumpliz Nord"
+    assert len(fakes.calls["search"]) == 1  # swapping alone does not search
+    at.time_input(key="trip_time").set_value(time(8, 30))
+    _ok(at.button(key="trip_go").click().run())
+    p = _qp(at)
+    assert (p["from"], p["to"], p["time"], p["date"], p["view"]) == (
+        "Zürich HB",
+        "Bumpliz Nord",
+        "08:30",
+        TRAVEL.isoformat(),
+        "trip",
+    )
+    q = fakes.calls["search"][-1]["query"]
+    assert (q.origin, q.destination, q.depart_after) == ("Zürich HB", "Bumpliz Nord", "08:30")
 
 
-def test_without_hub_tables_the_view_says_so_and_omits_tracks(monkeypatch, fakes):
-    at = _run(monkeypatch, _app_data(tables=False), trip=IT_IC1.key)
-    t = _texts(at)
-    assert trip_view.NO_HUB_TRIPS_NOTE in t["caption"]
-    assert trip_view.NO_TRACKS_NOTE in t["caption"]
-    assert fakes.calls["replay"][0]["hub_trips"] is None
-    assert fakes.calls["plan_b"][0]["tracks"] is None
-    assert "planned_tracks" not in fakes.calls
-    assert TRACKS not in t["caption"]
-    assert any(">Risky</span>" in m for m in t["markdown"])
+def test_without_a_search_only_the_search_card(monkeypatch, fakes):
+    at = _run(monkeypatch, _app_data(), **{"from": None, "to": None, "date": None, "time": None})
+    assert at.text_input(key="trip_from").value == "" and "search" not in fakes.calls
+    assert at.date_input(key="trip_date").value == tv.today_ch()
+    assert not [m for m in at.markdown if 'class="tp tp-conn"' in m.value]
 
 
-def test_without_official_transfer_times_no_answer(monkeypatch, fakes):
-    at = _run(monkeypatch, _app_data(official=False))
-    t = _texts(at)
-    assert "Official transfer times are not built." in t["warning"]
-    assert trip_view.NO_OFFICIAL_NOTE in t["markdown"]
-    assert "find_itineraries" not in fakes.calls and not at.dataframe
+def test_earlier_and_later_shift_by_one_hour(monkeypatch, fakes):
+    at = _run(monkeypatch, _app_data())
+    _ok(at.button(key="trip_later").click().run())
+    assert _qp(at)["time"] == "08:15" and at.time_input(key="trip_time").value == time(8, 15)
+    assert fakes.calls["search"][-1]["query"].depart_after == "08:15"
+    _ok(at.button(key="trip_earlier").click().run())
+    _ok(at.button(key="trip_earlier").click().run())
+    assert fakes.calls["search"][-1]["query"].depart_after == "06:15"
+
+
+def test_no_verdict_card_is_grey_with_its_caption(monkeypatch):
+    st.cache_resource.clear()
+    _patch(monkeypatch, Fakes(cards=[samples.no_verdict_card()]))
+    at = _run(monkeypatch, _app_data())
+    card = next(m.value for m in at.markdown if 'class="tp tp-conn"' in m.value)
+    assert 'background:#ECECEA;color:#3F4145">No verdict</span>' in card
+    assert "only 3 Saturdays of history (minimum 10)" in card
+    st.cache_resource.clear()
+
+
+def test_empty_list_shows_the_empty_note(monkeypatch):
+    st.cache_resource.clear()
+    _patch(monkeypatch, Fakes(cards=[], empty_note="No connection from 23:30 on weekdays."))
+    at = _run(monkeypatch, _app_data())
+    assert "No connection from 23:30 on weekdays." in _md(at)
+    assert not [b for b in at.button if b.key.startswith("trip_pick_")]
+    st.cache_resource.clear()
+
+
+def test_past_date_in_the_link_is_moved_to_today(monkeypatch, fakes):
+    at = _run(monkeypatch, _app_data(), date="2020-01-06")
+    assert fakes.calls["search"][0]["query"].travel_date == tv.today_ch()
+    assert tv.PAST_DATE_NOTE in [c.value for c in at.caption]
+
+
+# ------------------------------------------------------------------ screen 2: detail
+
+
+def _assert_detail(at, fakes) -> None:
+    md = _md(at)
+    vm = samples.detail_vm()
+    assert vm["title"] in md and vm["subtitle"] in md
+    assert vm["verdict_headline"] in md and "tp-verdict tp-verdict-big" in md
+    assert vm["plan_b_line"] in md
+    for t in vm["timeline"]:
+        assert t["stop"] in md and t["time"] in md
+    assert "Change at Bern · 10 min" in md and vm["change_box"]["text"] in md
+    assert vm["track_note"] in md
+    assert vm["feeder"]["title"] in md
+    for r in vm["feeder"]["rows"]:
+        assert r["label"] in md and r["count_text"] in md
+    assert "width:90.0%;background:#2E7D4F" in md and "width:5.0%;background:#A11F1F" in md
+    for r in vm["what_if"]["rows"]:
+        assert r["count_text"] in md
+    assert "width:60.0%;background:#1F4FA8" in md
+    assert vm["arrival"]["text"] in md and vm["arrival"]["note"] in md
+    assert vm["why"][0]["sentence"] in md
+    assert "Measured share, based on 20 observations." in [c.value for c in at.caption]
+    assert at.expander[0].label == "Day by day"
+    days = at.dataframe[0].value
+    assert list(days.columns) == list(tv.DAY_COLUMNS.values())
+    assert days.iloc[0]["Status"] == "change made"
+    assert samples.FOOTER in md
+    assert at.button(key="trip_back").label == "‹ All connections"
+    assert not [m for m in at.markdown if 'class="tp tp-conn"' in m.value]  # the list is gone
+    check = fakes.calls["detail_view_model"][-1]["check"]
+    assert check.itinerary.key == CARDS[0]["key"]
+
+
+def test_picking_a_card_opens_the_detail_and_back_returns(monkeypatch, fakes):
+    at = _run(monkeypatch, _app_data())
+    _ok(at.button(key="trip_pick_0").click().run())
+    assert _qp(at)["pick"] == CARDS[0]["key"]
+    _assert_detail(at, fakes)
+    _ok(at.button(key="trip_back").click().run())
+    p = _qp(at)
+    assert "pick" not in p and (p["from"], p["time"]) == ("Bumpliz Nord", "07:15")
+    assert len([m for m in at.markdown if 'class="tp tp-conn"' in m.value]) == 3
+    assert at.text_input(key="trip_from").value == "Bumpliz Nord"
+
+
+def test_query_parameters_reopen_the_detail(monkeypatch, fakes):
+    at = _run(monkeypatch, _app_data(), pick=CARDS[0]["key"])
+    _assert_detail(at, fakes)
+    q = fakes.calls["detail_view_model"][0]["query"]
+    assert (q.origin, q.travel_date, q.depart_after) == ("Bumpliz Nord", TRAVEL, "07:15")
+
+
+def test_unknown_pick_shows_the_list_with_a_note(monkeypatch, fakes):
+    at = _run(monkeypatch, _app_data(), pick="S1#1 01:00>01:05")
+    assert tv.PICK_GONE_NOTE in [c.value for c in at.caption]
+    assert len([m for m in at.markdown if 'class="tp tp-conn"' in m.value]) == 3
+    assert "detail_view_model" not in fakes.calls
+
+
+def test_detail_without_verdict_shows_the_reason(monkeypatch, fakes):
+    vm = samples.detail_vm()
+    vm.update(verdict=None, plan_b_line=None, no_verdict_reason="only 3 Saturdays of history")
+    html = tv.verdict_card_html(vm)
+    assert ">No verdict</span>" in html and "only 3 Saturdays of history" in html
+    assert "Plan B" not in html
+
+
+# ------------------------------------------------------------------ notes and errors
+
+
+def test_backend_not_merged_shows_a_note(monkeypatch, fakes):
+    def not_yet(*args, **kwargs):
+        raise NotImplementedError("UC-090")
+
+    monkeypatch.setattr(planner, "search", not_yet)
+    at = _run(monkeypatch, _app_data())
+    assert tv.NOT_READY_NOTE in [i.value for i in at.info]
+    assert at.text_input(key="trip_from").value == "Bumpliz Nord"  # the search card stays
+
+
+def test_detail_not_merged_shows_a_note(monkeypatch, fakes):
+    def not_yet(*args, **kwargs):
+        raise NotImplementedError("UC-090")
+
+    monkeypatch.setattr(planner, "detail_view_model", not_yet)
+    at = _run(monkeypatch, _app_data(), pick=CARDS[0]["key"])
+    assert tv.NOT_READY_NOTE in [i.value for i in at.info]
+    assert len([m for m in at.markdown if 'class="tp tp-conn"' in m.value]) == 3
 
 
 def test_unknown_stop_shows_a_clear_message(monkeypatch, fakes):
     at = _run(monkeypatch, _app_data(), **{"from": "Nowhere"})
-    assert "From: no stop matches 'Nowhere'" in _texts(at)["error"]
-    assert "find_itineraries" not in fakes.calls
+    assert "no stop matches 'Nowhere'" in [e.value for e in at.error]
+    assert not [m for m in at.markdown if 'class="tp tp-conn"' in m.value]
 
 
-def test_invalid_window_shows_the_validation_message(monkeypatch, fakes):
-    at = _run(monkeypatch, _app_data(), dep_from="09:00", dep_to="08:00")
-    assert "depart_from must not be later than depart_to" in _texts(at)["error"]
+def test_empty_stop_asks_for_both_stops(monkeypatch, fakes):
+    at = _run(monkeypatch, _app_data(), to="")
+    assert tv.ENTER_STOPS_NOTE in _md(at) and "search" not in fakes.calls
 
 
-def test_unmerged_finder_shows_a_note(monkeypatch, fakes):
-    def not_yet(*args, **kwargs):
-        raise NotImplementedError("UC-087")
+def test_without_official_transfer_times_no_search(monkeypatch, fakes):
+    at = _run(monkeypatch, _app_data(official=False))
+    assert "Official transfer times are not built." in [w.value for w in at.warning]
+    assert tv.NO_OFFICIAL_NOTE in _md(at) and "search" not in fakes.calls
 
-    monkeypatch.setattr(itin, "find_itineraries", not_yet)
-    at = _run(monkeypatch, _app_data())
-    assert trip_view.NOT_READY_NOTE in _texts(at)["info"]
+
+def test_without_hub_tables_the_view_says_so(monkeypatch, fakes):
+    at = _run(monkeypatch, _app_data(tables=False))
+    captions = [c.value for c in at.caption]
+    assert tv.NO_HUB_TRIPS_NOTE in captions and tv.NO_TRACKS_NOTE in captions
+    assert fakes.calls["search"][0]["hub_trips"] is None
 
 
 def test_sample_mode_says_the_fixture_has_no_trip(monkeypatch):
-    """--sample on the real fixture (no UC-087 / UC-088 call needed): no crash, a note."""
+    """--sample on the real fixture (no planner call needed): no crash, a note."""
     monkeypatch.setattr(sys, "argv", [str(APP), "--sample"])
     at = AppTest.from_file(str(APP), default_timeout=120)
-    at.query_params["view"] = "trip"
+    for key, value in BASE.items():
+        at.query_params[key] = value
     at.run()
     assert not at.exception, [e.value for e in at.exception]
-    assert trip_view.SAMPLE_NOTE in [i.value for i in at.info]
+    assert tv.SAMPLE_NOTE in [i.value for i in at.info]
 
 
-# ------------------------------------------------------------------ pure helpers and data
+# ------------------------------------------------------------------ pure helpers
 
 
-def test_render_helpers():
-    assert trip_view.leg_text(IT_IC1) == "S52 07:20 → Bern 07:29 · IC1 07:34 → Zürich HB 08:28"
-    assert trip_view.offered_flag(IT_IR16) is None
-    assert trip_view.itinerary_label(IT_IC1).endswith(
-        "(not offered by the timetable: below the official minimum of 6 min (you have 5 min))"
+def test_time_and_date_helpers():
+    assert tv.now_rounded(datetime(2026, 12, 11, 7, 18, 59)) == time(7, 15)
+    assert tv.now_rounded(datetime(2026, 12, 11, 23, 59)) == time(23, 55)
+    assert tv.shift_time("07:15", 1) == "08:15" and tv.shift_time("00:30", -1) == "00:00"
+    assert tv.shift_time("23:30", 1) == "23:59"
+    assert tv.parse_hhmm("7:05") == time(7, 5) and tv.parse_hhmm("x") is None
+    today = date(2026, 12, 11)
+    assert tv.parse_date("2026-12-24", today) == (date(2026, 12, 24), False)
+    assert tv.parse_date("2026-12-01", today) == (today, True)
+    assert tv.parse_date("bad", today) == (today, False)
+
+
+def test_chips_escape_and_label():
+    assert "tp-chip-long" in tv.line_chip({"label": "IC1", "kind": "long"})
+    assert "tp-chip-regional" in tv.line_chip({"label": "S5", "kind": "regional"})
+    assert "&lt;b&gt;" in tv.line_chip({"label": "<b>", "kind": "regional"})
+    for word, label in (("safe", "Safe"), ("at_risk", "At risk"), ("risky", "Risky")):
+        bg, fg = tv.VERDICT_STYLE[word]
+        chip = tv.verdict_chip({"word": word, "label": label, "color": "x"})
+        assert f'background:{bg};color:{fg}">{label}</span>' in chip
+    assert ">No verdict</span>" in tv.verdict_chip(None)
+
+
+def _visible_numbers(html: str) -> list[str]:
+    text = re.sub(r"<[^>]+>", " ", html)
+    return re.findall(r"\d+(?:[.,]\d+)?", text)
+
+
+def test_the_view_shows_only_numbers_of_the_view_model():
+    """Faithfulness: every number visible in a card / the detail is in the view model."""
+    for card in [*CARDS, samples.no_verdict_card()]:
+        source = " ".join(str(v) for v in card.values()) + " ".join(
+            g["label"] for g in card["lines"]
+        )
+        for n in _visible_numbers(tv.card_html(card)):
+            assert n in source, (n, card["key"])
+    vm = samples.detail_vm()
+    source = repr(vm)
+    for n in _visible_numbers(tv.detail_html(vm)):
+        assert n in source, n
+
+
+def test_direct_trip_detail_has_one_column():
+    vm = samples.detail_vm()
+    vm.update(feeder=None, what_if=None, arrival=None, change_box=None)
+    vm["timeline"] = [vm["timeline"][0], vm["timeline"][-1]]
+    html = tv.detail_html(vm)
+    assert 'class="tp-grid tp-grid-one"' in html and "tp-change" not in html
+
+
+def _luminance(hex_color: str) -> float:
+    rgb = [int(hex_color[i : i + 2], 16) / 255 for i in (1, 3, 5)]
+    lin = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in rgb]
+    return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2]
+
+
+def _contrast(fg: str, bg: str) -> float:
+    hi, lo = sorted((_luminance(fg), _luminance(bg)), reverse=True)
+    return (hi + 0.05) / (lo + 0.05)
+
+
+def test_text_colours_have_at_least_4_5_to_1_contrast():
+    pal = tv.PALETTE
+    pairs = [(fg, bg) for bg, fg in tv.VERDICT_STYLE.values()]
+    pairs += [(pal[t], pal[b]) for t in ("text", "text2", "text3", "accent")
+              for b in ("ground", "card", "change")]  # fmt: skip
+    pairs += [("#FFFFFF", pal["text"]), ("#FFFFFF", pal["accent"])]  # long chip, Search
+    low = [(fg, bg, round(_contrast(fg, bg), 2)) for fg, bg in pairs if _contrast(fg, bg) < 4.5]
+    assert not low, low
+    # bars (non-text graphics) at least 3:1 against the card
+    for color in [*tv.TONE_COLOR.values(), tv.WHAT_IF_COLOR]:
+        assert _contrast(color, pal["card"]) >= 3.0
+
+
+def test_css_is_responsive_and_unbranded():
+    css = tv.CSS
+    assert "@media (max-width: 700px)" in css
+    assert "grid-template-columns: minmax(0, 1fr); }" in css.split("@media")[1]
+    assert "min-height: 44px" in css
+    text = (css + tv.TITLE + tv.INTRO + tv.search_caption(["Zürich HB", "Bern", "Olten"])).lower()
+    assert "sbb" not in text and "#eb0000" not in text  # no operator name or red (§4.8)
+    assert tv.search_caption(["Zürich HB", "Bern", "Olten"]).endswith(
+        "Direct or one change at Zürich HB, Bern or Olten; rail only; planned tracks."
     )
-    rows = trip_view.itinerary_rows([IT_IC1, IT_IR16])
-    assert rows[1] == {"Trains": "S52 → IR16", "Departs": "07:20", "Change (min)": "10",
-                       "Arrives": "08:54", "Days observed": 4, "Note": ""}  # fmt: skip
-    direct = Itinerary(key=itinerary_key([IC1]), legs=[IC1], planned_arrival="08:28", n_days=1)
-    assert trip_view.itinerary_rows([direct])[0]["Change (min)"] == "direct"
-    excluded = _itinerary(IC1, 1).model_copy(update={"required_min": 999.0})
-    assert trip_view.offered_flag(excluded) == (
-        "not offered by the timetable: this change is excluded"
-    )
+
+
+def test_find_check_by_key_or_position():
+    checks = [_check(c) for c in CARDS]
+    assert tv.find_check(checks, CARDS, CARDS[2]["key"]) is checks[2]
+    assert tv.find_check(["a", "b", "c"], CARDS, CARDS[1]["key"]) == "b"
+    assert tv.find_check(checks, CARDS, "missing") is None
+
+
+def test_explanation_blocks_and_day_table():
     count = {"sentence": "s", "truth": None, "n_text": "based on 5 observations"}
-    assert trip_view.explanation_blocks(count) == [
+    assert tv.explanation_blocks(count) == [
         ("markdown", "s"), ("caption", "Measured share, based on 5 observations.")]  # fmt: skip
+    ev = {"sentence": "s", "truth": "0.80", "bar_html": "<b/>", "n_text": "n",
+          "evidence_caption": "based on 5 observations, holds over 95 % range 60–90 %"}  # fmt: skip
+    assert tv.explanation_blocks(ev)[1:] == [
+        ("html", "<b/>"), ("caption", "truth 0.80"),
+        ("caption", "based on 5 observations, holds over 95 % range 60–90 %")]  # fmt: skip
     plain = {"sentence": "s", "truth": "0.70", "bar_html": "<b/>", "coverage": "0.40",
              "n_text": "based on 9 observations", "evidence_caption": None}  # fmt: skip
-    assert trip_view.explanation_blocks(plain)[-1] == (
+    assert tv.explanation_blocks(plain)[-1] == (
         "caption", "based on 9 observations, coverage 0.40")  # fmt: skip
+    table = tv.day_table(samples.detail_vm()["days"])
+    assert list(table.columns) == list(tv.DAY_COLUMNS.values()) and len(table) == 1
+
+
+# ------------------------------------------------------------------ data
 
 
 def test_multi_stop_check():
     sc = f.exact_trip_scenario()
-    assert trip_view.has_multi_stop_runs(sc["arrivals"])
+    assert tv.has_multi_stop_runs(sc["arrivals"])
     hubs_only = sc["arrivals"][sc["arrivals"]["stop_name"] == "Bern"]
-    assert not trip_view.has_multi_stop_runs(hubs_only)
-    assert not trip_view.has_multi_stop_runs(sc["arrivals"].iloc[0:0])
+    assert not tv.has_multi_stop_runs(hubs_only)
+    assert not tv.has_multi_stop_runs(sc["arrivals"].iloc[0:0])
 
 
 def test_load_trip_tables(tmp_path):
