@@ -33,6 +33,49 @@ Deadline: **6 Dec 2026** (code, paper, slides).
 
 Re-implementing Pincay, Portmann & Terán (2021) is a **baseline**, not a research question.
 
+## 2a. Current state (13 Dec 2026): read before touching the app, data or paper
+
+Recent decisions changed what the study and the app run on. Accepted decisions in
+`docs/decisions.md` are binding; this section is the short version.
+
+- **Study period: 13 weeks, 12 Sep – 11 Dec 2026** (91 days, 2026 timetable; D-041, UC-103),
+  not October any more. `config/study.yaml data.period`; halves 12 Sep – 27 Oct and 28 Oct –
+  11 Dec. Hypotheses, thresholds, vocabulary and seeds are unchanged. The pre-registered
+  October results are kept as a check in `results_october/` and
+  `paper/tables/october_check.tex`. `make data-download` reads the period from the config
+  (`scripts/study_period.py`). Tests that need the October period use
+  `tests/factories.py: preregistered_period()`.
+- **App data window: its own 13 weeks** (D-040, UC-099), built into `data/app/` (gitignored)
+  with `make app-data` from `config/app_data.yaml`, merged over the study config into
+  `data/app/study.yaml` (`UC_APP_CONFIG` overrides). `scripts/app_update.py` (nightly cron)
+  adds each newly published Ist-Daten day, drops days older than the window and fetches new
+  HRDF timetable releases from the opendata.swiss catalogue. A running app clears its caches
+  when `data/app/updated_at` changes.
+- **Two timetables in the Exact trip** (`?view=trip`, `assistant/planner.py`). For travel
+  dates before 13 Dec 2026 the connection list comes from the history itself (2026
+  timetable). From 13 Dec 2026 it comes from the newest HRDF release (2027,
+  `data/planned_trips.py`, `data/app/processed/planned/`, `UC_PLANNED_DIR` overrides), and
+  each planned connection is matched to the history: same train numbers and planned hub
+  times (UC-101), else the same trains with planned times at most 15 min apart, whose
+  per-day delays are moved to the new times (D-042, UC-104). Unmatched connections say why
+  they have no verdict.
+- **Exact trip rules** (app only, not the paper's hypotheses):
+  - verdict = decide(p_miss) on the change (D-036), at least `exact_trip.min_days` = 10
+    counted days;
+  - cancelled days are left out and listed (D-037); a direct trip gets no verdict;
+  - "missed" uses the 1-min grace words (D-038) and is judged against the planned change
+    time (D-039);
+  - recency weights with a half-life of 28 days, plus a "recently better / worse" line
+    (D-040, UC-100).
+- **Known limits.** Changes only at Zürich HB, Bern and Olten. Trains have no times at their
+  first stop (ARRIVALS hold arrivals only), so a connection whose first train starts at the
+  origin has no history. The first search for a date from 13 Dec takes about 45 s (cached
+  afterwards).
+- **Views** (`app/main.py VIEWS`): answer, official, chatbot, trip, words. The page chrome is
+  `app/chrome.py` (UC-105); the view switcher stays an `st.radio`, which tests read.
+- **Real-data runs** happen on UBELIX (`slurm/realdata_K*.sbatch` for the study, Batch K in
+  `docs/REALDATA_RUNS.md`; `slurm/app_data.sbatch` for the app window).
+
 ## 3. Repository map
 
 ```
