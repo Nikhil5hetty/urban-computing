@@ -1024,6 +1024,60 @@ in 2023 per SRF), passenger-weighted with an unpublished method. TODO(verify): p
 source for both before citing them; whether official minimum transfer times contain a
 reserve is not documented in our sources.
 
+### 5.7 Strict vs fuzzy punctuality: the passenger builds R (app only, D-043, UC-107)
+
+Implementation: `urban_computing.assistant.explore` (pure) and `app/explore_view.py`.
+Rows: the app window's arrivals with a measured delay (cancelled and unmeasured left out, as
+in §4.1). The passenger sets R = any of line (key operator/product/line, §4.1), station, time
+band and day group, alone or combined (16 patterns); all are crisp masks. The line list is
+limited to the lines calling at the chosen station and vice versa.
+
+- **Narrowing trail.** One step per part set, in the order network → line → station →
+  time band → days. Per step: n, the number of train runs, the crisp share
+  |{x < `crisp_baseline.punctual_threshold_minutes`}| / n (the official 3-minute rule), and
+  the *on time* summary below.
+- **Summary of a word S over the rows of R.** p̂ = (1/n) Σ μ_S(x_i); Q = the core quantifier
+  with the highest μ_Q(p̂) (ties: vocabulary order, as `engine._best_quantifier`); valid if
+  v = μ_Q(p̂) ≥ β. Evidence (§4.1): `evidence_interval(μ_S, clusters, Q, level, method)` with
+  the config's `evidence_ci_level`, `evidence_interval` and `evidence_cluster`; the sentence
+  holds if G ≥ 2 and v_low ≥ β, and only then is it shown (template of `render_sentence`,
+  the station as the segment). Otherwise the view states the measured share and why there
+  is no sentence (no word reaches β, or the range of p̂ is too wide).
+- **Hidden by the network.** A step is flagged if its *on time* sentence and the network's
+  both hold with different quantifiers (the situation H1b counts).
+- **Detail.** For the full R, the summary of each arrival-delay word.
+- **Map.** For R without its station, the *on time* summary at every station
+  (`station_summaries`): per-station sums Σμ, n and the per-(station, run) sums of
+  `cluster_sums`, passed as arrays to `interval_from_sums`; best quantifier, β, interval and
+  v_low as above, so each station equals the summary computed on its own rows (tested).
+  Colour: the word that holds (most / about half / few on time), grey if none holds, faint for
+  small samples; coordinates from the service-point list (WGS84).
+- **Official rule vs our words.** Two donuts for R: the crisp split (share under the threshold
+  vs the rest) and the fuzzy shares p̂ of the four arrival-delay words, which add up to 1
+  because the words form a Ruspini partition (§1). A histogram of the delays (half-minute
+  bins, earlier / later values in the first / last bin), each bar in the colour of the word
+  with the highest membership at its centre, under the four membership curves and the
+  threshold line.
+- **Station labels** carry their accent-free words ("Bern Bümpliz Nord · … · bumpliz"), so the
+  dropdown's search finds a station typed without accents.
+- **Between two stations** (the default mode). From A, to B, optional operator, time band (of
+  the arrival at A) and day group. Rows: the train runs (operating day × journey) with a
+  measured arrival at A and a later one at B (`od_pairs`; a run that starts at A has no
+  arrival there and is not counted; cancelled runs are not counted). Per line and for all
+  lines: the crisp share at B, the summaries at B (as above, runs as clusters) and the median
+  delay change on the way, delay at B − delay at A (positive: time lost). The To list holds
+  the stations reached after A on the same run (`destinations`); the map shows A, B and the
+  stops in between (`od_route`).
+- **Route lines.** Between two stations, each line is drawn as a path through its
+  stops: the line's run with the most measured stops between A and B, in planned-time order
+  (`od_paths`). A chosen line in the other mode is drawn through the stops of its run with the
+  most measured stops (`line_path`). The paths join stations with straight segments (no
+  track geometry); they are a drawing aid and carry no number.
+- Samples with fewer than 30 measured arrivals or a single run are flagged, not hidden.
+
+No new formula: the words, β, interval, clusters and check are those of H1.1; the view adds
+no study result.
+
 ## 6. Claim checkers (UC-042)
 
 Implementation: `urban_computing.llm.checkers.check(claim, values, vocab, config)` (pure,
