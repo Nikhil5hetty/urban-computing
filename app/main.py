@@ -24,7 +24,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from app import trip_view  # noqa: E402
+from app import trip_view, words_view  # noqa: E402
 from app.data import AppData, app_config, cached_llm_answer, lines_at, load  # noqa: E402
 from urban_computing.assistant.contract import Question  # noqa: E402
 from urban_computing.assistant.engine import (  # noqa: E402
@@ -40,6 +40,7 @@ VIEWS = {
     "official": "Official view",
     "chatbot": "Chatbot view",
     "trip": "Exact trip",
+    "words": "Fuzzy words",
 }
 DAYS = {
     "all": "All days",
@@ -230,11 +231,14 @@ def main() -> None:
         horizontal=True,
         label_visibility="collapsed",
     )
-    if choice != "trip":
+    if choice not in ("trip", "words"):  # those views have their own heading
         head.title("Is my connection reliable?")
     head.caption("Swiss public-transport assistant · explanations from fuzzy linguistic summaries")
     if choice == "trip":  # journey planner with its own search card and heading (D-036, UC-091)
         trip_view.render(data)
+        return
+    if choice == "words":  # membership functions of Q, S, R and the verdict words (UC-093)
+        words_view.render(data)
         return
     q, problem = _form(data)
     if q is None:

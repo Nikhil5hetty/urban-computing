@@ -655,9 +655,35 @@ def _results(vm: dict) -> None:
     st.markdown(footer_html(vm["footer"]), unsafe_allow_html=True)
 
 
+def words_link(math_: dict) -> str:
+    """Link to the fuzzy-words view with this connection's share marked (UC-093)."""
+    return f"?view=words&p_miss={float(math_['value']):.4f}"
+
+
+def verdict_math_blocks(math_: dict) -> list[tuple[str, str]]:
+    """(kind, text) lines of the "How is this verdict computed?" expander: the share, one
+    membership bar per verdict word (the chosen one marked), the rule, the link."""
+    rows = [
+        {**r, "label": r["label"] + (" ← verdict" if r.get("chosen") else "")}
+        for r in math_["rows"]
+    ]
+    bars = bars_html({"title": "Membership of the share in each verdict word", "rows": rows,
+                      "note": math_.get("note")})  # fmt: skip
+    link = (
+        f'<a href="{words_link(math_)}" target="_self">See all fuzzy words (Q, S, R) and where '
+        "your share lies →</a>"
+    )
+    return [("markdown", math_["share_text"]), ("html", f'<div class="tp">{bars}</div>'),
+            ("html", f'<div class="tp tp-note">{link}</div>')]  # fmt: skip
+
+
 def _detail_page(vm: dict) -> None:
     st.button("‹ All connections", key="trip_back", type="tertiary", on_click=_back)
     st.markdown(detail_html(vm), unsafe_allow_html=True)
+    if vm.get("verdict_math"):
+        with st.expander(vm["verdict_math"]["title"]):
+            for kind, text in verdict_math_blocks(vm["verdict_math"]):
+                st.markdown(text, unsafe_allow_html=kind == "html")
     if vm.get("why"):
         with st.container(key="trip_why"):
             st.markdown(

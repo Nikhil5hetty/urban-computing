@@ -170,4 +170,34 @@ def detail_vm() -> dict:
             },
         ],
         "footer": FOOTER,
+        "verdict_math": {
+            "title": "How is this verdict computed?",
+            "share_text": "Share of the 20 counted weekdays on which you missed the change: p_miss = 0.00 (missed on 0 of 20; a change missed by only a few seconds counts partly).",
+            "rows": [
+                {
+                    "label": "Safe",
+                    "count_text": "membership 1.00",
+                    "share": 1.0,
+                    "tone": "good",
+                    "chosen": True,
+                },
+                {
+                    "label": "At risk",
+                    "count_text": "membership 0.00",
+                    "share": 0.0,
+                    "tone": "warn",
+                    "chosen": False,
+                },
+                {
+                    "label": "Risky",
+                    "count_text": "membership 0.00",
+                    "share": 0.0,
+                    "tone": "bad",
+                    "chosen": False,
+                },
+            ],
+            "note": "Each verdict word is a fuzzy set over this share. The verdict is the word with the highest membership; a tie goes to the more cautious word.",
+            "input": "p_miss",
+            "value": 0.0,
+        },
     }

@@ -864,7 +864,9 @@ official minimum and planned tracks, verdict and caption "made the change on {k}
 {weekdays}" / "missed on {k} of {n} {weekdays}", plus the cancelled days, / the no-verdict
 reason)
 and `detail_view_model` (headline, plan-B line, timeline with planned tracks, change box,
-feeder, what-if, arrival, "Why" and days of §5.4). Every number shown is a field of the
+feeder, what-if, arrival, "Why" and days of §5.4; UC-093: `verdict_math`, the share the
+verdict was decided on and its membership in each decision set, with the rule "highest
+membership, ties to the more cautious word" of §5). Every number shown is a field of the
 ConnectionCheck or its answer, or a count / rounding of those fields (faithfulness test,
 tests/test_planner.py). Real data (Bern Bümpliz Nord → Zürich HB, Fri 11 Dec 2026, from
 07:15): S52→IR16 safe, change made on 20 of 20 weekdays (15 days 08:54 + 5 construction

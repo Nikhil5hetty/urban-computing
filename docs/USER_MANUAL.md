@@ -92,7 +92,11 @@ of changes, the change ("Change at Bern · 10 min (official minimum 6) · planne
   trains at the same planned times on the same kind of day ("made the change on 20 of 20
   weekdays").
 - **No verdict** (grey): fewer than 10 days of history; the caption says how many
-  ("only 3 Saturdays of history (minimum 10)").
+  ("only 3 Saturdays of history (minimum 10)"). A direct train has no change, so it gets no
+  verdict either ("direct train, no change to check").
+- Days on which one of the trains was **cancelled** are not counted: a journey planner shows
+  a cancelled train, so you would not have planned that connection. The caption names them
+  ("…; IC81 cancelled on 1 more weekday (not counted)").
 
 **‹ Earlier** / **Later ›** move the departure time by one hour. **Check 07:19 → 08:54** opens
 the connection.
@@ -102,6 +106,9 @@ the connection.
 - The verdict card: the verdict chip, one sentence ("You made this change on 20 of 20
   weekdays in October.") and the plan B if you do miss it (next train you can catch, its
   planned track and how much later you arrive), or why there is no verdict.
+- **How is this verdict computed?** (opens on tap): the share of counted days on which you
+  missed the change (p_miss), its membership in each verdict word (Safe, At risk, Risky; the
+  highest one is the verdict) and a link to the **Fuzzy words** view with your share marked.
 - **Your journey**: a timeline with times, stops and lines; the light-blue box is the change
   ("Change at Bern · 10 min", the official minimum and the minutes to spare, planned tracks).
 - **How late was your feeder train at the change station?**: bars for "on time or up to 2 min
@@ -128,6 +135,26 @@ does not search. Without the timetable's hub trips or the planned tracks, a capt
 is missing. On the synthetic sample data (`--sample`) the view only explains that the sample
 holds no trip. Until the connection search of the backend is installed, the view says that it
 is not available yet.
+
+## 6. Fuzzy words
+
+Select **Fuzzy words** (or open `?view=words`). It shows the membership function of every
+word the assistant uses, read from `config/vocabulary.yaml`, with the breakpoints in words
+("few: fully true up to 10 %; partly 10 %–35 %"). A sentence has the form "Q of the R trains
+are S":
+
+- **Q, quantifiers** (how many): few, about half, most over the share of trains or days. The
+  baseline and ablation sets of the study are in a closed box below.
+- **S, summarizers** (what is said about one train or day): arrival delay (on time, slightly
+  late, late, very late), change slack (missed, tight, comfortable) and "late for my
+  transfer" for an example margin of 4 minutes.
+- **R, restrictions** (which trains or days): the time-of-day bands. They are crisp (a train
+  is in a band or not), like the weekday groups and lines; in the journey planner R is the
+  days your exact connection ran.
+- **The verdict words**: Safe, At risk, Risky over p_miss. Opened from a connection, the
+  chart marks that connection's p_miss and lists its memberships.
+
+Two charts sit side by side on a wide screen and one below the other on a phone.
 
 ## Footer
 
