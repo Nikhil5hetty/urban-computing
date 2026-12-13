@@ -355,12 +355,16 @@ BEFORE = {
     "baseline_pincay_second": "627ac17c78d447430bdde538db82905f193da5b8b2c3629a745e768831932e9a",
     "srq1_coverage_breakdown": "20b735babac3f86f5640985b308bd0b0acad44f9778699f8d483cf6e44b47b8a",
     "srq1_masking_cases": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
-    "ablations": "1cf79295b2c52b6ac60ff8269ed57dc5a81aac213f0a5592e4cb43ecad947079",
+    "ablations": "00b80424abc3e7dd283c584286c29ec69f359ce3b7d3362531bf1816e02fef24",
 }
 # UC-077 (D-032 R2): H2a–H3c of the sample run on main at 8a072a2, before R2.
+# UC-103 (D-041) drew eval/questions*.jsonl again from the 13 weeks; the sample run's SRQ2
+# reads eval/questions.jsonl, so only its SRQ2 entries changed. Before updating them the
+# old values were confirmed with the October question files of 4d049ed (code unchanged).
+# Updated: the H2a/H2b ablation rows, H2a and H2b.
 BEFORE_SRQ23 = {
-    "H2a": "ca4d6b493f62d44458a1042ce51e92848efadf4123081f01307ace773de83cd0",
-    "H2b": "7218645c2f57bb7d64ff062f46b8d800f3819de23ec9c6d7b2a34740d87c6410",
+    "H2a": "4a31154afefacf55e0cfae0c1f8ad429845340441f812ed2190678bf20a5583d",
+    "H2b": "8bed0688dd901af81f343ad152d9d6d8367d17fae75e398f5edaccfd11d6b621",
     "H3a": "6ce43594889e955fb2461a82a351a3c6fd2136529e08247128d085703b7d3895",
     "H3b": "7b0e17a53db162c4dc482d7218b2cbf078bdf5c8954abeb51d6caed95b76a414",
     "H3c": "f19cc6bbf32d567cf810a6eb14987e7488cb8700da8dc2d5548497b3a8c6379b",

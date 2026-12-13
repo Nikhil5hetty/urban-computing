@@ -18,7 +18,8 @@ from urban_computing.evaluation.questions import _question_set
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG = yaml.safe_load((ROOT / "config" / "study.yaml").read_text(encoding="utf-8"))
 # sha256 of eval/questions.jsonl as committed at 8a072a2 (Batch B, before D-033).
-QUESTIONS_SHA256 = "c457d0c728be69daa33b055b2130d8329dc6c6a7f6c6a4cf306356cbb2bed87b"
+# UC-103 (D-041): drawn again from the 13 weeks (12 Sep - 11 Dec 2026), batch K3 on UBELIX.
+QUESTIONS_SHA256 = "5fd9c5c73c1d051aab3e13861c41512e4ccc21051b5944d59b526c60e213d731"
 # _question_set(_pairs()) of src/urban_computing/evaluation/questions.py at 8a072a2:
 # questions + manifest without library versions, see _digest(); 162 questions. The data has no
 # p_miss on a borderline edge, so the result does not depend on platform float rounding.
