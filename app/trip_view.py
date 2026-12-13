@@ -132,10 +132,30 @@ _K = f".st-key-{CONTAINER}"
 CSS = f"""<style>
 @import url('{FONTS}');
 {_K} {{
-  background: #F4F4F1; border-radius: 18px; padding: 20px 20px 24px; max-width: 1000px;
-  margin: 0 auto; color: #17181A; box-sizing: border-box;
+  background: transparent; padding: 0; margin: 0 auto; color: #17181A; box-sizing: border-box;
   font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }}
+.tp-hero {{ background: #1F4FA8; color: #FFFFFF; border-radius: 16px;
+  padding: 26px 24px 70px; }}
+.tp-hero .tp-h1, .tp-hero .tp-sub {{ color: #FFFFFF; }}
+{_K} div.st-key-trip_search {{ margin: -66px 14px 0; width: calc(100% - 28px) !important;
+  position: relative; z-index: 1;
+  box-shadow: 0 2px 4px rgba(23,24,26,.06), 0 10px 28px rgba(23,24,26,.12); }}
+{_K} div[class*="st-key-tripcard_"] {{ position: relative; border-left: 6px solid #8A8C91;
+  transition: box-shadow .15s ease; }}
+{_K} div[class*="st-key-tripcard_"]:has(.tp-v-safe) {{ border-left-color: #2E7D4F; }}
+{_K} div[class*="st-key-tripcard_"]:has(.tp-v-at_risk) {{ border-left-color: #B26A00; }}
+{_K} div[class*="st-key-tripcard_"]:has(.tp-v-risky) {{ border-left-color: #A11F1F; }}
+{_K} [class*="st-key-tripcard_"]:hover {{
+  box-shadow: 0 2px 4px rgba(23,24,26,.08), 0 10px 24px rgba(23,24,26,.12); }}
+{_K} [class*="st-key-tripcard_"]:has(button:focus-visible) {{
+  outline: 3px solid #1F4FA8; outline-offset: 2px; }}
+{_K} [class*="st-key-trip_pick_"] {{ position: absolute; inset: 0; z-index: 2; margin: 0; }}
+{_K} [class*="st-key-trip_pick_"] div, {_K} [class*="st-key-trip_pick_"] button {{
+  width: 100%; height: 100%; }}
+{_K} [class*="st-key-trip_pick_"] button {{ opacity: 0; cursor: pointer; }}
+.tp-chev {{ position: absolute; right: 16px; top: 50%; transform: translateY(-50%);
+  font-size: 1.8rem; color: #5C5F66; line-height: 1; }}
 {_K} [data-testid="stWidgetLabel"] p, {_K} label {{ color: #17181A !important; font-weight: 500; }}
 {_K} [data-testid="stCaptionContainer"], {_K} [data-testid="stCaptionContainer"] * {{
   color: #4A4C50 !important; opacity: 1 !important; }}
@@ -163,9 +183,10 @@ CSS = f"""<style>
 {_K} input {{ min-height: 44px; }}
 {_K} input::placeholder {{ color: #5C5F66 !important; -webkit-text-fill-color: #5C5F66; }}
 {_K} [data-baseweb="input"] svg {{ fill: #4A4C50; color: #4A4C50; }}
-.st-key-trip_nav [data-testid="stHorizontalBlock"] {{ flex-wrap: nowrap !important; }}
-.st-key-trip_nav [data-testid="stColumn"] {{
-  min-width: 0 !important; width: auto !important; flex: 1 1 0 !important; }}
+{_K} .st-key-trip_earlier button, {_K} .st-key-trip_later button {{
+  border: 1.5px dashed #C9CAC4; background: transparent; }}
+{_K} .st-key-trip_earlier button p, {_K} .st-key-trip_later button p {{
+  color: #1F4FA8 !important; }}
 {_K} .st-key-trip_search, {_K} [class*="st-key-tripcard_"], {_K} .st-key-trip_why,
 {_K} [data-testid="stExpander"] {{
   background: #FFFFFF; border-radius: 14px; border: 1px solid #E4E4DF;
@@ -199,21 +220,30 @@ CSS = f"""<style>
 .tp-verdict {{ display: inline-block; font-weight: 700; font-size: .9rem; line-height: 1.2;
   padding: 6px 12px; border-radius: 999px; white-space: nowrap; }}
 .tp-verdict-big {{ font-size: 1.15rem; padding: 8px 16px; }}
-.tp-conn-top {{ display: flex; justify-content: space-between; align-items: flex-start;
-  gap: 8px 16px; flex-wrap: wrap; }}
-.tp-conn-times {{ display: flex; align-items: center; gap: 10px; flex: 1 1 240px;
-  max-width: 380px; min-width: 0; }}
+.tp-conn {{ padding-right: 28px; }}
+.tp-conn-lines {{ display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }}
+.tp-conn-top {{ display: flex; justify-content: space-between; align-items: center;
+  gap: 6px 16px; flex-wrap: wrap; margin-top: 8px; }}
+.tp-conn-times {{ display: flex; align-items: center; gap: 12px; flex: 1 1 280px;
+  max-width: 520px; min-width: 0; }}
 .tp-time {{ font-size: 1.65rem; font-weight: 600; font-variant-numeric: tabular-nums;
   line-height: 1.1; }}
-.tp-time-line {{ flex: 1 1 auto; min-width: 20px; height: 2px; background: #17181A;
-  position: relative; }}
-.tp-conn-verdict {{ display: flex; flex-direction: column; align-items: flex-end; gap: 4px;
-  text-align: right; flex: 0 1 auto; max-width: 100%; }}
-.tp-vcap {{ color: #4A4C50; font-size: .85rem; }}
-.tp-conn-meta {{ display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px;
-  margin-top: 10px; }}
-.tp-dur {{ color: #17181A; font-size: .95rem; font-weight: 500; }}
-.tp-conn-change {{ color: #4A4C50; font-size: .9rem; margin-top: 6px; }}
+.tp-time-line {{ flex: 1 1 auto; min-width: 24px; height: 3px; background: #17181A;
+  border-radius: 2px; position: relative; }}
+.tp-time-line::before, .tp-time-line::after {{ content: ""; position: absolute; top: 50%;
+  width: 9px; height: 9px; border-radius: 50%; background: #17181A;
+  transform: translateY(-50%); }}
+.tp-time-line::before {{ left: -2px; }}
+.tp-time-line::after {{ right: -2px; }}
+.tp-xdot {{ position: absolute; left: 50%; top: 50%; width: 11px; height: 11px;
+  border-radius: 50%; background: #FFFFFF; border: 3px solid #17181A;
+  transform: translate(-50%, -50%); }}
+.tp-conn-verdict {{ display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px;
+  margin-top: 12px; padding-top: 12px; border-top: 1px solid #ECECE8; }}
+.tp-vcap {{ color: #4A4C50; font-size: .88rem; flex: 1 1 240px; min-width: 0; }}
+.tp-dur {{ color: #17181A; font-size: .95rem; font-weight: 600; white-space: nowrap;
+  font-variant-numeric: tabular-nums; }}
+.tp-conn-change {{ color: #4A4C50; font-size: .9rem; margin-top: 8px; }}
 .tp-card {{ background: #FFFFFF; border-radius: 14px; border: 1px solid #E4E4DF;
   box-shadow: 0 1px 2px rgba(23,24,26,.05), 0 4px 14px rgba(23,24,26,.05);
   padding: 16px 18px; min-width: 0; }}
@@ -268,8 +298,14 @@ CSS = f"""<style>
 .tp-wi .tp-bar-track {{ min-width: 48px; }}
 .tp table.tp-wi, .tp table.tp-wi th, .tp table.tp-wi td {{ border: 0; background: none; }}
 .tp table.tp-wi tbody th, .tp table.tp-wi tbody td {{ border-top: 1px solid #ECECE8; }}
+.tp-card.tp-v-safe {{ border-left: 5px solid #2E7D4F; }}
+.tp-card.tp-v-at_risk {{ border-left: 5px solid #B26A00; }}
+.tp-card.tp-v-risky {{ border-left: 5px solid #A11F1F; }}
 @media (max-width: 700px) {{
-  {_K} {{ padding: 12px 10px 16px; border-radius: 14px; }}
+  .tp-hero {{ padding: 18px 16px 62px; border-radius: 14px; }}
+  {_K} div.st-key-trip_search {{ margin: -54px 6px 0; width: calc(100% - 12px) !important; }}
+  .tp-conn {{ padding-right: 18px; }}
+  .tp-chev {{ right: 8px; }}
   {_K} .st-key-trip_search, {_K} [class*="st-key-tripcard_"], {_K} .st-key-trip_why {{
     padding: 12px; }}
   .tp-h1 {{ font-size: 1.55rem; }}
@@ -356,8 +392,8 @@ def verdict_chip(verdict: dict | None, big: bool = False) -> str:
 def hero_html() -> str:
     """Screen 1 heading."""
     return (
-        f'<div class="tp"><div class="tp-h1" role="heading" aria-level="1">{_e(TITLE)}</div>'
-        f'<div class="tp-sub">{_e(INTRO)}</div></div>'
+        f'<div class="tp tp-hero"><div class="tp-h1" role="heading" aria-level="1">{_e(TITLE)}'
+        f'</div><div class="tp-sub">{_e(INTRO)}</div></div>'
     )
 
 
@@ -370,20 +406,26 @@ def list_header_html(vm: dict) -> str:
 
 
 def card_html(card: dict) -> str:
-    """One connection card (the HTML part; the pick button is a Streamlit widget below it).
-    Shows dep → arr, verdict chip and caption, line chips, duration · changes, change text."""
+    """One connection card (the HTML part; the pick button is a Streamlit widget laid over the
+    whole card by CSS). Shows line chips, dep → arr with a dot for the change, duration ·
+    changes, the change text, and the verdict chip with its caption. The class tp-v-<word>
+    colours the card's left edge by verdict."""
     meta = " · ".join(_e(x) for x in (card.get("duration"), card.get("changes")) if x)
     change = card.get("change_text")
     change_html = f'<div class="tp-conn-change">{_e(change)}</div>' if change else ""
+    xdot = '<span class="tp-xdot"></span>' if change else ""
+    word = (card.get("verdict") or {}).get("word") or "none"
     return (
-        '<div class="tp tp-conn"><div class="tp-conn-top">'
+        '<div class="tp tp-conn">'
+        f'<div class="tp-conn-lines">{line_chips(card.get("lines", []))}</div>'
+        '<div class="tp-conn-top">'
         f'<div class="tp-conn-times"><span class="tp-time">{_e(card["dep"])}</span>'
-        '<span class="tp-time-line"><span class="tp-sr"> to </span></span>'
+        f'<span class="tp-time-line">{xdot}<span class="tp-sr"> to </span></span>'
         f'<span class="tp-time">{_e(card["arr"])}</span></div>'
-        f'<div class="tp-conn-verdict">{verdict_chip(card.get("verdict"))}'
-        f'<div class="tp-vcap">{_e(card.get("verdict_caption"))}</div></div></div>'
-        f'<div class="tp-conn-meta"><span>{line_chips(card.get("lines", []))}</span>'
-        f'<span class="tp-dur">{meta}</span></div>{change_html}</div>'
+        f'<span class="tp-dur">{meta}</span></div>{change_html}'
+        f'<div class="tp-conn-verdict tp-v-{_e(word)}">{verdict_chip(card.get("verdict"))}'
+        f'<span class="tp-vcap">{_e(card.get("verdict_caption"))}</span></div>'
+        '<span class="tp-chev" aria-hidden="true">›</span></div>'
     )
 
 
@@ -407,8 +449,10 @@ def verdict_card_html(vm: dict) -> str:
             f'<div class="tp-planb"><span class="tp-tag">Plan B</span>{_e(vm["plan_b_line"])}</div>'
         )
     note = f'<div class="tp-vnote">{_e(vm["verdict_note"])}</div>' if vm.get("verdict_note") else ""
+    word = (vm.get("verdict") or {}).get("word") or "none"
     return (
-        f'<section class="tp-card" aria-label="Verdict"><div class="tp-verdict-row">'
+        f'<section class="tp-card tp-v-{_e(word)}" aria-label="Verdict">'
+        '<div class="tp-verdict-row">'
         f"{verdict_chip(vm.get('verdict'), big=True)}"
         f'<div class="tp-vhead">{_e(vm.get("verdict_headline"))}</div></div>{note}{extra}'
         "</section>"
@@ -752,10 +796,7 @@ def _search_card(data: AppData, today: date) -> None:
 
 def _results(vm: dict) -> None:
     st.markdown(list_header_html(vm), unsafe_allow_html=True)
-    with st.container(key="trip_nav"):
-        left, right = st.columns(2)
-        left.button("‹ Earlier", key="trip_earlier", on_click=_shift, args=(-1,), width="stretch")
-        right.button("Later ›", key="trip_later", on_click=_shift, args=(1,), width="stretch")
+    st.button("‹ Earlier", key="trip_earlier", on_click=_shift, args=(-1,), width="stretch")
     if not vm["cards"]:
         st.markdown(note_html(vm.get("empty_note") or EMPTY_NOTE), unsafe_allow_html=True)
     for i, card in enumerate(vm["cards"]):
@@ -765,6 +806,7 @@ def _results(vm: dict) -> None:
                 f"Check {card['dep']} → {card['arr']}", key=f"trip_pick_{i}", on_click=_pick,
                 args=(card["key"],), width="stretch",
             )  # fmt: skip
+    st.button("Later ›", key="trip_later", on_click=_shift, args=(1,), width="stretch")
     st.markdown(footer_html(vm["footer"]), unsafe_allow_html=True)
 
 
