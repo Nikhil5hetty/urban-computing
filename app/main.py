@@ -24,7 +24,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from app import chrome, trip_view, words_view  # noqa: E402
+from app import chrome, explore_view, trip_view, words_view  # noqa: E402
 from app.data import (  # noqa: E402
     AppData,
     app_config,
@@ -47,6 +47,7 @@ VIEWS = {
     "official": "Official view",
     "chatbot": "Chatbot view",
     "trip": "Exact trip",
+    "explore": "Strict vs fuzzy punctuality",
     "words": "Fuzzy words",
 }
 DAYS = {
@@ -264,13 +265,16 @@ def main() -> None:
     data = _data(args.sample)
     if data.sample:
         st.warning("Synthetic sample data (test fixture), not real measurements.")
-    if choice not in ("trip", "words"):  # those views have their own heading
+    if choice not in ("trip", "words", "explore"):  # those views have their own heading
         head.title("Is my connection reliable?")
     if choice == "trip":  # journey planner with its own search card and heading (D-036, UC-091)
         trip_view.render(data)
         return
     if choice == "words":  # membership functions of Q, S, R and the verdict words (UC-093)
         words_view.render(data)
+        return
+    if choice == "explore":  # the passenger builds R: line, station, time, days (UC-107)
+        explore_view.render(data)
         return
     q, problem = _form(data)
     if q is None:
