@@ -23,3 +23,5 @@ figures/slack_grace.pdf
 *.synctex.gz
 *.toc
 *.pdf
+# UC-103 October check (D-041, scripts/export_paper_numbers.py)
+tables/october_check.tex

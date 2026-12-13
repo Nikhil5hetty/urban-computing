@@ -4,8 +4,9 @@ question set eval/questions_llm_revised.jsonl.
 All 450 questions of eval/questions_official.jsonl in file order plus the two example
 questions of eval/examples.jsonl, unchanged (parity with Batch C, which answered all of
 eval/questions.jsonl); built from committed files only, so the committed set is reproduced
-byte for byte. The 122 questions answered by the first Batch G attempt (job 24823008) keep
-byte-identical records, and their stored rows count as done under the full set.
+byte for byte. The runner resumes per question id: rows stored for a question count as
+done under the full set. UC-103 (D-041) drew the set again from the 13 weeks with the same
+question ids, so rows of the October runs must not be resumed (batch K0 moved them aside).
 """
 
 from __future__ import annotations
@@ -70,12 +71,17 @@ def test_committed_file_is_reproduced_byte_for_byte(tmp_path):
     assert manifest == committed
 
 
-def test_first_attempt_records_are_byte_identical_in_the_full_set():
+def test_october_rows_would_be_resumed_under_the_same_ids_with_other_questions():
+    """D-041: the 13-week set keeps the question ids of the October set (job 24823008's first
+    attempt answered 122 of them) but most records differ, so resuming October rows would pair
+    old answers with new questions. Batch K0 moved data/interim/llm* to data/october/ before
+    K4 (docs/REALDATA_RUNS.md); only the two examples are unchanged."""
     first = json.loads(FIRST_ATTEMPT.read_text(encoding="utf-8"))["records"]
     lines = COMMITTED.read_bytes().splitlines(keepends=True)
     new = {json.loads(x)["question_id"]: hashlib.sha256(x).hexdigest() for x in lines}
     assert len(first) == 122 and set(first) <= set(new)
-    assert {qid: new[qid] for qid in first} == first
+    same = {qid for qid in first if new[qid] == first[qid]}
+    assert {"example_main", "example_flag"} <= same and len(same) == 8
 
 
 def test_stored_first_attempt_rows_count_as_done_under_the_full_set(tmp_path):
