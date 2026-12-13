@@ -112,6 +112,11 @@ class _Stats:
     words: str = OFFICIAL_SLACK  # change-slack words (`slack_words`)
     grace: float = 0.0  # minutes short that still count as not missed (`grace_of`)
     k_beyond_grace: int = 0  # counted, not cancelled days more than `grace` short
+    yardstick: str = "official"  # `yardstick`: the slack is against official or planned
+    planned_min: float | None = None  # planned change time (yardstick planned)
+    full: float = 0.5  # minutes short from which "missed" is fully true (`grace_of`)
+    k_kept: int = 0  # planned: counted days at most `grace` short of the planned time
+    k_lost_full: int = 0  # planned: counted, not cancelled days `full` or more short
 
 
 def verdict_rule(config: dict) -> str:
@@ -122,6 +127,19 @@ def verdict_rule(config: dict) -> str:
     if rule not in VERDICT_RULES:
         raise ValueError(f"exact_trip.verdict must be one of {VERDICT_RULES}, got {rule!r}")
     return rule
+
+
+YARDSTICKS = ("official", "planned")  # D-039: exact_trip.yardstick
+
+
+def yardstick(config: dict) -> str:
+    """What the exact-trip change is judged against (D-039): "planned" = the planned change
+    time of the connection, "official" = the official minimum transfer time (D-033;
+    default without the key). Raises ValueError for another value."""
+    value = str(((config or {}).get("exact_trip") or {}).get("yardstick") or "official")
+    if value not in YARDSTICKS:
+        raise ValueError(f"exact_trip.yardstick must be one of {YARDSTICKS}, got {value!r}")
+    return value
 
 
 def slack_words(config: dict) -> str:
@@ -165,11 +183,17 @@ def _late_bounds(vocab: Vocabulary) -> tuple[float, float]:
 
 
 def _stats(
-    itinerary: Itinerary, days: list[DayReplay], vocab: Vocabulary, words: str = OFFICIAL_SLACK
+    itinerary: Itinerary,
+    days: list[DayReplay],
+    vocab: Vocabulary,
+    words: str = OFFICIAL_SLACK,
+    stick: str = "official",
 ) -> _Stats:
     """Memberships and counts of the counted days; `words` = change-slack words
-    (`slack_words`). Raises NoDataError if no day counts or no counted day has an arrival
-    delay at the destination."""
+    (`slack_words`); `stick` = `yardstick`: with "planned" the slack is actual change time -
+    planned change time (D-039), else the replay's slack against the required minimum.
+    Raises NoDataError if no day counts or no counted day has an arrival delay at the
+    destination."""
     counted = [d for d in days if d.counted]
     if not counted:
         statuses = sorted({d.status for d in days})
@@ -178,16 +202,25 @@ def _stats(
         )
     direct = len(itinerary.legs) == 1
     missed_fn = vocab.summarizers[words]["missed"]
-    grace, _ = grace_of(missed_fn)
+    grace, miss_full = grace_of(missed_fn)
+    planned = None if direct or stick != "planned" else itinerary.planned_change_min
+
+    def slack_of(d: DayReplay) -> float | None:
+        if planned is None:
+            return d.slack_min
+        return None if d.actual_change_min is None else d.actual_change_min - planned
+
     mu_miss: list[float] = []
     if not direct:
         for d in counted:
-            if d.cancelled or (d.slack_min is None and d.status in MISSED_STATUSES):
+            slack = slack_of(d)
+            if d.cancelled or (slack is None and d.status in MISSED_STATUSES):
                 mu_miss.append(1.0)
-            elif d.slack_min is None:  # change made, slack unknown
+            elif slack is None:  # change made, slack unknown
                 mu_miss.append(0.0)
             else:
-                mu_miss.append(float(np.asarray(missed_fn(np.asarray(d.slack_min)))))
+                mu_miss.append(float(np.asarray(missed_fn(np.asarray(slack)))))
+    known = [slack_of(d) for d in counted if not d.cancelled and slack_of(d) is not None]
     timed = [d for d in counted if d.arrival_delay_min is not None]
     if not timed:
         raise NoDataError(
@@ -224,6 +257,11 @@ def _stats(
             for d in missed
             if not d.cancelled and d.slack_min is not None and d.slack_min < -grace
         ),  # fmt: skip
+        yardstick=stick,
+        planned_min=planned,
+        full=miss_full,
+        k_kept=sum(1 for x in known if x >= -grace),  # type: ignore[operator]
+        k_lost_full=sum(1 for x in known if x <= -miss_full),  # type: ignore[operator]
     )
 
 
@@ -321,6 +359,47 @@ def arrival_count_sentence(
             "left out"
         )
     return text + "."
+
+
+def planned_quantifier_sentence(question: TripQuestion, hub: str, q: str, planned: float) -> str:
+    """D-039: 'On most weekdays you get the planned 12 minutes to change at Bern.' (the
+    quantifier is on the share of days that keep the planned time, 1 - p_miss)."""
+    return f"{_on(question, q)} you get the planned {_minute_text(planned)} to change at {hub}."
+
+
+def planned_count_sentence(
+    question: TripQuestion, hub: str, connecting: str, destination: str, s: _Stats,
+    vocab: Vocabulary,
+) -> str:  # fmt: skip
+    """D-039, the crisp count behind p_miss: 'You had at least 11 of the planned 12 minutes
+    at Bern on 15 of 19 weekdays, and 3 or more minutes less on 2.' (11 = planned - grace),
+    plus what a missed connecting train cost, as `change_count_sentence`."""
+    assert s.planned_min is not None
+    n, unit = s.n, _days_word(question, s.n)
+    keep = s.planned_min - s.grace
+    span = (f"all {n} {unit}" if n > 1 else f"1 of 1 {unit}") if s.k_kept == n else (
+        f"{s.k_kept} of {n} {unit}"
+    )  # fmt: skip
+    text = (
+        f"You had at least {keep:g} of the planned {_minute_text(s.planned_min)} at {hub} on {span}"
+    )
+    if s.k_lost_full:
+        text += f", and {s.full:g} or more minutes less on {s.k_lost_full}"
+    if s.k_cancelled:
+        text += f"; on {s.k_cancelled} more a train was cancelled"
+    text += "."
+    if s.miss_costs:
+        _, late_full = _late_bounds(vocab)
+        worst = max(s.miss_costs)
+        cost, many = _minutes(worst), len(s.miss_costs) > 1
+        then = f" If you miss the {connecting}, the next train"
+        if cost <= 0:
+            text += f"{then} still gets you to {destination} on time."
+        elif worst < late_full:
+            text += f"{then} gets you there {'at most' if many else 'only'} about {cost} min later."
+        else:
+            text += f"{then} gets you there {'up to ' if many else ''}{cost} min later."
+    return text
 
 
 def change_count_sentence(
@@ -527,6 +606,23 @@ def _change_explanations(
     need = time_needed(question, itinerary, days)
     marker = f"{s.words}:missed"
     assert s.p_miss is not None
+    if s.planned_min is not None:  # D-039: judged against the planned change time
+        planned = s.planned_min
+        q_keep = _quantified(
+            1.0 - s.p_miss,
+            1.0 - s.mu_miss,
+            s.miss_days,
+            lambda q: planned_quantifier_sentence(question, hub, q, planned),
+            f"{s.words}:kept_planned",
+            TRIP_CHANGE,
+            vocab,
+            config,
+        )
+        if q_keep is not None:
+            out.append(q_keep)
+        sentence = planned_count_sentence(question, hub, connecting, dest, s, vocab)
+        out.append(_count(sentence, marker, TRIP_CHANGE, s.n))
+        return out
     q_miss = _quantified(
         s.p_miss,
         s.mu_miss,
@@ -580,7 +676,7 @@ def trip_answer(
         raise ValueError(
             f"itinerary changes at {itinerary.change_at!r}, the question at {question.change_at!r}"
         )
-    s = _stats(itinerary, days, vocab, slack_words(config))
+    s = _stats(itinerary, days, vocab, slack_words(config), yardstick(config))
     decision = decide(_decision_input(s, verdict_rule(config))[0], decision_sets(config))
     period = config["data"]["period"]
     return TripAnswer(
@@ -621,7 +717,7 @@ def verify_trip_answer(
     interval and pass status, and checks `judged_against` against the question.
     """
     try:
-        s = _stats(ans.itinerary, ans.days, vocab, slack_words(config))
+        s = _stats(ans.itinerary, ans.days, vocab, slack_words(config), yardstick(config))
     except NoDataError as err:
         return [f"days: {err}"]
     out: list[str] = []

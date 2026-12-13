@@ -57,7 +57,11 @@ CONFIG = yaml.safe_load((ROOT / "config" / "study.yaml").read_text(encoding="utf
 # The synthetic scenario tests the UC-090 / UC-094 mechanics with the pre-registered slack
 # words; the app's D-038 grace words (CONFIG) are tested in test_grace_words_* and on the
 # real data (UC-095).
-OFFICIAL = {**CONFIG, "exact_trip": {**CONFIG["exact_trip"], "slack_words": OFFICIAL_SLACK}}
+OFFICIAL = {
+    **CONFIG,
+    "exact_trip": {**CONFIG["exact_trip"], "slack_words": OFFICIAL_SLACK, "yardstick": "official"},
+}
+GRACE_OFFICIAL = {**CONFIG, "exact_trip": {**CONFIG["exact_trip"], "yardstick": "official"}}
 VOCAB = load_vocabulary(ROOT / "config" / "vocabulary.yaml")
 FRIDAY = date(2026, 12, 11)  # the travel date of the design board
 SATURDAY = date(2026, 12, 12)
@@ -280,9 +284,9 @@ def test_grace_words_make_the_ir16_change_safe(sc):
     """D-038 (the app's setting): 8 Oct had a real change of 4 min, 2 min short of the
     official 6 -> mu_missed 0.5 instead of 1, p_miss 0.5 / 11 -> safe (was at risk)."""
     assert CONFIG["exact_trip"]["slack_words"] == GRACE_SLACK
-    ir16 = _by_line(_search(sc, config=CONFIG))["IR16"]
+    ir16 = _by_line(_search(sc, config=GRACE_OFFICIAL))["IR16"]
     assert ir16.p_miss == pytest.approx(0.5 / 11) and ir16.verdict == "safe"
-    assert verify_trip_answer(ir16.answer, VOCAB, CONFIG) == []
+    assert verify_trip_answer(ir16.answer, VOCAB, GRACE_OFFICIAL) == []
     assert ir16.change_missed == 1  # the crisp count is unchanged
     change = [e for e in ir16.answer.explanations if e.summarizer == f"{GRACE_SLACK}:missed"]
     assert [e.sentence for e in change][0] == (
@@ -311,6 +315,68 @@ def test_grace_words_make_the_ir16_change_safe(sc):
     assert list_view_model(_query(), [ir16])["cards"][0]["verdict_caption"].startswith(
         "under the official 6 min on 1 of 11 weekdays"
     )
+
+
+def test_planned_yardstick_on_the_synthetic_ir16(sc):
+    """D-039 (the app's setting): judged against the planned 10 min. 5 Oct: 8 min real (2
+    lost, 0.5), 8 Oct: 4 min (missed) -> p_miss 1.5 / 11 -> at risk. 11 days are too few for
+    a fuzzy sentence to pass the evidence check, so the headline is the count's first
+    sentence; no verdict note; the rule is in the verdict math."""
+    ir16 = _by_line(_search(sc, config=CONFIG))["IR16"]
+    assert ir16.yardstick == "planned" and ir16.p_miss == pytest.approx(1.5 / 11)
+    assert ir16.verdict == "at_risk" and verify_trip_answer(ir16.answer, VOCAB, CONFIG) == []
+    vm = detail_view_model(_query(), ir16)
+    assert vm["verdict_headline"] == (  # only fuzzy (Nikhil, 12 Dec 2026)
+        "On most weekdays you get the planned 10 minutes to change at Bern, but sometimes you "
+        "lose several minutes of it."
+    )
+    assert vm["verdict_note"] == (  # 'most' does not pass the evidence check on 11 days
+        "Based on only 11 weekdays of history, so this is a rough guide."
+    )
+    assert vm["change_box"]["text"] == (
+        "10 min planned (official minimum 6). Any delay of the S52 cuts into it. Planned "
+        "track 4 → 6."
+    )
+    assert list_view_model(_query(), [ir16])["cards"][0]["verdict_caption"] == (
+        "planned 10 min on most weekdays, sometimes several min less"
+    )
+    assert [(r["label"], r["count_text"]) for r in vm["change_time"]["rows"]][:3] == [
+        ("10 min or more (as planned)", "9 days"), ("9 to 10 min", "0 days"),
+        ("8 to 9 min", "1 day"),
+    ]  # fmt: skip
+    statuses = {d["day"]: d["status"] for d in vm["days"]}
+    assert statuses["Mon 2026-10-05"] == "lost 1–3 min"
+    assert statuses["Thu 2026-10-01"] == "kept the planned time"
+    assert statuses["Thu 2026-10-08"] == "too little time, next train"  # a real miss
+    assert "lost the planned 10 minutes" in vm["verdict_math"]["share_text"]
+    assert "not counted" in vm["verdict_math"]["share_text"]  # 14 Oct, IR16 cancelled
+    assert [r["label"] for r in vm["what_if"]["rows"]][:3] == ["on time", "1 min late",
+                                                                "2 min late"]  # fmt: skip
+
+
+def test_only_fuzzy_headline_and_caption(sc):
+    """Nikhil, 12 Dec 2026: headline and caption only fuzzy. The risk part is the verdict's
+    own fuzzy set read as a word (at risk = sometimes, risky = often), so the sentence and
+    the chip come from the same set; safe keeps the kept part only."""
+    ir16 = _by_line(_search(sc, config=CONFIG))["IR16"]
+    assert ir16.verdict == "at_risk"
+    safe = ir16.model_copy(update={"verdict": "safe"})
+    risky = ir16.model_copy(update={"verdict": "risky"})
+    expected = {
+        "safe": ("On most weekdays you get the planned 10 minutes to change at Bern.",
+                 "planned 10 min on most weekdays"),
+        "at_risk": ("On most weekdays you get the planned 10 minutes to change at Bern, but "
+                    "sometimes you lose several minutes of it.",
+                    "planned 10 min on most weekdays, sometimes several min less"),
+        "risky": ("At Bern you often lose several of the planned 10 minutes to change.",
+                  "planned 10 min, often several min less"),
+    }  # fmt: skip
+    for check in (safe, ir16, risky):
+        vm = detail_view_model(_query(), check)
+        caption = list_view_model(_query(), [check])["cards"][0]["verdict_caption"]
+        assert (vm["verdict_headline"], caption) == expected[check.verdict]
+        assert not re.search(r"\d+ of \d+", vm["verdict_headline"] + caption)  # no counts
+    assert detail_view_model(_query(), risky)["verdict_note"] is None
 
 
 def test_arrival_rule_from_config(sc):
@@ -531,9 +597,9 @@ def test_detail_view_model(sc):
         "whether you made it."
     )
     assert vm["no_verdict_reason"] is None
-    assert vm["plan_b_line"] == (
-        "If you do miss it: the IR35 leaves 5 min later from planned track 7 and reaches "
-        "Zürich HB at 09:06 (+12 min)."
+    assert vm["plan_b_line"] == (  # UC-097: the next train to the destination, any line
+        "Missed the IR16? Next train to Zürich HB: 07:44 (IR35, planned track 7), arrives "
+        "09:06 (+12 min)."
     )
     assert [r["kind"] for r in vm["timeline"]] == ["start", "arrive", "depart", "end"]
     assert vm["timeline"][1]["detail"] == "arrive on planned track 4"
@@ -770,14 +836,9 @@ def test_design_board_on_october_data():
     assert list(cards)[:3] == [ir16, ir35, ic81]
     assert not any("IC1#707" in k for k in cards)  # 5 min < official 6: not offered
     for key, word, caption in [
-        (ir16, "safe", "at least the official 6 min on 20 of 20 weekdays"),
-        (ir35, "safe", "at least the official 6 min on 20 of 20 weekdays"),
-        (
-            ic81,
-            "safe",
-            "at least the official 6 min on 11 of 11 weekdays; IC81 cancelled on 1 more weekday "
-            "(not counted)",
-        ),  # D-037: 13 Oct (IC81 cancelled) is not counted
+        (ir16, "safe", "planned 10 min on most weekdays"),  # D-039: against the planned time
+        (ir35, "safe", "planned 12 min on most weekdays"),
+        (ic81, "safe", "planned 10 min on most weekdays"),  # D-037: 13 Oct (cancelled) left out
     ]:
         assert cards[key]["verdict"]["word"] == word and cards[key]["verdict_caption"] == caption
     assert cards[ir16]["change_text"] == samples.list_vm()["cards"][0]["change_text"]

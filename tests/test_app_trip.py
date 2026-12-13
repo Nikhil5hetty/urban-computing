@@ -189,9 +189,9 @@ def test_list_shows_three_cards_with_chips_and_verdicts(monkeypatch, fakes):
     assert '<span class="tp-chip tp-chip-long" title="long-distance train">IR16</span>' in cards[0]
     assert "Change at Bern · 10 min (official minimum 6) · planned track 13 → 12" in cards[0]
     assert ">Safe</span>" in cards[0]
-    assert "at least the official 6 min on 20 of 20 weekdays" in cards[0]
+    assert "planned 10 min on most weekdays" in cards[0]
     assert ">At risk</span>" in cards[2]
-    assert "under the official 6 min on 1 of 12 weekdays" in cards[2]
+    assert "planned 10 min on 9 of 12 weekdays" in cards[2]
     assert "background:#FCEBD7;color:#8A4B00" in cards[2]
     assert samples.FOOTER in md
     labels = [b.label for b in at.button]
@@ -279,7 +279,7 @@ def _assert_detail(at, fakes) -> None:
     vm = samples.detail_vm()
     assert vm["title"] in md and vm["subtitle"] in md
     assert vm["verdict_headline"] in md and "tp-verdict tp-verdict-big" in md
-    assert vm["verdict_note"] in md  # UC-094: judged by the official minimum
+    assert vm["verdict_note"] is None  # D-039: the rule is in the verdict-math expander
     assert vm["plan_b_line"] in md
     for t in vm["timeline"]:
         assert t["stop"] in md and t["time"] in md
@@ -307,7 +307,7 @@ def _assert_detail(at, fakes) -> None:
     assert "?view=words&amp;p_miss=0.0000" in md or "?view=words&p_miss=0.0000" in md
     days = at.dataframe[0].value
     assert list(days.columns) == list(tv.DAY_COLUMNS.values())
-    assert days.iloc[0]["Status"] == "enough time to change"
+    assert days.iloc[0]["Status"] == "kept the planned time"
     assert samples.FOOTER in md
     assert at.button(key="trip_back").label == "‹ All connections"
     assert not [m for m in at.markdown if 'class="tp tp-conn"' in m.value]  # the list is gone

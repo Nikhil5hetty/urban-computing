@@ -104,15 +104,16 @@ the connection.
 
 **Screen 2: Will I make this connection?** **‹ All connections** goes back to the same list.
 
-- The verdict card: the verdict chip, one sentence ("On 17 of 20 weekdays in October you had
-  less than the official 6 minutes to change at Bern.") and the line "Judged by the official
-  minimum change time. The data shows how much time you had, not whether you made it." The
-  data has the trains' times, not yours: on a day with 5 instead of 6 minutes you may still
-  have caught the train. The verdict therefore gives one minute of grace: a day up to
-  1 minute short of the official minimum counts as made, a day 3 or more minutes short as
-  missed, and in between partly (the verdict card says so; the **Fuzzy words** view shows
-  the trapezoid next to the study's own word). Below: the plan B if you do miss it (next train you can catch, its
-  planned track and how much later you arrive), or why there is no verdict.
+- The verdict card: the verdict chip and one fuzzy sentence about the change: "On most
+  weekdays you get the planned 12 minutes to change at Bern." (Safe), "…, but sometimes you
+  lose several minutes of it." (At risk) or "At Bern you often lose several of the planned 6
+  minutes to change." (Risky). With little history a small line adds "Based on only 11
+  weekdays of history, so this is a rough guide." The verdict compares the time
+  you really had with the **planned** change time: losing up to 1 minute of it is fine,
+  losing 3 or more minutes counts as missed, in between partly. Below it the plan B: the
+  next train to your destination if you miss the connecting train ("Missed the IR35? Next
+  train to Zürich HB: 15:02 (IC81, planned track 2), arrives 15:58, 8 min earlier."), or why
+  there is no verdict.
 - **How is this verdict computed?** (opens on tap): the share of counted days with less than
   the official change time (p_miss), its membership in each verdict word (Safe, At risk,
   Risky; the highest one is the verdict) and a link to the **Fuzzy words** view with your

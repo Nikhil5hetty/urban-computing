@@ -77,7 +77,7 @@ STOP_HELP = (
 DAY_COLUMNS = {
     "day": "Day",
     "status": "Status",
-    "slack": "Change time vs official minimum",
+    "slack": "Change time vs planned",
     "delay": "Arrival delay",
     "caught": "Train taken",
 }

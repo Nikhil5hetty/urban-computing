@@ -37,8 +37,15 @@ import pandas as pd
 from pydantic import BaseModel, Field, field_validator
 
 from urban_computing.assistant import itinerary as itin
+from urban_computing.assistant import trip_answer as ta
 from urban_computing.assistant.contract import _default_study_config
-from urban_computing.assistant.engine import CAUTION, VOCAB_PATH, NoDataError, decision_sets
+from urban_computing.assistant.engine import (
+    CAUTION,
+    VOCAB_PATH,
+    NoDataError,
+    _best_quantifier,
+    decision_sets,
+)
 from urban_computing.assistant.render import DECISION_COLOR, DECISION_LABEL
 from urban_computing.assistant.trip_answer import (
     LATE,
@@ -47,6 +54,7 @@ from urban_computing.assistant.trip_answer import (
     time_needed,
     trip_answer,
     trip_view_model,
+    yardstick,
 )
 from urban_computing.assistant.trip_contract import (
     DayReplay,
@@ -58,6 +66,7 @@ from urban_computing.assistant.trip_contract import (
     minutes_of,
 )
 from urban_computing.data.transfer_times import as_date
+from urban_computing.fuzzy.miner import QUANTIFIER_TEXT
 from urban_computing.fuzzy.vocabulary import Trapezoid, Vocabulary, load_vocabulary
 
 _HHMM_DAY = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
@@ -161,6 +170,7 @@ class ConnectionCheck(BaseModel):
     feeder: FeederEvidence | None = None
     what_if: list[WhatIfRow] = Field(default_factory=list)
     cancelled_days: list[DayReplay] = Field(default_factory=list)
+    yardstick: str = "official"  # D-039: what the change is judged against (trip_answer)
 
 
 # ---------------------------------------------------------------------------- constants
@@ -357,8 +367,11 @@ def _check(
     elif answer is None:
         reason = f"no measured arrival at {q.destination} on the {n} {unit} of history"
     missed = vocab.summarizers[slack_words(config)]["missed"]
+    stick = yardstick(config)
     feeder, what_if = (
-        (None, []) if direct else _late_feeder(shown, counted, arrivals, connections, missed)
+        (None, [])
+        if direct
+        else _late_feeder(shown, counted, arrivals, connections, missed, stick == "planned")
     )
     return ConnectionCheck(
         itinerary=shown,
@@ -375,6 +388,7 @@ def _check(
         feeder=feeder,
         what_if=what_if,
         cancelled_days=cancelled,
+        yardstick=stick,
     )
 
 
@@ -428,14 +442,18 @@ def _tone(missed: Trapezoid | None, lo: float, hi: float, k: int) -> str:
 
 
 def _change_buckets(
-    required: float, slacks: list[float], connecting: str, missed: Trapezoid | None = None
+    required: float,
+    slacks: list[float],
+    connecting: str,
+    missed: Trapezoid | None = None,
+    top: str = "official minimum",
 ) -> list[FeederBucket]:
     """Days by real change time (UC-094), bucketed on slack = real change - required so the
     top row equals the made days: '6 min or more (official minimum)' (slack >= 0), '5 to 6
     min', '4 to 5 min', '3 to 4 min' (STEPS_BELOW rows, none below 0 min), then 'under 3
     min' or, if the steps reach 0 min, 'the S52 had already left'. Tones follow the
     'missed' word if given (`_tone`; D-038: 5 to 6 min is good with 1 min grace)."""
-    rows = [FeederBucket(label=f"{required:g} min or more (official minimum)",
+    rows = [FeederBucket(label=f"{required:g} min or more ({top})",
                          days=sum(x >= 0 for x in slacks), tone="good")]  # fmt: skip
     k = 1
     while k <= STEPS_BELOW and required - k >= 0:
@@ -457,6 +475,7 @@ def _late_feeder(
     arrivals: pd.DataFrame,
     connections: pd.DataFrame,
     missed: Trapezoid | None = None,
+    planned: bool = False,
 ) -> tuple[FeederEvidence, list[WhatIfRow]]:
     """FeederEvidence (real change time) and the what-if rows of a two-leg pattern over
     its counted days.
@@ -475,6 +494,11 @@ def _late_feeder(
     spare = float(it.planned_change_min - it.required_min)
     feeder_d, dep_d = _hub_delays(it, [d.operating_day for d in counted], arrivals, connections)
     slacks = [float(d.slack_min) for d in counted if d.slack_min is not None]
+    grace = grace_of(missed)[0] if missed is not None else 0.0
+    if planned:  # D-039: real change time against the planned change time
+        p_min = float(it.planned_change_min)
+        slacks = [float(d.actual_change_min) - p_min for d in counted
+                  if d.actual_change_min is not None]  # fmt: skip
     late_made = [
         (d.operating_day, feeder_d[d.operating_day], dep_d[d.operating_day])
         for d in counted
@@ -490,7 +514,11 @@ def _late_feeder(
         n_days=len(slacks),
         spare_min=spare,
         required_min=required,
-        buckets=_change_buckets(required, slacks, second.line, missed),
+        buckets=(
+            _change_buckets(float(it.planned_change_min), slacks, second.line, missed, "as planned")
+            if planned
+            else _change_buckets(required, slacks, second.line, missed)
+        ),
         feeder_delays=[feeder_d[d.operating_day] for d in counted if d.operating_day in feeder_d],
         departure_delays=[dep_d[d.operating_day] for d in counted if d.operating_day in dep_d],
         full_days=[
@@ -500,12 +528,17 @@ def _late_feeder(
     )
     known = [d for d in counted if d.operating_day in dep_d]
     delays = feeder.feeder_delays
-    steps = sorted({max(0.0, _minutes(spare + s)) for s in WHAT_IF_STEPS} | {0.0})
+    base = grace if planned else spare  # D-039: steps from the grace, else from the spare
+    steps = sorted({max(0.0, _minutes(base + s)) for s in WHAT_IF_STEPS} | {0.0})
     rows = []
     for late in steps:
         made = sum(
             it.planned_change_min + dep_d[d.operating_day] - late
-            >= (d.required_min if d.required_min is not None else it.required_min)
+            >= (
+                it.planned_change_min - grace
+                if planned
+                else (d.required_min if d.required_min is not None else it.required_min)
+            )
             for d in known
         )
         often = sum(x >= late for x in delays) if late else sum(x < ON_TIME_BELOW for x in delays)
@@ -636,6 +669,31 @@ def _need_short(check: ConnectionCheck) -> str:
     return re.sub(r" minutes?$", " min", _need(check))
 
 
+def _planned(check: ConnectionCheck) -> bool:
+    return check.yardstick == "planned" and len(check.itinerary.legs) == 2
+
+
+def _kept(check: ConnectionCheck) -> tuple[int, int]:
+    """D-039: (counted, not cancelled days with at least planned - grace minutes, counted
+    days); as `trip_answer.planned_count_sentence`."""
+    ans = check.answer
+    if ans is None:
+        return 0, check.change_days
+    grace, _ = _grace(check)
+    planned = float(check.itinerary.planned_change_min)  # type: ignore[arg-type]
+    counted = ans.counted_days()
+    kept = sum(1 for d in counted if not d.cancelled and d.actual_change_min is not None
+               and d.actual_change_min - planned >= -grace)  # fmt: skip
+    return kept, len(counted)
+
+
+def _change_sentences(check: ConnectionCheck) -> list:
+    """The answer's change explanations (quantified first if it passed, then the count)."""
+    if check.answer is None:
+        return []
+    return [e for e in check.answer.explanations if e.summarizer.startswith("connection_slack")]
+
+
 def _caption(check: ConnectionCheck) -> str:
     """UC-094: 'at least the official 6 min on 20 of 20 weekdays', 'under the official 6 min
     on 17 of 20 weekdays', plus '; IC81 cancelled on 1 more weekday (not counted)' (D-037);
@@ -648,10 +706,75 @@ def _caption(check: ConnectionCheck) -> str:
         return f"{DIRECT_REASON}{ran}{_cancel_caption(check)}"
     if check.verdict is None:
         return check.no_verdict_reason or ""
+    if _planned(check):  # D-039: 'planned 12 min on most weekdays' / '... on 15 of 19 weekdays'
+        planned = f"planned {check.itinerary.planned_change_min:g} min"
+        fuzzy = _fuzzy(check)
+        if fuzzy is not None:  # only fuzzy (Nikhil, 12 Dec 2026)
+            sep = ", " if check.verdict == "risky" else " "
+            return f"{planned}{sep}{fuzzy['caption']}"
+        k, n = _kept(check)
+        return f"{planned} on {k} of {n} {unit}"
     need = _need_short(check)
     if check.change_missed == 0:
         return f"at least {need} on {check.change_made} of {n} {unit}{_cancel_caption(check)}"
     return f"under {need} on {check.change_missed} of {n} {unit}{_cancel_caption(check)}"
+
+
+RISK_WORD = {"at_risk": "sometimes", "risky": "often"}  # the verdict's own fuzzy set
+
+
+def _fuzzy(check: ConnectionCheck) -> dict | None:
+    """The fuzzy summary of a planned-yardstick change (Nikhil, 12 Dec 2026: headline and
+    caption only fuzzy). Keys: headline, caption, thin.
+
+    Safe: 'On most weekdays you get the planned 13 minutes to change at Bern.' (core
+    quantifier of the highest truth on 1 - p_miss). At risk: '..., but sometimes you lose
+    several minutes of it.' Risky: 'At Bern you often lose several of the planned 6 minutes
+    to change.' 'sometimes' / 'often' are the verdict's decision sets read as words (the
+    membership of p_miss in the chosen set is the highest; methods §5), so the sentence and
+    the verdict come from the same fuzzy set. thin: the 'most weekdays' part does not pass
+    truth >= beta and the evidence check (`trip_answer._quantified`, as the Why sentences).
+    None without an answer."""
+    ans, it = check.answer, check.itinerary
+    if ans is None or check.p_miss is None or it.planned_change_min is None:
+        return None
+    hub, planned = str(it.change_at), float(it.planned_change_min)
+    if check.verdict == "risky":
+        return {
+            "headline": f"At {hub} you often lose several of the planned "
+            f"{ta._minute_text(planned)} to change.",
+            "caption": "often several min less",
+            "thin": False,
+        }
+    config = _default_study_config()
+    vocab = _vocabulary()
+    s = ta._stats(it, ans.days, vocab, slack_words(config), yardstick(config))
+    q_keep, _ = _best_quantifier(1.0 - check.p_miss, vocab)
+    kept = ta.planned_quantifier_sentence(ans.question, hub, q_keep, planned)
+    thin = (
+        ta._quantified(
+            1.0 - check.p_miss, 1.0 - s.mu_miss, s.miss_days, lambda q: q, "", "", vocab, config
+        )
+        is None
+    )
+    caption = _on_days(check, q_keep)
+    word = RISK_WORD.get(str(check.verdict))
+    if word is None:  # safe
+        return {"headline": kept, "caption": caption, "thin": thin}
+    return {
+        "headline": f"{kept[:-1]}, but {word} you lose several minutes of it.",
+        "caption": f"{caption}, {word} several min less",
+        "thin": thin,
+    }
+
+
+def _on_days(check: ConnectionCheck, q: str) -> str:
+    """'on most weekdays', 'on about half of the weekdays' (as the Why sentences)."""
+    counted = [] if check.answer is None else check.answer.counted_days()
+    days = _day_unit([d.operating_day for d in counted], check.day_type, 2)
+    if q == "about_half":
+        return f"on about half of the {days}"
+    return f"on {QUANTIFIER_TEXT.get(q, q.replace('_', ' ')).lower()} {days}"
 
 
 def _track_pair(t: TrackInfo | None) -> str | None:
@@ -755,6 +878,8 @@ def _headline(check: ConnectionCheck) -> str:
         return f"No change on this trip.{ran}{cancelled}"
     if check.verdict is None:
         return NO_VERDICT_HEADLINE
+    if _planned(check) and _fuzzy(check) is not None:  # D-039: only fuzzy (Nikhil, 12 Dec)
+        return _fuzzy(check)["headline"]
     need = _to_change(_need(check), str(it.change_at))
     if check.change_missed == 0:
         span = f"all {n} {unit}" if n > 1 else f"1 of 1 {unit}"
@@ -787,6 +912,14 @@ def _verdict_note(check: ConnectionCheck) -> str | None:
     counts as made, 3 or more min short as missed, in between partly. The data shows how
     much time you had, not whether you made it.' under a change verdict (UC-094, D-038;
     without grace only 'Judged by the official minimum change time. ...'), else None."""
+    if _planned(check) and check.verdict is not None:  # D-039: the rule is in the expander
+        fuzzy = _fuzzy(check)
+        if fuzzy is not None and fuzzy["thin"]:
+            n = check.change_days
+            return (
+                f"Based on only {n} {_counted_unit(check, n)} of history, so this is a rough guide."
+            )
+        return None
     if check.verdict is None or len(check.itinerary.legs) == 1:
         return None
     own = _need(check).startswith("your ")
@@ -801,15 +934,23 @@ def _verdict_note(check: ConnectionCheck) -> str | None:
 
 
 def _plan_b_line(check: ConnectionCheck) -> str | None:
-    """'If you do miss it: the IR35 leaves 2 min later from planned track 50 and reaches
-    Zürich HB at 09:06 (+12 min).'"""
+    """'Missed the IR16? Next train to Zürich HB: 07:38 (IR35, planned track 50), arrives
+    09:06 (+12 min).' or '..., arrives 15:58, 8 min earlier.' (UC-097: the next train to the
+    destination, whatever its line)."""
     pb = check.plan_b
     if pb is None or len(check.itinerary.legs) < 2:
         return None
-    track = f" from planned track {pb.planned_track}" if pb.planned_track else ""
+    missed = check.itinerary.legs[1].line
+    track = f", planned track {pb.planned_track}" if pb.planned_track else ""
+    if pb.extra_min < 0:
+        timing = f", {-pb.extra_min:g} min earlier"
+    elif pb.extra_min == 0:
+        timing = ", on time"
+    else:
+        timing = f" ({pb.extra_min:+g} min)"
     return (
-        f"If you do miss it: the {pb.leg.line} leaves {pb.wait_min:g} min later{track} and "
-        f"reaches {pb.leg.to_stop} at {pb.leg.planned_arr} ({pb.extra_min:+g} min)."
+        f"Missed the {missed}? Next train to {pb.leg.to_stop}: {pb.leg.planned_dep} "
+        f"({pb.leg.line}{track}), arrives {pb.leg.planned_arr}{timing}."
     )
 
 
@@ -839,6 +980,15 @@ def _change_box(check: ConnectionCheck) -> dict | None:
     it = check.itinerary
     if len(it.legs) == 1:
         return None
+    if _planned(check):  # D-039
+        text = (
+            f"{it.planned_change_min:g} min planned (official minimum {it.required_min:g}). "
+            f"Any delay of the {it.legs[0].line} cuts into it."
+        )
+        pair = _track_pair(check.tracks)
+        if pair:
+            text += f" {pair[0].upper()}{pair[1:]}."
+        return {"title": f"Change at {it.change_at} · {it.planned_change_min:g} min", "text": text}
     spare = float(it.planned_change_min - it.required_min)  # type: ignore[operator]
     to_spare = (
         "so no minute to spare" if spare <= 0
@@ -928,7 +1078,14 @@ def _change_time_block(check: ConnectionCheck) -> dict | None:
         )
     full = f.full_days
     few_full = bool(full) and 0 < check.change_missed and len(full) <= 3
-    if few_full:
+    if _planned(check):  # D-039: the official minimum as context only
+        short = check.change_missed
+        if short:
+            notes.append(
+                f"Less than the official minimum ({f.required_min:g} min) on {_days_text(short)}."
+            )
+        few_full, full = True, []  # no official-minimum notes below
+    elif few_full:
         known = [x for _, x in full if x is not None]
         when = (
             f", when the {f.feeder_line} was at most {_delay_word(max(known))}"
@@ -939,6 +1096,8 @@ def _change_time_block(check: ConnectionCheck) -> dict | None:
         notes.append(f"You had {has} only on {_day_list([d for d, _ in full])}{when}.")
     elif not full and check.change_missed:
         notes.append(f"You never had {need}.")
+    if _planned(check):
+        few_full = True
     for day, late, dep in [] if few_full else f.late_days_made:  # named above already
         notes.append(
             f"On {day.day} {day:%b} your {f.feeder_line} was {round(late, 1):g} min late, but you "
@@ -970,7 +1129,11 @@ def _what_if_block(check: ConnectionCheck) -> dict | None:
         return None
     it = check.itinerary
     second = it.legs[1]
-    req = f"{it.required_min:g} min"
+    if _planned(check):  # D-039: still at least planned - grace minutes
+        grace, _ = _grace(check)
+        req = f"{it.planned_change_min - grace:g}+ min"  # type: ignore[operator]
+    else:
+        req = f"{it.required_min:g} min"
     return {
         "title": f"How late can your {f.feeder_line} be?",
         "subtitle": f"{f.hub}, {rows[0].n_days} {_counted_unit(check, rows[0].n_days)} in "
@@ -1076,6 +1239,16 @@ def _verdict_math(check: ConnectionCheck) -> dict | None:
             f"Share of the {n} counted {unit} on which you reached "
             f"{check.itinerary.legs[-1].to_stop} late: p_late = {value:.2f}."
         )
+    elif _planned(check):  # D-039
+        grace, full = _grace(check)
+        planned = check.itinerary.planned_change_min
+        share_text = (
+            f"Share of the {n} counted {unit} on which you lost the planned {planned:g} minutes "
+            f"at {check.itinerary.change_at}: p_miss = {value:.2f}. Up to {grace:g} min less "
+            f"counts as kept, {full:g} or more min less as lost, in between partly."
+        )
+        if check.cancelled_days:
+            share_text += _cancel_sentence(check)
     elif _grace(check)[0] > 0:  # D-038
         grace, full = _grace(check)
         share_text = (
@@ -1109,6 +1282,20 @@ def _day_rows(check: ConnectionCheck, trip_days: list[dict]) -> list[dict]:
     counted)' (D-037), by date. Keys day, status, slack, delay, caught."""
     keys = ("day", "status", "slack", "delay", "caught")
     rows = [{k: d[k] for k in keys} for d in trip_days]
+    if _planned(check) and check.answer is not None:  # D-039: against the planned time
+        grace, full = _grace(check)
+        planned = float(check.itinerary.planned_change_min)  # type: ignore[arg-type]
+        for row, d in zip(rows, check.answer.days, strict=True):
+            if d.actual_change_min is None:
+                continue
+            lost = planned - d.actual_change_min
+            row["slack"] = f"{round(-lost, 1):+g} min"
+            if d.status == "made":
+                row["status"] = (
+                    "kept the planned time" if lost <= grace
+                    else f"lost {grace:g}–{full:g} min" if lost < full
+                    else f"lost {full:g}+ min"
+                )  # fmt: skip
     train = _cancelled_train(check)
     for d in check.cancelled_days:
         delay = d.arrival_delay_min

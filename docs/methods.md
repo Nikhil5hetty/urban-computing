@@ -929,6 +929,32 @@ change-time card's tones follow the word (5–6 min good, 3–5 min partly, unde
 Real data: IC1 17:22 → S52 18:34 at Bern risky, p_miss 0.84 → 0.31 (still risky); IC1 18:22
 → S52 19:34 risky → at risk; S52 → IR16 / IR35 / S5 → IC81 at Bern safe as before.
 
+**Planned change time as the yardstick (D-039, UC-097).** With `exact_trip.yardstick:
+planned` the verdict's slack is actual change time − planned change time (the replay keeps
+the official minimum for the day status, plan B and arrival). p_miss = mean μ_missed of the
+grace words on that slack. Sentences: quantified, on 1 − p_miss, "On {Q} {weekdays} you get
+the planned {P} minutes to change at {hub}." (β and evidence check); count (always) "You had
+at least {P − 1} of the planned {P} minutes at {hub} on {k} of {n} {weekdays}[, and 3 or
+more minutes less on {m}]." plus the plan-B cost (Why). Headline and card caption are only
+fuzzy (Nikhil, 12 Dec 2026): safe "On {Q} {weekdays} you get the planned {P} minutes to
+change at {hub}." (core quantifier of the highest truth on 1 − p_miss); at risk the same "…,
+but sometimes you lose several minutes of it."; risky "At {hub} you often lose several of
+the planned {P} minutes to change." "sometimes" / "often" are the at-risk / risky decision
+sets read as words (§5), so sentence and verdict come from the same fuzzy set; the core
+quantifiers are not used for the risk part because their gap around 0.25–0.4 gives no word
+with truth ≥ β there. When the kept part does not pass β and the evidence check, the note
+"Based on only {n} {weekdays} of history, so this is a rough guide." is shown. Captions
+"planned {P} min on {Q} {weekdays}[, sometimes several min less]" / "planned {P} min, often
+several min less"; plan B "Missed the {line}? Next train to
+{dest}: {hh:mm} ({line}, planned track …), arrives {hh:mm}, {n} min earlier | (+n min)."; the
+change-time card, what-if (steps from the grace: on time, 1, 2, 3, 5, 7 min late; "still
+{P − 1}+ min") and day table are relative to P. Real data (all patterns with ≥ 10 days,
+cancelled days left out): Safe / At risk / Risky 59 / 34 / 7 % (official minimum with grace:
+90 / 8.5 / 1.8 %). S52 14:19 → IR35 14:38 at Bern (P = 12, official 6 = Bern's station
+default): 11.4–16.1 min real, safe, "On most weekdays you get the planned 12 minutes to change
+at Bern."; plan B IC81 15:02, arrives 15:58, 8 min earlier. Zürich HB → Bern Bümpliz Nord
+from 17:15: IC1 17:22 and IC81 18:56 risky, IR35 17:48, IC8 17:56 and IC1 18:22 at risk.
+
 ### 5.6 Where does "missed" begin? Slack grace, post hoc (D-038, UC-095)
 
 Module `evaluation/slack_grace.py`, tables only, no hypothesis (the rule was chosen after the
