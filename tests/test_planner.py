@@ -379,6 +379,32 @@ def test_only_fuzzy_headline_and_caption(sc):
     assert detail_view_model(_query(), risky)["verdict_note"] is None
 
 
+def test_cluster_graph_data(sc):
+    """UC-098: one point per counted day with its real change time, its membership in the
+    grace 'missed' on change - planned, and its zone; the mean of the memberships (the
+    unmeasured days as 1) is p_miss; the curve is the word itself; none under the official
+    yardstick."""
+    ir16 = _by_line(_search(sc, config=CONFIG))["IR16"]
+    cl = detail_view_model(_query(), ir16)["verdict_math"]["cluster"]
+    missed = VOCAB.summarizers[GRACE_SLACK]["missed"]
+    assert (cl["planned"], cl["official"], cl["grace"], cl["full"]) == (10.0, 6.0, 1.0, 3.0)
+    assert len(cl["points"]) + cl["n_unmeasured"] == ir16.change_days == 11
+    for pt in cl["points"]:
+        slack = pt["change"] - 10.0
+        assert pt["mu"] == pytest.approx(float(missed(np.asarray(slack))))
+        assert pt["zone"] == ("kept" if slack >= -1 else "lost" if slack <= -3 else "partly")
+    mean = (sum(pt["mu"] for pt in cl["points"]) + cl["n_unmeasured"]) / ir16.change_days
+    assert mean == pytest.approx(ir16.p_miss) and cl["value"] == pytest.approx(ir16.p_miss)
+    assert [pt["day"] for pt in cl["points"]][:2] == ["Thu 1 Oct", "Fri 2 Oct"]
+    assert {pt["zone"] for pt in cl["points"]} == {"kept", "partly", "lost"}
+    assert cl["curve"]["mu"] == pytest.approx(
+        [float(missed(np.asarray(x))) for x in cl["curve"]["slack"]]
+    )
+    assert cl["word"] == "At risk"
+    official = _by_line(_search(sc))["IR16"]  # official yardstick: no cluster graph
+    assert detail_view_model(_query(), official)["verdict_math"]["cluster"] is None
+
+
 def test_arrival_rule_from_config(sc):
     cfg = _cfg(verdict="arrival")
     ir16 = _by_line(_search(sc, config=cfg))["IR16"]
@@ -758,6 +784,8 @@ def _allowed(query: PlannerQuery, checks: list[ConnectionCheck]) -> set[str]:
         allowed |= {str(len(c.cancelled_days))}
         for d, _, _ in c.feeder.late_days_made if c.feeder else []:
             allowed |= {str(d.day)}
+        if c.answer is not None:  # UC-098: the days named in the cluster graph
+            allowed |= {str(d.operating_day.day) for d in c.answer.days}
         if c.feeder is not None:  # UC-094: full-time days, median feeder delay (one decimal)
             allowed |= {str(d.day) for d, _ in c.feeder.full_days}
             if c.feeder.feeder_delays:

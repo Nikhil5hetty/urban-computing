@@ -945,7 +945,11 @@ quantifiers are not used for the risk part because their gap around 0.25–0.4 g
 with truth ≥ β there. When the kept part does not pass β and the evidence check, the note
 "Based on only {n} {weekdays} of history, so this is a rough guide." is shown. Captions
 "planned {P} min on {Q} {weekdays}[, sometimes several min less]" / "planned {P} min, often
-several min less"; plan B "Missed the {line}? Next train to
+several min less". "How is this verdict computed?" opens with the cluster graph (UC-098,
+`app/cluster_view.py`, data `verdict_math.cluster`): every counted day as a dot at its real
+change time, stacked in 0.25-min bins, on the zones kept (≤ 1 min less than planned) / partly
+lost / lost (≥ 3 min less); above it the "missed" curve with the same days at their
+membership; caption "p_miss = mean membership in 'missed' = … → {verdict}". Plan B "Missed the {line}? Next train to
 {dest}: {hh:mm} ({line}, planned track …), arrives {hh:mm}, {n} min earlier | (+n min)."; the
 change-time card, what-if (steps from the grace: on time, 1, 2, 3, 5, 7 min late; "still
 {P − 1}+ min") and day table are relative to P. Real data (all patterns with ≥ 10 days,

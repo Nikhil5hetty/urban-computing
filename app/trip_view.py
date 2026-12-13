@@ -34,6 +34,7 @@ from zoneinfo import ZoneInfo
 import pandas as pd
 import streamlit as st
 
+from app import cluster_view
 from app.data import AppData, app_config
 from urban_computing.assistant import itinerary as itin
 from urban_computing.assistant import planner
@@ -779,6 +780,8 @@ def _detail_page(vm: dict) -> None:
     st.markdown(detail_html(vm), unsafe_allow_html=True)
     if vm.get("verdict_math"):
         with st.expander(vm["verdict_math"]["title"]):
+            if vm["verdict_math"].get("cluster"):  # UC-098: the days, then the share
+                cluster_view.render(vm["verdict_math"]["cluster"])
             for kind, text in verdict_math_blocks(vm["verdict_math"]):
                 st.markdown(text, unsafe_allow_html=kind == "html")
     if vm.get("why"):
