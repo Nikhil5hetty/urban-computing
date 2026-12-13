@@ -149,7 +149,7 @@ def test_ic1_own_change_time_is_risky_on_arrival():
     assert ans.decision == "risky"
     assert ans.judged_against == "own"
     assert ans.plan_b == PLAN_B and ans.tracks == TRACKS
-    assert ans.provenance.period == "2026-10-01..2026-10-28"
+    assert ans.provenance.period == "2026-09-12..2026-12-11"
 
 
 def test_ir16_counts_only_counted_days_and_is_safe():
@@ -408,7 +408,7 @@ def test_view_model_keys_and_texts():
                              "counted": True, "slack": "-3 min", "delay": "+29 min",
                              "caught": "IR16 #2001"}  # fmt: skip
     assert vm["skipped_note"] is None
-    assert vm["footer"] == "Data: opentransportdata.swiss (Ist-Daten, Oct 2026)"
+    assert vm["footer"] == "Data: opentransportdata.swiss (Ist-Daten, Sep to Dec 2026)"
     e = vm["explanations"][0]
     assert (e["truth"], e["badge"], e["n_text"]) == (None, None, "based on 6 days")
 
@@ -672,7 +672,7 @@ def test_day_weights_halve_every_half_life_and_default_to_equal():
     cfg = {**APP, "exact_trip": {**APP["exact_trip"], "half_life_days": 28,
                                  "window": {"end": date(2026, 12, 12)}}}  # fmt: skip
     assert reference_day(cfg) == date(2026, 12, 12)
-    assert reference_day(STUDY) == date(2026, 10, 28)  # no window: the study period's end
+    assert reference_day(STUDY) == STUDY["data"]["period"]["end"]  # no window: period end
     w = day_weights([date(2026, 12, 12), date(2026, 11, 14), date(2026, 10, 17)], cfg)
     assert w == pytest.approx([1.0, 0.5, 0.25])
     assert list(day_weights([MON, TUE], STUDY)) == [1.0, 1.0]  # no half-life: equal
@@ -694,6 +694,19 @@ def test_weighted_evidence_equals_the_study_check_at_equal_weights():
     w = np.linspace(0.2, 1.0, 25)
     c = weighted_evidence(mu, w, q, 0.95, "cr1_t")
     assert c["n_clusters"] < 25 and (c["hi"] - c["lo"]) > (a["hi"] - a["lo"]) * 0.99
+
+
+def test_weighted_evidence_does_not_depend_on_the_weights_scale():
+    """All days made (zero variation: the Clopper-Pearson guard) with the same relative
+    weights at two window ends: the same interval (found when the period end moved, D-041)."""
+    from urban_computing.assistant.trip_answer import weighted_evidence
+
+    q = VOCAB.quantifiers["core"]["most"]
+    w = 2.0 ** (-np.arange(20) / 28.0)
+    near, far = (weighted_evidence(np.ones(20), c * w, q, 0.95, "cr1_t") for c in (1.0, 0.2))
+    assert near["zero_variation"] and far["zero_variation"]
+    for k in ("lo", "hi", "v_low", "n_clusters"):
+        assert near[k] == pytest.approx(far[k]), k
 
 
 def test_recent_days_count_more_and_the_answer_stays_faithful():

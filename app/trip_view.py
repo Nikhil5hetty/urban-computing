@@ -38,6 +38,7 @@ from app import cluster_view
 from app.data import AppData, app_config
 from urban_computing.assistant import itinerary as itin
 from urban_computing.assistant import planner
+from urban_computing.assistant import render as answer_render
 
 TZ = ZoneInfo("Europe/Zurich")
 CONTAINER = "trip_planner"  # st.container key -> CSS class st-key-trip_planner
@@ -72,7 +73,7 @@ PICK_GONE_NOTE = "The connection in the link is not in this list; pick one below
 EMPTY_NOTE = "No connection found for this search. Try another time or day."
 NO_VERDICT = "No verdict"
 STOP_HELP = (
-    "Type to see matching stations ({n} rail stations in the October 2026 data). A name the "
+    "Type to see matching stations ({n} rail stations in the {period} data). A name the "
     "list does not show can still be typed and confirmed with Enter."
 )
 DAY_COLUMNS = {
@@ -84,11 +85,18 @@ DAY_COLUMNS = {
 }
 
 
-def search_caption(hubs: list[str]) -> str:
-    """Caption under the search card: what the list and the verdict are based on (D-036)."""
+def period_text(config: dict) -> str:
+    """'Sep to Dec 2026' / 'Oct 2026': the data period of `config` (D-041)."""
+    period = config["data"]["period"]
+    return answer_render._month(f"{period['start']}..{period['end']}")
+
+
+def search_caption(hubs: list[str], period: str = "the past") -> str:
+    """Caption under the search card: what the list and the verdict are based on (D-036);
+    `period` as `period_text` (D-041)."""
     names = ", ".join(hubs[:-1]) + f" or {hubs[-1]}" if len(hubs) > 1 else "".join(hubs)
     return (
-        "Connections the timetable offers, as they ran on October 2026 days of the same kind; "
+        f"Connections the timetable offers, as they ran on {period} days of the same kind; "
         "verdict from past runs of the same trains on the same kind of day (weekday or "
         f"weekend). Direct or one change at {names}; rail only; planned tracks."
     )
@@ -725,8 +733,9 @@ def _search_card(data: AppData, today: date) -> None:
     with st.container(key="trip_search"):
         c1, c2, c3 = st.columns([5, 1.6, 5], vertical_alignment="bottom")
         names = _stop_names(data, data.sample)
+        stop_help = STOP_HELP.format(n=len(names), period=period_text(data.config))
         stop = {"options": names, "index": None, "accept_new_options": True,
-                "format_func": stop_label, "help": STOP_HELP.format(n=len(names))}  # fmt: skip
+                "format_func": stop_label, "help": stop_help}  # fmt: skip
         c1.selectbox("From", key="trip_from", placeholder="Type a station, e.g. Bümpliz",
                      on_change=_resolve_stop, args=("trip_from", data), **stop)  # fmt: skip
         c2.button("⇄ Swap", key="trip_swap", on_click=_swap, help="Swap From and To",
@@ -737,7 +746,8 @@ def _search_card(data: AppData, today: date) -> None:
         d1.date_input("Travel date", key="trip_date", min_value=today, format="DD.MM.YYYY")
         d2.time_input("Depart at", key="trip_time", step=300)
         d3.button("Search", key="trip_go", type="primary", on_click=_submit, width="stretch")
-        st.caption(search_caption(list(data.config["connections"]["hubs"])))
+        st.caption(search_caption(list(data.config["connections"]["hubs"]),
+                                  period_text(data.config)))  # fmt: skip
 
 
 def _results(vm: dict) -> None:

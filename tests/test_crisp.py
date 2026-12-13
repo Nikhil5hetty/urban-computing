@@ -32,7 +32,7 @@ def test_returns_answer_with_crisp_decision_and_sentences():
     assert a.crisp_decision == a.decision == "safe"  # 10 / 200 = 0.05 < 0.075
     assert a.crisp_sentences and a.explanations == [] and a.p_miss is None
     assert a.question == Q()
-    assert a.provenance.period == "2026-10-01..2026-10-28" and a.provenance.fallback is False
+    assert a.provenance.period == "2026-09-12..2026-12-11" and a.provenance.fallback is False
     assert a.provenance.config_hash
     assert "Official punctuality view: safe." in a.to_text()
 

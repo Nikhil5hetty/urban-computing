@@ -50,6 +50,8 @@ def _month(period: str) -> str:
     start, end = date.fromisoformat(m.group(1)), date.fromisoformat(m.group(2))
     if (start.year, start.month) == (end.year, end.month):
         return start.strftime("%b %Y")
+    if start.year == end.year:  # D-041: 'Sep to Dec 2026'
+        return f"{start.strftime('%b')} to {end.strftime('%b %Y')}"
     return f"{start.strftime('%b %Y')} to {end.strftime('%b %Y')}"
 
 

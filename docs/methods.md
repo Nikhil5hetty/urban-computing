@@ -673,7 +673,8 @@ language-model prompts and H31-H33 (§6.1) use it.
 ### 5.3 Exact trip (app only, D-035, UC-087)
 
 Not part of the paper, the hypotheses or results/ (D-035 (2)). `assistant/itinerary.py` answers
-one concrete trip with at most one change at a study hub from the processed October tables;
+one concrete trip with at most one change at a study hub from the processed tables of the data
+period (D-041; the app's own window, D-040);
 all times are wall-clock minutes after midnight of the operating day.
 
 **Stops.** `find_stop` resolves a typed name against `arrivals.stop_name`: exact, then case-
@@ -814,8 +815,9 @@ invariants or results/. It composes §5.3 and §5.4 (`find_itineraries`, `replay
 `config/study.yaml exact_trip` (`verdict: change`, `min_days: 10`, `max_results: 6`).
 
 **Search.** The passenger gives From, To, travel date and "depart at". The day type of the
-travel date (Mon-Fri weekday, Sat/Sun weekend) picks the history: the October 2026 runs of
-that day type (the list is not yet the timetable of the travel date, D-036 (5), and says so).
+travel date (Mon-Fri weekday, Sat/Sun weekend) picks the history: the runs of that day type
+in the data window (D-040, D-041); before the 2027 timetable (UC-101) the list is not yet
+the timetable of the travel date (D-036 (5)) and says so.
 Candidates are the itineraries of `find_itineraries` departing the origin at or after
 "depart at" (to 23:59), direct and with one change at every study hub that is neither origin
 nor destination. Only offered itineraries (planned change ≥ T_pair, D-033) are kept; a

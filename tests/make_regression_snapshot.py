@@ -11,6 +11,11 @@ H11 evidence interval CR1 with t) updated only its H11 entries: hypotheses.H11, 
 srq1_h11_summaries table and the H11 rows of the ablations table. UC-080 (D-034) added
 H21 and H22, regenerated on main at 9425929 before any D-034 edit (the other entries were
 unchanged), so the revised defaults are checked against them too.
+UC-103 (D-041) drew eval/questions*.jsonl again from the 13 weeks; the sample run's SRQ2
+reads eval/questions.jsonl, so only its SRQ2 entries changed. Before updating them the
+old values were confirmed with the October question files of 4d049ed (code unchanged).
+Updated: hypotheses.H2a, H2b, H21, the srq2_examples and srq2_transfer_sensitivity tables
+and the H2a/H2b ablation rows; everything else is byte-equal.
 """
 
 from __future__ import annotations

@@ -77,7 +77,7 @@ a desktop screen; on a phone the fields and cards are shown one below the other.
 
 | Field | Meaning |
 |---|---|
-| From / To | Start typing and pick a station from the suggestions: all 1,613 rail stations in the October 2026 data. Accents are optional ("zurich hb", "bumpliz"); stations with accents show their plain spelling in brackets. A name not in the list can be typed and confirmed with Enter; it is matched to the station it names ("Bumpliz Nord" → "Bern Bümpliz Nord"). If no stop or several stops match, the view says so. **⇄ Swap** exchanges From and To. |
+| From / To | Start typing and pick a station from the suggestions: all rail stations in the data (the 13 weeks of history; 1,613 in October 2026). Accents are optional ("zurich hb", "bumpliz"); stations with accents show their plain spelling in brackets. A name not in the list can be typed and confirmed with Enter; it is matched to the station it names ("Bumpliz Nord" → "Bern Bümpliz Nord"). If no stop or several stops match, the view says so. **⇄ Swap** exchanges From and To. |
 | Travel date | Today or later (default today). Only the kind of day is used: weekday or weekend. |
 | Depart at | Connections leaving your origin at or after this time (default: now, rounded down to 5 minutes). |
 | Search | Shows the connections. Changing a field does nothing until you press Search. |
@@ -149,8 +149,8 @@ have no platform for trains, so the assistant never tells you the actual platfor
 station display.
 
 **What it does not do**: at most one change, and only at the three study hubs; rail only. The
-list comes from the October 2026 runs of that kind of day, not yet from the timetable of your
-travel date. The view needs the official transfer times; without them it shows a warning and
+list comes from the 2027 timetable for travel dates from 13 Dec 2026 (UC-101); for earlier
+dates from the runs of that kind of day in the last 13 weeks (D-040, D-041). The view needs the official transfer times; without them it shows a warning and
 does not search. Without the timetable's hub trips or the planned tracks, a caption says what
 is missing. On the synthetic sample data (`--sample`) the view only explains that the sample
 holds no trip. Until the connection search of the backend is installed, the view says that it
@@ -178,5 +178,5 @@ Two charts sit side by side on a wide screen and one below the other on a phone.
 
 ## Footer
 
-"Data: opentransportdata.swiss (Ist-Daten, Oct 2026)": the source and month of the
+"Data: opentransportdata.swiss (Ist-Daten, Sep to Dec 2026)": the source and months of the
 measurements. The assistant is not an official product of any transport operator.

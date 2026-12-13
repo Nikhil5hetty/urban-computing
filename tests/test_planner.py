@@ -595,10 +595,12 @@ def test_list_view_model_matches_the_sample_shape(sc):
     _same_shape(vm["cards"][0], samples.no_verdict_card())
     assert vm["header"] == "Bern Bümpliz Nord → Zürich HB · Friday (weekday) · from 07:15"
     assert vm["day_note"] == (
-        "Connections as they ran on October 2026 weekdays, not yet from the timetable of "
+        "Connections as they ran on September to December 2026 weekdays, not yet from the "
+        "timetable of "
         "Fri 11 Dec 2026."
     )
-    assert vm["empty_note"] is None and vm["footer"] == samples.FOOTER
+    assert vm["empty_note"] is None
+    assert vm["footer"] == samples.FOOTER.replace("Oct 2026", "Sep to Dec 2026")  # D-041
     card = vm["cards"][0]
     assert card == {
         "key": IR16_KEY, "dep": "07:20", "arr": "08:54", "duration": "1 h 34",
@@ -627,12 +629,13 @@ def test_list_view_model_no_verdict_and_empty(sc):
     assert card["verdict"] is None
     assert card["verdict_caption"] == "only 2 Saturdays of history (minimum 10)"
     assert vm["header"].endswith("Saturday (weekend) · from 07:15")
-    assert "October 2026 weekend days" in vm["day_note"]
+    assert "September to December 2026 weekend days" in vm["day_note"]
     q = _query(depart_after="23:00")
     empty = list_view_model(q, [])
     assert empty["cards"] == [] and empty["header"].startswith("Bumpliz Nord → zurich hb")
     assert empty["empty_note"] == (
-        "No offered connection from Bumpliz Nord to zurich hb from 23:00 on October 2026 "
+        "No offered connection from Bumpliz Nord to zurich hb from 23:00 on September to "
+        "December 2026 "
         "weekdays, direct or with one change at Zürich HB, Bern or Olten."
     )
 
@@ -645,7 +648,8 @@ def test_detail_view_model(sc):
     assert vm["subtitle"] == "Bern Bümpliz Nord → Zürich HB · Fri 11 Dec 2026 · 1 h 34 · 1 change"
     assert vm["verdict"] == samples.AT_RISK
     assert vm["verdict_headline"] == (
-        "On 1 of 11 weekdays in October you had less than the official 6 minutes to change at "
+        "On 1 of 11 weekdays from September to December you had less than the official 6 "
+        "minutes to change at "
         "Bern. The IR16 was cancelled on 1 more weekday (14 Oct); cancelled days are not counted."
     )
     assert vm["verdict_note"] == (
@@ -670,7 +674,7 @@ def test_detail_view_model(sc):
     ct = vm["change_time"]
     assert (ct["title"], ct["subtitle"]) == (
         "How much time did you really have at Bern?",
-        "S52 actual arrival → IR16 actual departure, 11 weekdays in October 2026",
+        "S52 actual arrival → IR16 actual departure, 11 weekdays from September to December 2026",
     )
     assert [(r["label"], r["count_text"], r["share"], r["tone"]) for r in ct["rows"]] == [
         ("6 min or more (official minimum)", "10 days", 10 / 11, "good"),
@@ -683,8 +687,10 @@ def test_detail_view_model(sc):
         "minutes: the IR16 left Bern 9 min late."
     )
     wi = vm["what_if"]
-    assert (wi["title"], wi["subtitle"]) == ("How late can your S52 be?",
-                                             "Bern, 11 weekdays in October 2026")  # fmt: skip
+    assert (wi["title"], wi["subtitle"]) == (
+        "How late can your S52 be?",
+        "Bern, 11 weekdays from September to December 2026",
+    )
     assert wi["columns"] == ["S52", "How often it was", "You'd still have 6 min"]
     assert [(r["label"], r["often_text"], r["count_text"]) for r in wi["rows"]] == [
         ("on time", "8 of 11 days", "11 of 11 days"),
@@ -713,7 +719,7 @@ def test_detail_view_model(sc):
         "IR16 cancelled (not counted)"
     )
     assert set(vm["days"][0]) == {"day", "status", "slack", "delay", "caught"}
-    assert vm["footer"] == samples.FOOTER
+    assert vm["footer"] == samples.FOOTER.replace("Oct 2026", "Sep to Dec 2026")  # D-041
     math_ = vm["verdict_math"]  # UC-093: p_miss = 1/11 = 0.09 -> safe 0.18, at risk 0.82
     assert (math_["input"], math_["value"]) == ("p_miss", ir16.p_miss)
     assert math_["share_text"] == (
@@ -741,14 +747,15 @@ def test_detail_view_model_without_verdict_and_direct(sc):
     assert vm["no_verdict_reason"] == "only 2 Saturdays of history (minimum 10)"
     assert vm["arrival"] is None and vm["verdict_note"] is None
     assert vm["change_time"]["subtitle"] == (
-        "S52 actual arrival → IR16 actual departure, 2 weekend days in October 2026"
+        "S52 actual arrival → IR16 actual departure, 2 weekend days from September to December 2026"
     )
     re_ = _by_line(_search(sc))["RE"]
     vm = detail_view_model(_query(), re_)
     assert vm["title"] == "07:35 → 08:59 · direct RE, no change"
     assert vm["verdict"] is None and vm["no_verdict_reason"] == "direct train, no change to check"
     assert vm["verdict_headline"] == (
-        "No change on this trip. The RE ran on 11 weekdays in October. The RE was cancelled on "
+        "No change on this trip. The RE ran on 11 weekdays from September to December. The RE was "
+        "cancelled on "
         "1 more weekday (6 Oct); cancelled days are not counted."
     )
     assert [r["kind"] for r in vm["timeline"]] == ["start", "end"]
@@ -886,7 +893,8 @@ def test_design_board_on_october_data():
     tracks = pd.read_parquet(p / "hub_tracks.parquet")
     q = PlannerQuery(origin="Bumpliz Nord", destination="Zürich HB", travel_date=FRIDAY,
                      depart_after="07:15")  # fmt: skip
-    checks = search(q, arrivals, connections, VOCAB, APP, hub_trips, tracks)
+    october = f.preregistered_period(APP)  # the board shows the October data (D-041)
+    checks = search(q, arrivals, connections, VOCAB, october, hub_trips, tracks)
     cards = {c["key"]: c for c in list_view_model(q, checks)["cards"]}
     ir16 = "S52#16223 07:19>07:26 | IR16#2163 07:36>08:54"
     ir35 = "S52#16223 07:19>07:26 | IR35#2361 07:38>09:06"

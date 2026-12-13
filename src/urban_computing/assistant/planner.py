@@ -207,7 +207,7 @@ DIRECT_REASON = "direct train, no change to check"
 def day_type_of(travel_date: date) -> DayType:
     """Mon-Fri -> "weekday", Sat/Sun -> "weekend" (contract.WeekdayGroup values).
 
-    Input: the travel date. Output: the day type whose October runs are the evidence."""
+    Input: the travel date. Output: the day type whose past runs are the evidence."""
     return "weekend" if travel_date.weekday() in WEEKEND_DAYS else "weekday"
 
 
@@ -714,12 +714,22 @@ def _period(checks: list[ConnectionCheck]) -> tuple[date, date]:
 
 
 def _month(checks: list[ConnectionCheck], fmt: str) -> str:
-    """'October' / 'October 2026' / 'Oct 2026' (strftime `fmt`) of the data period;
-    'Oct 2026 to Nov 2026' style if it spans months."""
+    """'October' / 'October 2026' / 'Oct 2026' (strftime `fmt`) of the data period; over
+    several months of one year 'September to December 2026' / 'Sep to Dec 2026' /
+    'September to December' (D-041), across years 'Dec 2026 to Jan 2027'."""
     lo, hi = _period(checks)
     if (lo.year, lo.month) == (hi.year, hi.month):
         return lo.strftime(fmt)
+    if lo.year == hi.year:
+        return f"{lo.strftime(fmt.replace(' %Y', ''))} to {hi.strftime(fmt)}"
     return f"{lo.strftime(fmt)} to {hi.strftime(fmt)}"
+
+
+def _in_month(checks: list[ConnectionCheck], fmt: str) -> str:
+    """'in October 2026', or 'from September to December 2026' over several months."""
+    lo, hi = _period(checks)
+    one = (lo.year, lo.month) == (hi.year, hi.month)
+    return f"{'in' if one else 'from'} {_month(checks, fmt)}"
 
 
 def _footer(checks: list[ConnectionCheck]) -> str:
@@ -1072,10 +1082,10 @@ def _headline(check: ConnectionCheck) -> str:
     trip. The RE ran on 11 weekdays in October.'"""
     n, it = check.change_days, check.itinerary
     unit = _counted_unit(check, n)
-    month = _month([check], "%B")
+    month = _in_month([check], "%B")
     cancelled = _cancel_sentence(check)
     if len(it.legs) == 1:
-        ran = f" The {it.legs[0].line} ran on {n} {unit} in {month}." if n else ""
+        ran = f" The {it.legs[0].line} ran on {n} {unit} {month}." if n else ""
         return f"No change on this trip.{ran}{cancelled}"
     if check.verdict is None:
         return NO_VERDICT_HEADLINE
@@ -1084,8 +1094,8 @@ def _headline(check: ConnectionCheck) -> str:
     need = _to_change(_need(check), str(it.change_at))
     if check.change_missed == 0:
         span = f"all {n} {unit}" if n > 1 else f"1 of 1 {unit}"
-        return f"On {span} in {month} you had at least {need}.{cancelled}"
-    return f"On {check.change_missed} of {n} {unit} in {month} you had less than {need}.{cancelled}"
+        return f"On {span} {month} you had at least {need}.{cancelled}"
+    return f"On {check.change_missed} of {n} {unit} {month} you had less than {need}.{cancelled}"
 
 
 VERDICT_NOTE = "Judged by {rule}. The data shows how much time you had, not whether you made it."
@@ -1310,7 +1320,7 @@ def _change_time_block(check: ConnectionCheck) -> dict | None:
         "title": f"How much time did you really have at {f.hub}?",
         "subtitle": (
             f"{f.feeder_line} actual arrival → {f.connecting_line} actual departure, {n} "
-            f"{_counted_unit(check, n)} in {_month([check], '%B %Y')}"
+            f"{_counted_unit(check, n)} {_in_month([check], '%B %Y')}"
         ),
         "rows": rows,
         "note": " ".join(notes) if notes else None,
@@ -1338,8 +1348,8 @@ def _what_if_block(check: ConnectionCheck) -> dict | None:
         req = f"{it.required_min:g} min"
     return {
         "title": f"How late can your {f.feeder_line} be?",
-        "subtitle": f"{f.hub}, {rows[0].n_days} {_counted_unit(check, rows[0].n_days)} in "
-        f"{_month([check], '%B %Y')}",
+        "subtitle": f"{f.hub}, {rows[0].n_days} {_counted_unit(check, rows[0].n_days)} "
+        f"{_in_month([check], '%B %Y')}",
         "columns": [f"{f.feeder_line}", "How often it was", f"You'd still have {req}"],
         "rows": [
             {

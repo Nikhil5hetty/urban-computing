@@ -189,8 +189,14 @@ def weighted_evidence(mu: np.ndarray, w: np.ndarray, Q, level: float, method: st
     """D-040: the evidence check of `evidence_interval` (one cluster per day) with day
     weights: every day is a cluster of size w, and the number of clusters is the effective
     number of days, so `interval_from_sums` gives the weighted CR1 interval (t on n_eff - 1
-    df) unchanged. Equal to `evidence_interval` if all w = 1. Keys as there."""
+    df) unchanged. Equal to `evidence_interval` if all w = 1. Keys as there.
+
+    The weights are first rescaled to sum to n_eff (then Σw² = n_eff too), so the result does
+    not depend on their scale: the CR1 part never did, but its zero-variation guard
+    (Clopper-Pearson on Σw rows) did, and the weights' scale moves with the window's end."""
     mu, w = np.asarray(mu, dtype=np.float64), np.asarray(w, dtype=np.float64)
+    if w.size and w.sum() > 0:
+        w = w * (effective_days(w) / w.sum())
     s = w * mu
     ci = interval_from_sums(
         w.sum(), s.sum(), effective_days(w), (s * s).sum(), (w * s).sum(), (w * w).sum(),

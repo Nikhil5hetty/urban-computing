@@ -10,7 +10,7 @@ import pandas as pd
 import pytest
 import yaml
 
-from tests.factories import DEFAULT_DAY, stop_events, ts
+from tests.factories import DEFAULT_DAY, preregistered_period, stop_events, ts
 from urban_computing.data.arrivals import build_arrivals
 from urban_computing.data.quality import build_quality_report
 
@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 @pytest.fixture
 def inputs():
-    config = yaml.safe_load((ROOT / "config/study.yaml").read_text())
+    config = preregistered_period(yaml.safe_load((ROOT / "config/study.yaml").read_text()))
     planned = ts(DEFAULT_DAY, "06:00")
     earlier = ts(DEFAULT_DAY, "05:59", 30)
     later = ts(DEFAULT_DAY, "06:00", 30)

@@ -1106,7 +1106,7 @@
      }
     },
     "flip_rate_fixed_2min": 0.7,
-    "h2a_point": 0.0,
+    "h2a_point": 0.3333333333333333,
     "n_below_official_minimum": 0,
     "n_cells": 10,
     "n_cells_lt20_usable": 5,
@@ -1150,12 +1150,12 @@
    "verdict": "blocked_by_invariant"
   },
   "H2a": {
-   "ci_high": 0.4898908364545974,
-   "ci_low": 0.0,
+   "ci_high": 0.7923403991979523,
+   "ci_low": 0.06149194472039626,
    "details": {
     "excluded": {
      "no_crisp_verdict": 0,
-     "no_fuzzy_verdict": 536
+     "no_fuzzy_verdict": 537
     },
     "flip_matrix": {
      "at_risk": {
@@ -1164,24 +1164,24 @@
       "safe": 0
      },
      "risky": {
-      "at_risk": 0,
-      "risky": 1,
+      "at_risk": 1,
+      "risky": 0,
       "safe": 0
      },
      "safe": {
       "at_risk": 0,
       "risky": 0,
-      "safe": 3
+      "safe": 2
      }
     },
     "n_cells": 540,
-    "n_compared": 4,
-    "n_fallback": 4,
-    "n_flips": 0,
+    "n_compared": 3,
+    "n_fallback": 3,
+    "n_flips": 1,
     "n_questions": 540
    },
    "p": null,
-   "point": 0.0,
+   "point": 0.3333333333333333,
    "value": null,
    "verdict": "blocked_by_invariant"
   },
@@ -1190,19 +1190,19 @@
    "ci_low": null,
    "details": {
     "long": {
-     "flip_rate": 0.0,
-     "n": 2,
+     "flip_rate": null,
+     "n": 0,
      "n_flips": 0
     },
-    "n_between": 0,
+    "n_between": 1,
     "short": {
      "flip_rate": 0.0,
      "n": 2,
      "n_flips": 0
     }
    },
-   "p": 1.0,
-   "point": 0.0,
+   "p": null,
+   "point": null,
    "value": null,
    "verdict": "blocked_by_invariant"
   },
@@ -1789,74 +1789,74 @@
    },
    {
     "ablation": "min_transfer",
-    "baseline_value": "0.0",
-    "baseline_verdict": "not_supported",
+    "baseline_value": "0.3333333333333333",
+    "baseline_verdict": "supported",
     "hypothesis": "H2a",
     "metric": "verdict_flip_rate",
     "note": "",
     "setting": "1",
-    "value": "0.0",
-    "verdict": "not_supported",
+    "value": "0.3333333333333333",
+    "verdict": "supported",
     "verdict_changes": "False"
    },
    {
     "ablation": "min_transfer",
-    "baseline_value": "0.0",
-    "baseline_verdict": "not_supported",
+    "baseline_value": "",
+    "baseline_verdict": "inconclusive",
     "hypothesis": "H2b",
     "metric": "flip_rate_short_minus_long",
     "note": "",
     "setting": "1",
-    "value": "0.0",
-    "verdict": "not_supported",
+    "value": "",
+    "verdict": "inconclusive",
     "verdict_changes": "False"
    },
    {
     "ablation": "min_transfer",
-    "baseline_value": "0.0",
-    "baseline_verdict": "not_supported",
+    "baseline_value": "0.3333333333333333",
+    "baseline_verdict": "supported",
     "hypothesis": "H2a",
     "metric": "verdict_flip_rate",
     "note": "",
     "setting": "3",
-    "value": "0.0",
-    "verdict": "not_supported",
+    "value": "0.3333333333333333",
+    "verdict": "supported",
     "verdict_changes": "False"
    },
    {
     "ablation": "min_transfer",
-    "baseline_value": "0.0",
-    "baseline_verdict": "not_supported",
+    "baseline_value": "",
+    "baseline_verdict": "inconclusive",
     "hypothesis": "H2b",
     "metric": "flip_rate_short_minus_long",
     "note": "",
     "setting": "3",
-    "value": "0.0",
-    "verdict": "not_supported",
+    "value": "",
+    "verdict": "inconclusive",
     "verdict_changes": "False"
    },
    {
     "ablation": "min_transfer",
-    "baseline_value": "0.0",
-    "baseline_verdict": "not_supported",
+    "baseline_value": "0.3333333333333333",
+    "baseline_verdict": "supported",
     "hypothesis": "H2a",
     "metric": "verdict_flip_rate",
     "note": "",
     "setting": "4",
-    "value": "0.0",
-    "verdict": "not_supported",
+    "value": "0.3333333333333333",
+    "verdict": "supported",
     "verdict_changes": "False"
    },
    {
     "ablation": "min_transfer",
-    "baseline_value": "0.0",
-    "baseline_verdict": "not_supported",
+    "baseline_value": "",
+    "baseline_verdict": "inconclusive",
     "hypothesis": "H2b",
     "metric": "flip_rate_short_minus_long",
     "note": "",
     "setting": "4",
-    "value": "0.0",
-    "verdict": "not_supported",
+    "value": "",
+    "verdict": "inconclusive",
     "verdict_changes": "False"
    },
    {
@@ -3336,31 +3336,50 @@
     "zero_variation": "False"
    }
   ],
-  "srq2_examples": [],
+  "srq2_examples": [
+   {
+    "arr_line": "S3",
+    "arr_product": "",
+    "crisp_decision": "risky",
+    "dep_line": "",
+    "dep_product": "",
+    "explanation": "With 5 minutes to change, few of the S3 arrivals at Olten are too late for your transfer.",
+    "fallback": "True",
+    "fuzzy_decision": "at_risk",
+    "hub": "Olten",
+    "margin_min": "5.0",
+    "n": "4",
+    "question_id": "q0280",
+    "text": "The official punctuality view rates this trip risky. For your 5-minute transfer at Olten, the verdict is at risk. With 5 minutes to change, few of the S3 arrivals at Olten are too late for your transfer.",
+    "time_band": "midday",
+    "truth": "0.9",
+    "weekday_group": "weekday"
+   }
+  ],
   "srq2_transfer_sensitivity": [
    {
-    "flip_rate": "0.0",
+    "flip_rate": "0.3333333333333333",
     "min_transfer_minutes": "1",
-    "n": "4",
-    "n_flips": "0"
+    "n": "3",
+    "n_flips": "1"
    },
    {
-    "flip_rate": "0.0",
+    "flip_rate": "0.3333333333333333",
     "min_transfer_minutes": "2",
-    "n": "4",
-    "n_flips": "0"
+    "n": "3",
+    "n_flips": "1"
    },
    {
-    "flip_rate": "0.0",
+    "flip_rate": "0.3333333333333333",
     "min_transfer_minutes": "3",
-    "n": "4",
-    "n_flips": "0"
+    "n": "3",
+    "n_flips": "1"
    },
    {
-    "flip_rate": "0.0",
+    "flip_rate": "0.3333333333333333",
     "min_transfer_minutes": "4",
-    "n": "4",
-    "n_flips": "0"
+    "n": "3",
+    "n_flips": "1"
    }
   ]
  }

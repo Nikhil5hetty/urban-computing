@@ -10,7 +10,7 @@ import pandas as pd
 import pytest
 import yaml
 
-from tests.factories import stop_events, ts
+from tests.factories import preregistered_period, stop_events, ts
 from urban_computing.data.ingest import ingest_all
 from urban_computing.data.quality import build_quality_report
 from urban_computing.evaluation import invariants, registry
@@ -20,7 +20,7 @@ CONFIG = Path("config/study.yaml")
 
 
 def _config(tmp_path, raw_dir):
-    config = yaml.safe_load(CONFIG.read_text())
+    config = preregistered_period(yaml.safe_load(CONFIG.read_text()))
     config["data"]["raw_dir"] = str(raw_dir)
     config["data"]["interim_dir"] = str(tmp_path / "interim")
     path = tmp_path / "study.yaml"

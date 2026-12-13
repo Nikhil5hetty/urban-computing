@@ -2,7 +2,7 @@
 
 Interfaces frozen by UC-085 (tests/test_exact_trip_interfaces.py); bodies are UC-087.
 
-Inputs (all October 2026, rail only, D-035):
+Inputs (the data period, rail only, D-035, D-041):
 - `arrivals`: ARRIVALS frame (`data/processed/arrivals.parquet`), every rail stop of every
   run; the same `journey_id` along a run, the train number inside it
   (`ch:1:sjyid:100015:16223-002` -> '16223'). No departure rows: the planned departure at

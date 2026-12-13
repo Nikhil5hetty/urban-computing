@@ -6,14 +6,16 @@ study:
 data:
   source: opentransportdata.swiss Ist-Daten v2 (actual data)
   licence_note: "Open use. Must provide the source. (opentransportdata.swiss)"
-  # 28 consecutive operating days from the October 2026 monthly archive (D-005).
+  # 13 weeks, 91 consecutive operating days on the 2026 timetable (D-041; the pre-registered
+  # 1-28 Oct 2026 of D-005 is kept as a check). Sep-Nov from the monthly archives, December
+  # from the daily files.
   period:
-    start: 2026-10-01
-    end: 2026-10-28
-  # Two disjoint halves used for stability checks (H1b).
+    start: 2026-09-12
+    end: 2026-12-11
+  # Two disjoint halves used for stability checks (H1b); the split of data/app_window.py.
   halves:
-    first:  [2026-10-01, 2026-10-14]
-    second: [2026-10-15, 2026-10-28]
+    first:  [2026-09-12, 2026-10-27]
+    second: [2026-10-28, 2026-12-11]
   raw_dir: data/raw/ist-daten
   service_points_dir: data/raw/service-points
   interim_dir: data/interim
