@@ -191,7 +191,8 @@ def test_list_shows_three_cards_with_chips_and_verdicts(monkeypatch, fakes):
     assert ">Safe</span>" in cards[0]
     assert "planned 10 min on most weekdays" in cards[0]
     assert ">At risk</span>" in cards[2]
-    assert "planned 10 min on 9 of 12 weekdays" in cards[2]
+    assert "planned 10 min on most weekdays, sometimes too little time" in cards[2]
+    assert "Strict" in cards[2] and "under it on 1 of 12 weekdays" in cards[2]  # D-045
     assert "background:#FCEBD7;color:#8A4B00" in cards[2]
     assert samples.FOOTER in md
     labels = [b.label for b in at.button]

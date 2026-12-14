@@ -660,8 +660,8 @@ SPARE_BINS = ("0", "1", "2", "3", "4", "5", "6+")  # srq2_change._spare_bin
 
 def _h21c_macros(sink: _Sink, results: Mapping[str, Any], config: Mapping[str, Any]) -> None:
     """H2.1 / H2.2 on the change rule (UC-109, D-045): flip matrix (tables/h21c_flips.tex,
-    `\\HtwoonecSafeToRisky`, ...), the crisp and fuzzy word shares
-    (`\\HtwoonecCrispSafePct`, `\\HtwoonecFuzzyRiskyPct`, ...) and the flip rate per hub x
+    `\\ChangeRuleSafeToRisky`, ...), the crisp and fuzzy word shares
+    (`\\ChangeRuleCrispSafePct`, `\\ChangeRuleFuzzyRiskyPct`, ...) and the flip rate per hub x
     spare b = P - T (tables/h21c_spare.tex)."""
     details = ((results.get("hypotheses") or {}).get("H21c") or {}).get("details") or {}
     src = "results.json H21c; " + EVAL_HINT
@@ -670,11 +670,11 @@ def _h21c_macros(sink: _Sink, results: Mapping[str, Any], config: Mapping[str, A
               for f, _ in DECISIONS}  # fmt: skip
     complete = bool(fm) and all(v is not None for v in counts.values())
     for (c, f), v in counts.items():
-        sink.num(f"Htwoonec{camel(c)}To{camel(f)}", v, src)
+        sink.num(f"ChangeRule{camel(c)}To{camel(f)}", v, src)
     for view in ("crisp", "fuzzy"):
         shares = details.get(f"share_{view}") or {}
         for w, _ in DECISIONS:
-            sink.pct(f"Htwoonec{camel(view)}{camel(w)}Pct", _number(shares.get(w)), src)
+            sink.pct(f"ChangeRule{camel(view)}{camel(w)}Pct", _number(shares.get(w)), src)
     sink.table("h21c_flips.tex", _latex_table(
         "results/results.json (H21c flip_matrix)",
         "H2.1 on the change rule (D-045): change patterns by verdict; rows the crisp "
@@ -691,7 +691,7 @@ def _h21c_macros(sink: _Sink, results: Mapping[str, Any], config: Mapping[str, A
         for b in SPARE_BINS:
             r = (by_hub.get(hub) or {}).get(b) or {}
             tag = "SixPlus" if b == "6+" else DIGITS[int(b)].capitalize()
-            sink.pct(f"Htwoonec{name_part(hub)}Spare{tag}Pct", _number(r.get("flip_rate")), src)
+            sink.pct(f"ChangeRule{name_part(hub)}Spare{tag}Pct", _number(r.get("flip_rate")), src)
     body = [[_tex_escape(h), *[pct(_number(((by_hub.get(h) or {}).get(b) or {}).get("flip_rate")))
                                for b in SPARE_BINS]] for h in hubs]  # fmt: skip
     all_row = ["All hubs"]

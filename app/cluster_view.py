@@ -28,10 +28,12 @@ MARGIN = 8.0  # minutes around the planned time shown at most
 
 
 def x_range(cluster: dict) -> tuple[float, float]:
-    """Axis range: all days and the zones, at most MARGIN minutes from the planned time."""
+    """Axis range: all days and the zones, at most MARGIN minutes from the planned time; under
+    the change rule (D-045) far enough left to show where 'missed' is fully true."""
     planned, full = cluster["planned"], cluster["full"]
     changes = [p["change"] for p in cluster["points"]] or [planned]
-    lo = max(min(min(changes), planned - full - 1.0, cluster["official"] - 0.5), planned - MARGIN)
+    margin = max(MARGIN, full + 1.0) if cluster.get("rule") == "change" else MARGIN
+    lo = max(min(min(changes), planned - full - 1.0, cluster["official"] - 0.5), planned - margin)
     hi = min(max(max(changes), planned + 2.0), planned + MARGIN)
     return float(np.floor(lo)), float(np.ceil(hi))
 
@@ -77,7 +79,8 @@ def _figure(cluster: dict, lo: float, hi: float, placed: list, top_level: int) -
     for zone, (a, b) in edges.items():
         if b > a:
             bottom.axvspan(a, b, color=ZONE[zone][2], zorder=0)
-            bottom.text((a + b) / 2, 1.0, ZONE[zone][3], transform=bottom.get_xaxis_transform(),
+            label = (cluster.get("zone_labels") or {}).get(zone, ZONE[zone][3])  # D-045
+            bottom.text((a + b) / 2, 1.0, label, transform=bottom.get_xaxis_transform(),
                         ha="center", va="bottom", fontsize=7, color=ZONE[zone][0])  # fmt: skip
     curve = cluster.get("curve") or {}
     if curve:

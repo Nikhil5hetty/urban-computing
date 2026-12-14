@@ -994,9 +994,9 @@ def test_h21c_change_rule_macros_and_tables(tmp_path):
     assert exp.export(res, out, quality_path=quality) == 0
     m = _macros(out.read_text())
     assert (exp.macro_base("H21c"), exp.macro_base("H22c")) == ("Htwoonec", "Htwotwoc")
-    assert m["HtwoonecRiskyToSafe"] == "3"
-    assert m["HtwoonecCrispRiskyPct"] == "19\\%" and m["HtwoonecFuzzyRiskyPct"] == "3.0\\%"
-    assert m["HtwoonecBernSpareZeroPct"] == "50\\%"
+    assert m["ChangeRuleRiskyToSafe"] == "3"
+    assert m["ChangeRuleCrispRiskyPct"] == "19\\%" and m["ChangeRuleFuzzyRiskyPct"] == "3.0\\%"
+    assert m["ChangeRuleBernSpareZeroPct"] == "50\\%"
     assert m["HtwotwocPointPp"]
     flips = (out.parent / "tables" / "h21c_flips.tex").read_text()
     assert "change rule" in flips and "GENERATED" in flips

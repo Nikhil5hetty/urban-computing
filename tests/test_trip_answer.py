@@ -56,7 +56,11 @@ GRACE = {
     **STUDY,
     "exact_trip": {**STUDY["exact_trip"], "verdict": "change", "yardstick": "official"},
 }
-PLANNED = {**STUDY, "exact_trip": {**STUDY["exact_trip"], "verdict": "change"}}  # the app (D-039)
+PLANNED = {  # D-039, the planned yardstick
+    **STUDY,
+    "exact_trip": {**STUDY["exact_trip"], "verdict": "change", "yardstick": "planned"},
+}
+CHANGE_RULE = {**STUDY, "exact_trip": {**STUDY["exact_trip"], "verdict": "change"}}  # D-045
 VOCAB = load_vocabulary(ROOT / "config" / "vocabulary.yaml")
 MON, TUE, WED, THU, FRI, _SAT, CHANGED = factories.TRIP_DAYS
 
@@ -623,9 +627,10 @@ def test_grace_memberships_sentences_and_faithfulness():
 # ---------------------------------------------------------------------------- planned (UC-097)
 
 
-def test_the_app_judges_against_the_planned_change_time():
-    assert yardstick(STUDY) == "planned" and yardstick({}) == "official"
-    assert YARDSTICKS == ("official", "planned")
+def test_the_app_judges_with_the_change_rule():
+    """D-045: the app's yardstick is the change membership; without the key "official"."""
+    assert yardstick(STUDY) == "change" and yardstick({}) == "official"
+    assert YARDSTICKS == ("official", "planned", "change")
     with pytest.raises(ValueError):
         yardstick({"exact_trip": {"yardstick": "fastest"}})
 
@@ -712,6 +717,7 @@ def test_weighted_evidence_does_not_depend_on_the_weights_scale():
 def test_recent_days_count_more_and_the_answer_stays_faithful():
     """A bad September and a good November: the weighted p_miss is below the mean."""
     cfg = {**APP, "exact_trip": {**APP["exact_trip"], "half_life_days": 28, "verdict": "change",
+                                 "yardstick": "planned",
                                  "window": {"end": date(2026, 11, 27)}}}  # fmt: skip
     sept = [date(2026, 9, 14) + timedelta(days=i) for i in range(0, 5)]
     nov = [date(2026, 11, 16) + timedelta(days=i) for i in range(0, 10) if i % 7 < 5]
@@ -726,3 +732,78 @@ def test_recent_days_count_more_and_the_answer_stays_faithful():
     assert verify_trip_answer(weighted, VOCAB, cfg) == []
     flat = {**cfg, "exact_trip": {**cfg["exact_trip"], "half_life_days": None}}
     assert verify_trip_answer(weighted, VOCAB, flat)  # other weights recompute otherwise
+
+
+# ---------------------------------------------------------------------------- change rule (D-045)
+
+IR35_12 = Leg(line="IR35", train_no="2361", from_stop="Bern", to_stop="Zürich HB",
+              planned_dep="07:41", planned_arr="09:06")  # fmt: skip
+IC8_6 = Leg(line="IC8", train_no="808", from_stop="Bern", to_stop="Zürich HB",
+            planned_dep="07:35", planned_arr="08:31")  # fmt: skip
+
+
+def _change_days(changes: list[float], required: float, leg: Leg) -> list[DayReplay]:
+    """One weekday per real change time: made if c >= the official minimum, else a miss
+    with plan B (arriving 12 min late)."""
+    return [
+        _made(d, required, c, 0.0, leg) if c >= required else _plan_b_day(d, required, c, 12.0)
+        for d, c in zip(weekdays(len(changes)), changes, strict=True)
+    ]
+
+
+def test_change_rule_is_the_app_setting_and_p_miss_is_the_mean_membership():
+    """D-045, Bern with 12 min planned and the official 6: c = 12 / 11 kept, 10 -> 1/12, 8 ->
+    0.25, 6 (exactly the official minimum) -> 5/12, 5 -> 0.5, 4 -> 0.75, 3 -> 1. Equal weights:
+    p_miss = the mean of `Vocabulary.change_missed` over the counted days."""
+    assert yardstick(STUDY) == "change"
+    it = _itinerary(IR35_12)
+    assert (it.planned_change_min, it.required_min) == (12.0, 6.0)
+    changes = [12.0, 11.0, 10.0, 8.0, 6.0, 5.0, 4.0, 3.0, 13.0, 12.0, 12.0, 12.0]
+    expected = [0, 0, 1 / 12, 0.25, 5 / 12, 0.5, 0.75, 1, 0, 0, 0, 0]
+    mu = VOCAB.change_missed(np.array(changes), 6.0, 12.0)
+    assert mu == pytest.approx(expected)
+    ans = trip_answer(factories.trip_question(), it, _change_days(changes, 6.0, IR35_12), VOCAB,
+                      CHANGE_RULE)  # fmt: skip
+    assert ans.p_miss == pytest.approx(float(np.mean(mu))) == pytest.approx(3.0 / 12)
+    assert ans.decision == decide(ans.p_miss, decision_sets(CHANGE_RULE))
+    assert verify_trip_answer(ans, VOCAB, CHANGE_RULE) == []
+    count = [e for e in ans.explanations if e.summarizer == "change_missed:missed"]
+    assert count[-1].sentence == (
+        "At Bern you had the planned 12 minutes (at most 1 min less) on 6 of 12 weekdays, at "
+        "least the official 6 minutes on 9, and 3 or more minutes less than the official "
+        "minimum on 1. If you miss the IR35, the next train gets you there up to 12 min later."
+    )
+    # the other yardsticks recompute other numbers: the stated answer is not theirs
+    assert verify_trip_answer(ans, VOCAB, PLANNED) and verify_trip_answer(ans, VOCAB, GRACE)
+
+
+def test_change_rule_without_spare_is_the_grace_word():
+    """P = T (6 = 6): the change membership equals the D-038 grace word on c - T, so the
+    change rule and the official yardstick with grace give the same p_miss."""
+    it = _itinerary(IC8_6)
+    assert it.planned_change_min == it.required_min == 6.0
+    changes = [6.5, 5.5, 5.0, 4.0, 3.0, 2.5, 6.0, 7.0, 8.0, 9.0]
+    grace = VOCAB.summarizers[GRACE_SLACK]["missed"]
+    assert VOCAB.change_missed(np.array(changes), 6.0, 6.0) == pytest.approx(
+        grace(np.array(changes) - 6.0)
+    )
+    days = _change_days(changes, 6.0, IC8_6)
+    q = factories.trip_question()
+    change = trip_answer(q, it, days, VOCAB, CHANGE_RULE)
+    assert change.p_miss == pytest.approx(trip_answer(q, it, days, VOCAB, GRACE).p_miss)
+    assert verify_trip_answer(change, VOCAB, CHANGE_RULE) == []
+
+
+def test_change_rule_headline_sentence_is_faithful():
+    """30 days with the planned 10 minutes: 'most' on 1 - p_miss, truth 1, evidence passes;
+    the sentence names both anchors."""
+    days = [_made(d, 6.0, 10.0, 0.0, IR16) for d in weekdays(30)]
+    ans = trip_answer(factories.trip_question(), IR16_IT, days, VOCAB, CHANGE_RULE)
+    first = ans.explanations[0]
+    assert first.summarizer == "change_missed:enough_time" and first.quantifier == "most"
+    assert first.sentence == (
+        "On most weekdays you have enough time to change at Bern (planned 10 min, official "
+        "minimum 6 min)."
+    )
+    assert first.truth == pytest.approx(1.0) and first.evidence is not None
+    assert ans.decision == "safe" and verify_trip_answer(ans, VOCAB, CHANGE_RULE) == []

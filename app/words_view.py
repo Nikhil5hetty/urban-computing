@@ -44,6 +44,7 @@ WORD_TEXT = {"about_half": "about half", "on_time": "on time", "slightly_late": 
              "very_late": "very late", "at_risk": "at risk", "late_for_my_transfer":
              "late for my transfer"}  # fmt: skip
 EXAMPLE_MARGIN_MIN = 4.0  # the margin of the "late for my transfer" example chart (minutes)
+CHANGE_EXAMPLES = ((6.0, 6.0), (10.0, 6.0), (12.0, 6.0))  # (planned P, official T), minutes
 POINTS = 601
 
 INTRO = (
@@ -60,7 +61,7 @@ TRUTH_RULE = (
 )
 VERDICT_RULE = (
     "**How the verdict is picked.** p_miss is the fuzzy share of the counted days that count "
-    "as missed (μ_missed of the change slack, with the grace shown under S). The verdict is "
+    "as missed (μ_missed at the change, the word shown under S). The verdict is "
     "the word below "
     "with the highest membership at p_miss; a tie goes to the more cautious word. The "
     "crossovers (membership 0.5) lie at 7.5 % and 25 %."
@@ -159,9 +160,11 @@ def panels(vocab: Vocabulary, config: dict) -> list[dict]:
         "note": "The study's pre-registered words: fully missed from 0.5 min short of the "
         "official minimum, partly between 0.5 and 0 min short.", "extra": False,
     })  # fmt: skip
+    if yardstick(config) == "change":
+        out.append(change_panel(vocab))
     if GRACE_SLACK in vocab.summarizers:
         grace, full = grace_of(vocab.summarizers[GRACE_SLACK]["missed"])
-        used = slack_words(config) == GRACE_SLACK
+        used = slack_words(config) == GRACE_SLACK and yardstick(config) != "change"
         wide = np.linspace(-5.0, 5.0, 1001)  # the full "missed" shoulder (fully true from -3)
         out.append({
             "group": "S", "key": "s_slack_grace",
@@ -222,6 +225,37 @@ def panels(vocab: Vocabulary, config: dict) -> list[dict]:
         "curves": verdict, "note": VERDICT_RULE, "extra": False,
     })  # fmt: skip
     return out
+
+
+def change_panel(vocab: Vocabulary) -> dict:
+    """D-045: the Exact trip's 'missed' at a change, over the actual change time c, for the
+    example connections CHANGE_EXAMPLES (planned P, official minimum T). One curve each:
+    `Vocabulary.change_missed(c, T, P)`; breaks = [T - full, T - grace, P - grace]."""
+    cm = vocab.change_missed
+    f, g, k = float(cm.full_short_min), float(cm.grace_min), float(cm.knee)
+    x = np.linspace(0.0, 14.0, 1401)
+    curves = []
+    for planned, official in CHANGE_EXAMPLES:
+        label = f"planned {planned:g}, official {official:g}"
+        curves.append({
+            "word": "missed", "label": label, "y": np.asarray(cm(x, official, planned)),
+            "breaks": [official - f, official - g, planned - g],
+            "text": (f"1 up to {official - f:g} min, {float(cm.knee_value(planned - official)):g} "
+                     f"at {official - g:g} min, 0 from {max(planned, official) - g:g} min"),
+        })  # fmt: skip
+    return {
+        "group": "S", "key": "s_change",
+        "title": "S · Missed at a change (used by the Exact trip)",
+        "question": "the real change time c judged between the official minimum T and the "
+        "planned change time P (D-045)",
+        "x": x, "x_label": "real change time c (minutes)", "unit": "min", "curves": curves,
+        "note": f"Fully missed from {f:g} min under the official minimum; at most {k:g} while "
+        f"you keep the official minimum less {g:g} min, so losing part of the planned time "
+        f"counts a little (tight, never missed); not missed from {g:g} min under the planned "
+        "time. With no spare (P = T) it is the grace word below. The strict view counts a day "
+        "as missed iff c < T.",
+        "extra": False,
+    }  # fmt: skip
 
 
 def verdict_at(config: dict, p_miss: float) -> list[tuple[str, float]]:

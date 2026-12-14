@@ -37,7 +37,10 @@ def _by_key() -> dict[str, dict]:
 
 def test_panels_cover_q_s_r_and_the_verdict_words_in_order():
     panels = wv.panels(VOCAB, CONFIG)
-    assert [p["group"] for p in panels if not p["extra"]] == ["Q", "S", "S", "S", "S", "R", "D"]
+    assert [p["group"] for p in panels if not p["extra"]] == [
+        "Q", "S", "S", "S", "S", "S", "R", "D"
+    ]  # fmt: skip
+    assert [p["key"] for p in panels if p["group"] == "S"][2] == "s_change"  # D-045
     keys = _by_key()
     assert [c["word"] for c in keys["q_core"]["curves"]] == list(RAW["quantifiers"]["core"])
     assert [c["word"] for c in keys["s_delay"]["curves"]] == list(
@@ -146,13 +149,24 @@ def test_words_view_marks_the_connections_p_miss(monkeypatch):
     assert not _run(monkeypatch, p_miss="oops").info  # a bad value is ignored
 
 
-def test_grace_panel_is_the_exact_trip_word():
-    """UC-095 (D-038): the grace words are shown next to the pre-registered ones and named
-    as the Exact trip's words."""
-    grace = _by_key()["s_slack_grace"]
-    assert grace["title"] == "S · Change slack with 1 min grace (used by the Exact trip)"
+def test_grace_panel_is_shown_and_the_change_panel_is_the_exact_trip_word():
+    """UC-095 (D-038): the grace words are shown next to the pre-registered ones; under the
+    D-045 change rule the Exact trip's word is the change membership (`s_change`), drawn for
+    three example connections, and P = T is the grace word."""
+    panels = _by_key()
+    grace = panels["s_slack_grace"]
+    assert grace["title"] == "S · Change slack with 1 min grace"
     missed = next(c for c in grace["curves"] if c["word"] == "missed")
     assert missed["breaks"] == [None, None, -3, -1]
     assert "fully missed from 3 min short" in grace["note"]
-    assert "against the planned change time" in grace["note"]  # D-039
-    assert "pre-registered" in _by_key()["s_slack"]["note"]
+    assert "pre-registered" in panels["s_slack"]["note"]
+    change = panels["s_change"]
+    assert change["title"] == "S · Missed at a change (used by the Exact trip)"
+    assert [c["breaks"] for c in change["curves"]] == [[3, 5, 5], [3, 5, 9], [3, 5, 11]]
+    x = change["x"]
+    same = change["curves"][0]["y"]  # P = T = 6: the grace word on c - 6
+    grace_word = VOCAB.summarizers["connection_slack_grace_minutes"]["missed"]
+    assert same == pytest.approx(np.asarray(grace_word(x - 6.0)))
+    bern = change["curves"][2]["y"]  # planned 12, official 6
+    assert float(bern[np.argmin(abs(x - 6.0))]) == pytest.approx(5 / 12)
+    assert "c < T" in change["note"]

@@ -3,7 +3,7 @@ id: UC-109
 title: "One rule for a change: H2.1 / H2.2 on the change rule (post hoc) and the Exact trip on the same rule"
 epic: evaluation
 milestone: M4
-status: in-progress
+status: done
 owner: nikhil
 estimate_h: 6
 depends_on: [UC-076, UC-095, UC-097, UC-108]
