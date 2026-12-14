@@ -201,6 +201,45 @@ hypotheses:
     decision: D-034
     ticket: UC-080
 
+  # SRQ2 on the change rule, POST HOC (D-045): defined 14 Dec 2026, after the H21 / H22
+  # results (Batch F, K) and before any run on this rule. H2.1 and H2.2 asked again with the
+  # same metric, test and decision rules, on the rule the app's Exact trip uses: unit = change
+  # pattern (exact train pair, planned change time, day type, >= 10 counted days); crisp =
+  # official minimum (missed iff actual change < T_pair); fuzzy = config/vocabulary.yaml
+  # `change_missed` between T_pair and the planned change time P; buffer = the timetable's
+  # spare b = P - T_pair. H21 and H22 above stay unchanged. The paper calls them
+  # "H2.1 (change rule)" and "H2.2 (change rule)".
+  - id: H21c
+    rq: SRQ2
+    statement: >
+      For connections the official timetable offers at the hubs, judged per change pattern,
+      the crisp official verdict (missed iff the actual change time is below the official
+      minimum transfer time) and the perception-aware fuzzy verdict (missed graded between
+      the official minimum and the planned change time) give a different decision word for
+      a non-trivial share of patterns.
+    metric: verdict_flip_rate_change
+    test: proportion with Wilson 95% CI
+    supported_if: "point >= 0.10 and ci_low > 0.02"
+    not_supported_if: "point < 0.02"
+    post_hoc: true
+    added: 2026-12-14
+    decision: D-045
+    ticket: UC-109
+
+  - id: H22c
+    rq: SRQ2
+    statement: >
+      On the change rule, flips concentrate on small spare (b <= 1 min between the planned
+      change time and the official minimum) compared to large spare (b >= 3 min).
+    metric: flip_rate_small_minus_large_spare
+    test: Fisher exact test, two-sided
+    supported_if: "point > 0 and p < 0.05"
+    not_supported_if: "point <= 0 or p >= 0.05"
+    post_hoc: true
+    added: 2026-12-14
+    decision: D-045
+    ticket: UC-109
+
 # Invariants: correctness gates, not hypotheses. Any failure blocks the paper numbers.
 invariants:
   - id: I1

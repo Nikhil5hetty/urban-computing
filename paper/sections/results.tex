@@ -123,9 +123,8 @@ sweep in Figure~\ref{fig:slack-grace}c moves the start of \emph{missed} from zer
 \SlackGraceSweepMaxStart{} minutes short; most of the change happens within the first
 minute, and at \SlackGraceSweepMaxStart{} minutes \SlackGraceSweepMaxStartRiskyPct{} of the
 patterns are still \emph{risky}. For a passenger, a change missed by seconds is a tight
-change, not a lost one; the prototype therefore judges changes with the word with grace,
-measured against the planned change time of the connection (decision D-039), while the
-study's results keep the pre-registered word.
+change, not a lost one; the study's results keep the pre-registered word, and the prototype
+judges changes with the rule of Section~\ref{sec:change-rule}.
 
 \begin{figure}[h]
   \centering
@@ -141,6 +140,41 @@ study's results keep the pre-registered word.
 \end{figure}
 
 \input{tables/slack_grace}
+
+\subsubsection{Post hoc: one rule for a change (H2.1 and H2.2 on the change rule)}
+\label{sec:change-rule}
+This analysis was added after the evaluation (decision D-045). In H2a and in the official
+transfer-time version of SRQ2 (decision D-033), the two views differ in three ways at once:
+what they judge (the arriving train's delay or the change), what they compare it with (no
+reference or an assumed passenger margin) and how they judge (a step or a graded word). A
+flip therefore mixes a different question with the fuzzy judgement. We ask H2.1 and H2.2
+again with one quantity and one rule, the rule the prototype uses. For each day of a change
+pattern (the same arriving and departing train at the same planned times on at least ten
+days) we take the actual change time $c$, the official minimum transfer time $T$ of the
+train pair and the planned change time $P$. The crisp official view calls the change missed
+when $c < T$. The fuzzy view grades \emph{missed} between the two timetable anchors: fully
+missed from three minutes short of $T$, half missed at one minute short when the timetable
+plans at least a minute of spare, and from there falling to zero at one minute short of $P$,
+so that losing part of the planned spare $P - T$ makes a change tight but never missed; with
+no spare it is the word with grace of Section~\ref{sec:slack-grace}. Days with a cancelled train are left out of both views.
+
+Of \HtwoonecNPatterns{} change patterns, \HtwoonecNFlips{} flip, a share of
+\HtwoonecPointPct{} (\CILevel{} Wilson interval \HtwoonecCIPct); the verdict on H2.1 under
+this rule is \emph{\HtwoonecVerdict}. The crisp rule calls \HtwoonecCrispRiskyPct{} of the
+patterns \emph{risky}, the fuzzy rule \HtwoonecFuzzyRiskyPct{}
+(Table~\ref{tab:h21c-flips}). In \HtwoonecNFuzzyMoreLenient{} flips the fuzzy view is more
+lenient and in \HtwoonecNFuzzyMoreCautious{} more cautious. H2.2 compares patterns with at
+most one minute of spare with those with at least three: the flip rates are
+\HtwotwocFlipRateSmallPct{} and \HtwotwocFlipRateLargePct{}, a difference of
+\HtwotwocPointPp{} percentage points (Fisher exact test, $p$ \HtwotwocP), and the verdict is
+\emph{\HtwotwocVerdict}. The two kinds of flip sit at the two ends of
+Table~\ref{tab:h21c-spare}. With little spare, the crisp rule counts changes that were a
+few seconds short as missed, where the passenger would call them tight. With a lot of
+spare, the crisp rule calls a change made as long as the official minimum is left, while
+the passenger has lost most of the time the timetable planned for it.
+
+\input{tables/h21c_flips}
+\input{tables/h21c_spare}
 
 \subsubsection{SRQ3: Can I trust the chatbot?}
 The language model \texttt{\LlmModelId} answered the questions in two conditions: with

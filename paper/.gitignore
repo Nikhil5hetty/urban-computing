@@ -6,6 +6,8 @@ tables/h11_intervals.tex
 tables/h11_ablations.tex
 tables/h21_flips.tex
 tables/h21_buffers.tex
+tables/h21c_flips.tex
+tables/h21c_spare.tex
 tables/srq2_pairs.tex
 tables/baseline_pincay.tex
 figures/h21_buffer_flips.pdf

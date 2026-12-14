@@ -25,6 +25,17 @@ summarizers:
     tight:       [-3, -1, 1, 2]
     comfortable: [1, 2, null, null]
 
+# "Missed" for one change between the official minimum T and the planned change time P
+# (D-045, post hoc, UC-109; study H21c / H22c and the app's Exact trip). On the actual
+# change time c, with r = c - T and b = P - T: 1 from `full_short_minutes` short of T,
+# falling to h = knee * min(1, b / grace) at `grace_minutes` short of T, then to 0 at
+# P - grace. Losing part of the planned spare is at most `knee` (tight, never missed);
+# with P = T it equals connection_slack_grace_minutes.missed. src/urban_computing/fuzzy/change.py.
+change_missed:
+  full_short_minutes: 3
+  grace_minutes: 1
+  knee: 0.5
+
 # Perception-aware "late for me" (SRQ2): a delay is judged against the passenger's own
 # transfer margin m (minutes). Membership of "late_for_my_transfer" for delay x:
 #   0 if x <= m - spread, 1 if x >= m, linear in between.

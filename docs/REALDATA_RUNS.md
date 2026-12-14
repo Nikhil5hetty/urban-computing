@@ -344,6 +344,27 @@ sbatch --dependency=afterok:$KA:$KB slurm/realdata_K_eval.sbatch
 | [x] | K5 eval, examples, numbers | `sbatch slurm/realdata_K_eval.sbatch` | UC-103 | `results.json` (I1–I5 pass), example answers, `paper/numbers.tex` with the October check, I6 pass | job 24944116, 13 Dec 2026, 3 h 48 min (eval 3 h 46 min): I1–I5 pass, I6 pass, 448 macros, 9 tables; 13 of 14 verdicts as in October, H2b supported → not supported (+0.07, p = 0.145; October +0.12, p = 0.015) |
 | [x] | K6 back | rsync `results/`, `results_october/`, `paper/numbers.tex`, `paper/tables/`, `paper/figures/`, `eval/questions*`, `docs/data-quality.md`, `data/interim/llm_revised/fuzzy_grounded/` to the laptop | UC-103 | the paper compiles; the app's chatbot page shows the 13-week answers | laptop, 13 Dec 2026; the four tests that pinned the October question files updated (UC-103) |
 
+## Batch L — H2.1 / H2.2 on the change rule (UC-109, D-045; after batch K)
+
+Post hoc: H2.1 and H2.2 asked again on the rule the app uses (crisp official minimum vs the
+fuzzy `change_missed` between the official minimum and the planned change time), per change
+pattern, on batch K's 13-week data. H21 / H22 (D-033) and every other result stay as
+reported. L1 alone takes minutes and writes only `results/tables/srq2_change_*.csv` and
+`results/srq2_change.json`; L2–L4 repeat K5 so that `results.json` and `paper/numbers.tex`
+carry H21c / H22c (strict export needs every hypothesis).
+
+```bash
+# on UBELIX, in the batch K checkout (keep batch K's uncommitted eval/questions* files)
+git fetch && git checkout uc-109-connection-rule   # or main once UC-109 is merged
+sbatch slurm/realdata_L.sbatch
+```
+
+| ✓ | Step | Command | Ticket | Expected output | Summary |
+|---|---|---|---|---|---|
+| [x] | L0 preview, October | `make srq2-change` on the October processed data (laptop) | UC-109 | H21c, H22c on 28 days | laptop, 14 Dec 2026, 24 s: 33,921 patterns; H21c 0.184 (CI 0.179–0.188, supported by the rule); H22c +0.596, p < 0.001 |
+| [x] | L1 change rule | `make srq2-change` | UC-109 | `results/tables/srq2_change_{patterns,sensitivity,sweep}.csv`, `results/srq2_change.json` | UBELIX job 25032849, 14 Dec 2026, 230 s, branch code in a separate directory on batch K's `data/processed` (equivalent script, results.json untouched): 65,507 patterns; H21c 0.170 (CI 0.167–0.173) → supported; H22c +0.605, p < 0.001 → supported; sweep H21c 0.14–0.20, H22c +0.29 – +0.69 |
+| [ ] | L2–L4 eval, examples, numbers | `sbatch slurm/realdata_L.sbatch` | UC-109 | `results.json` with H21c / H22c (I1–I5 pass), `paper/numbers.tex` (I6 pass), `tables/h21c_{flips,spare}.tex` | |
+
 ## Rules
 
 - Never edit `data/raw/`. If a step fails because of the data, open an issue with the

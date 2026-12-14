@@ -512,6 +512,15 @@ def _real_results() -> dict:
         hub: {"0": {"flip_rate": 0.8 + i / 20, "n": 10, "n_flips": 8 + i},
               "3": {"flip_rate": 0.3 + i / 10, "n": 10, "n_flips": 3 + i}}
         for i, hub in enumerate(HUBS)}  # fmt: skip
+    h21c = hyps["H21c"]["details"]
+    h21c["flip_matrix"] = {"safe": {"safe": 20, "at_risk": 2, "risky": 0},
+                           "at_risk": {"safe": 5, "at_risk": 6, "risky": 0},
+                           "risky": {"safe": 3, "at_risk": 4, "risky": 1}}  # fmt: skip
+    h21c["share_crisp"] = {"safe": 0.54, "at_risk": 0.27, "risky": 0.19}
+    h21c["share_fuzzy"] = {"safe": 0.68, "at_risk": 0.29, "risky": 0.03}
+    h21c["flip_rate_by_hub_spare"] = {
+        hub: {b: {"flip_rate": 0.5 / (j + 1), "n": 10, "n_flips": 5}
+              for j, b in enumerate(exp.SPARE_BINS)} for hub in HUBS}  # fmt: skip
     return {
         "hypotheses": hyps,
         "invariants": {i: "pass" for i in exp.REQUIRED_REAL},
@@ -976,3 +985,20 @@ def test_october_check_table_and_macros(tmp_path):
     (tmp_path / "october.json").write_text(_json.dumps(october))
     assert exp.export(results, out, october_path=tmp_path / "october.json") == 0
     assert "tab:october-check" in (out.parent / "tables" / "october_check.tex").read_text()
+
+
+def test_h21c_change_rule_macros_and_tables(tmp_path):
+    """UC-109 (D-045): H2.1 / H2.2 on the change rule -> `\\Htwoonec...`, `\\Htwotwoc...`,
+    tables/h21c_flips.tex and tables/h21c_spare.tex."""
+    res, out, quality = _write_real(tmp_path)
+    assert exp.export(res, out, quality_path=quality) == 0
+    m = _macros(out.read_text())
+    assert (exp.macro_base("H21c"), exp.macro_base("H22c")) == ("Htwoonec", "Htwotwoc")
+    assert m["HtwoonecRiskyToSafe"] == "3"
+    assert m["HtwoonecCrispRiskyPct"] == "19\\%" and m["HtwoonecFuzzyRiskyPct"] == "3.0\\%"
+    assert m["HtwoonecBernSpareZeroPct"] == "50\\%"
+    assert m["HtwotwocPointPp"]
+    flips = (out.parent / "tables" / "h21c_flips.tex").read_text()
+    assert "change rule" in flips and "GENERATED" in flips
+    spare = (out.parent / "tables" / "h21c_spare.tex").read_text()
+    assert "$b=6+$" in spare and "All hubs" in spare
