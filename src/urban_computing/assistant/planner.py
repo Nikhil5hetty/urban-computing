@@ -1000,8 +1000,10 @@ def _strict(check: ConnectionCheck) -> dict | None:
     )
     if word != check.verdict:
         text += (
-            f" The fuzzy verdict ({DECISION_LABEL[str(check.verdict)]}) differs: it also counts "
-            "lost minutes of the planned time a little and forgives a shortfall under 1 min."
+            f" The fuzzy verdict ({DECISION_LABEL[str(check.verdict)]}) differs: it gives the "
+            "official minimum a soft edge of 1 min (1 min or more short counts as missed, "
+            "exactly at the minimum as half missed, 1 min or more above as made), and recent "
+            "days weigh more."
         )
     return {"word": word, "label": DECISION_LABEL[word], "color": DECISION_COLOR[word],
             "caption": caption, "text": text}  # fmt: skip
