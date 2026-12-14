@@ -11,6 +11,14 @@ the pre-registered `connection_slack_minutes` without the key) on slack_min (can
 decision sets and `engine.decide`, the core quantifiers, and the H1.1 evidence check
 (`fuzzy/evidence.py`, clusters = operating days).
 
+Yardstick `exact_trip.yardstick` (what a change day is judged against): "official" (D-038:
+the slack words on actual change - official minimum), "planned" (D-039: the slack words on
+actual change - planned change time) or "change" (D-045, the app's setting): the membership
+`Vocabulary.change_missed` (fuzzy/change.py) on the actual change time c around the official
+minimum T of the day: the official rule "missed iff c < T" with a soft edge of w = 1 min,
+fully missed at c <= T - 1, half missed at c = T, not missed from c >= T + 1. The planned
+change time P only appears in the text (timetable information), not in "missed".
+
 Verdict rule from `config["exact_trip"]["verdict"]` (UC-090):
 - `change` (D-036, the app's rule): decision = decide(p_miss), the verdict is about the
   change; a direct trip is judged on the share of cancelled days. "Why" puts the change
@@ -72,6 +80,9 @@ OFFICIAL_SLACK = "connection_slack_minutes"  # pre-registered words (methods §1
 GRACE_SLACK = "connection_slack_grace_minutes"  # 1 min grace (D-038, UC-095)
 MISSED = f"{GRACE_SLACK}:missed"  # marker under the app's configured words (study.yaml)
 MISSED_OFFICIAL = f"{OFFICIAL_SLACK}:missed"
+CHANGE_WORD = "change_missed"  # D-045: Vocabulary.change_missed (config/vocabulary.yaml)
+MISSED_CHANGE = f"{CHANGE_WORD}:missed"  # count sentence marker under the change yardstick
+ENOUGH_CHANGE = f"{CHANGE_WORD}:enough_time"  # quantified sentence on 1 - p_miss (D-045)
 LATE = "arrival_delay_minutes:late|very_late"  # max(mu_late, mu_very_late)
 CANCELLED = "leg_cancelled"  # count sentence of a direct trip with cancelled days
 TRIP_ARRIVAL = "trip_arrival"  # restriction: the counted days with a measured arrival
@@ -127,6 +138,9 @@ class _Stats:
     k_lost_full: int = 0  # planned: counted, not cancelled days `full` or more short
     w_miss: np.ndarray = dc_field(default_factory=lambda: np.zeros(0))  # D-040: day weights
     w_late: np.ndarray = dc_field(default_factory=lambda: np.zeros(0))
+    k_official: int = 0  # change: counted, not cancelled days with c >= T (crisp made)
+    k_short_full: int = 0  # change: counted, not cancelled days with c <= T - full
+    required: float | None = None  # change: T if the same on every counted day, else None
 
 
 def verdict_rule(config: dict) -> str:
@@ -139,13 +153,15 @@ def verdict_rule(config: dict) -> str:
     return rule
 
 
-YARDSTICKS = ("official", "planned")  # D-039: exact_trip.yardstick
+YARDSTICKS = ("official", "planned", "change")  # D-039, D-045: exact_trip.yardstick
 
 
 def yardstick(config: dict) -> str:
-    """What the exact-trip change is judged against (D-039): "planned" = the planned change
-    time of the connection, "official" = the official minimum transfer time (D-033;
-    default without the key). Raises ValueError for another value."""
+    """What the exact-trip change is judged against: "change" (D-045, the app's setting) =
+    the change membership, the official rule c < T with a soft edge of 1 min around T,
+    "planned" (D-039) = the planned change time of the connection, "official" = the official
+    minimum transfer time (D-033; default without the key). Raises ValueError for another
+    value."""
     value = str(((config or {}).get("exact_trip") or {}).get("yardstick") or "official")
     if value not in YARDSTICKS:
         raise ValueError(f"exact_trip.yardstick must be one of {YARDSTICKS}, got {value!r}")
@@ -269,14 +285,40 @@ def _stats(
             f"no counted day for itinerary {itinerary.key!r} (day statuses: {statuses})"
         )
     direct = len(itinerary.legs) == 1
-    missed_fn = vocab.summarizers[words]["missed"]
-    grace, miss_full = grace_of(missed_fn)
-    planned = None if direct or stick != "planned" else itinerary.planned_change_min
+    change = stick == "change" and not direct  # D-045
+    if change:
+        cm = vocab.change_missed
+        words = CHANGE_WORD
+        # slack = c - T: not missed from +w (grace = -w), fully missed from w short of T
+        grace, miss_full = -float(cm.width_min), float(cm.width_min)
+    else:
+        missed_fn = vocab.summarizers[words]["missed"]
+        grace, miss_full = grace_of(missed_fn)
+    planned = (
+        None if direct or stick not in ("planned", "change") else itinerary.planned_change_min
+    )  # fmt: skip
+
+    def required_of(d: DayReplay) -> float | None:
+        return d.required_min if d.required_min is not None else itinerary.required_min
 
     def slack_of(d: DayReplay) -> float | None:
+        if change:  # D-045: c - T of the day (the official rule's slack)
+            req = required_of(d)
+            if d.actual_change_min is None or req is None:
+                return None
+            return d.actual_change_min - req
         if planned is None:
             return d.slack_min
         return None if d.actual_change_min is None else d.actual_change_min - planned
+
+    def mu_of(d: DayReplay, slack: float) -> float:
+        if change:
+            assert d.actual_change_min is not None
+            req = required_of(d)
+            if req is None:
+                raise NoDataError(f"no official minimum for {d.operating_day} of {itinerary.key!r}")
+            return float(cm(np.asarray(d.actual_change_min), req))
+        return float(np.asarray(missed_fn(np.asarray(slack))))
 
     mu_miss: list[float] = []
     if not direct:
@@ -287,8 +329,14 @@ def _stats(
             elif slack is None:  # change made, slack unknown
                 mu_miss.append(0.0)
             else:
-                mu_miss.append(float(np.asarray(missed_fn(np.asarray(slack)))))
+                mu_miss.append(mu_of(d, slack))
     known = [slack_of(d) for d in counted if not d.cancelled and slack_of(d) is not None]
+    timed_change = [d for d in counted if not d.cancelled and d.actual_change_min is not None
+                    and required_of(d) is not None]  # fmt: skip
+    k_official = sum(1 for d in timed_change if d.actual_change_min >= required_of(d))  # type: ignore[operator]
+    k_short_full = sum(1 for d in timed_change if d.actual_change_min <= required_of(d) - miss_full)  # type: ignore[operator]
+    reqs = {required_of(d) for d in counted if not d.cancelled}
+    required = next(iter(reqs)) if len(reqs) == 1 else None
     timed = [d for d in counted if d.arrival_delay_min is not None]
     if not timed:
         raise NoDataError(
@@ -336,6 +384,9 @@ def _stats(
         k_lost_full=sum(1 for x in known if x <= -miss_full),  # type: ignore[operator]
         w_miss=w_miss,
         w_late=w_late,
+        k_official=k_official if change else 0,
+        k_short_full=k_short_full if change else 0,
+        required=required if change else None,
     )
 
 
@@ -439,6 +490,75 @@ def planned_quantifier_sentence(question: TripQuestion, hub: str, q: str, planne
     """D-039: 'On most weekdays you get the planned 12 minutes to change at Bern.' (the
     quantifier is on the share of days that keep the planned time, 1 - p_miss)."""
     return f"{_on(question, q)} you get the planned {_minute_text(planned)} to change at {hub}."
+
+
+def change_enough_sentence(
+    question: TripQuestion, hub: str, q: str, planned: float, required: float | None
+) -> str:
+    """D-045: 'On most weekdays you have enough time to change at Bern (planned 12 min,
+    official minimum 6 min).' The quantifier is on 1 - p_miss, the share of days with enough
+    time under the change membership; without one official minimum for all counted days
+    '(planned 12 min)'."""
+    anchors = f"planned {planned:g} min"
+    if required is not None and required != planned:
+        anchors += f", official minimum {required:g} min"
+    elif required is not None:
+        anchors += " = official minimum"
+    return f"{_on(question, q)} you have enough time to change at {hub} ({anchors})."
+
+
+def _miss_cost(text: str, connecting: str, destination: str, s: _Stats, vocab: Vocabulary) -> str:
+    """Append what a missed connecting train cost (as `planned_count_sentence`)."""
+    if not s.miss_costs:
+        return text
+    _, late_full = _late_bounds(vocab)
+    worst = max(s.miss_costs)
+    cost, many = _minutes(worst), len(s.miss_costs) > 1
+    then = f" If you miss the {connecting}, the next train"
+    if cost <= 0:
+        return text + f"{then} still gets you to {destination} on time."
+    if worst < late_full:
+        bound = "at most" if many else "only"
+        return text + f"{then} gets you there {bound} about {cost} min later."
+    return text + f"{then} gets you there {'up to ' if many else ''}{cost} min later."
+
+
+def change_count_sentence_d045(
+    question: TripQuestion, hub: str, connecting: str, destination: str, s: _Stats,
+    vocab: Vocabulary,
+) -> str:  # fmt: skip
+    """D-045, the crisp counts at the edges of the change membership (official minimum T,
+    soft edge w): 'At Olten (planned 6 min, official minimum 5 min) you had 6 or more
+    minutes on 30 of 65 weekdays, at least the official 5 minutes on 47, and 4 minutes or
+    less on 15.' (6 = T + w: not missed, 5 = T: the official rule, 4 = T - w: fully
+    missed), plus cancelled days and what a missed connecting train cost. Without one
+    official minimum for all counted days the edges are named relative to it."""
+    assert s.planned_min is not None
+    n, unit = s.n, _days_word(question, s.n)
+    w = s.full  # the soft edge's half-width (change: full = w, grace = -w)
+    span = (f"all {n} {unit}" if n > 1 else f"1 of 1 {unit}") if s.k_kept == n else (
+        f"{s.k_kept} of {n} {unit}"
+    )  # fmt: skip
+    if s.required is None:
+        text = (f"At {hub} (planned {_minute_text(s.planned_min)}) you had at least "
+                f"{_minute_text(w)} more than the official minimum on {span}, at least the "
+                f"official minimum on {s.k_official}")  # fmt: skip
+        short = f"{_minute_text(w)} or more less than it"
+    else:
+        anchors = (f"planned {s.planned_min:g} min, official minimum {s.required:g} min"
+                   if s.required != s.planned_min
+                   else f"planned {s.planned_min:g} min = official minimum")  # fmt: skip
+        text = (
+            f"At {hub} ({anchors}) you had {s.required + w:g} or more minutes on {span}, "
+            f"at least the official {_minute_text(s.required)} on {s.k_official}"
+        )
+        short = f"{_minute_text(s.required - w)} or less" if s.required - w > 0 else (
+            "no time at all"
+        )  # fmt: skip
+    text += f", and {short} on {s.k_short_full}"
+    if s.k_cancelled:
+        text += f"; on {s.k_cancelled} more a train was cancelled"
+    return _miss_cost(text + ".", connecting, destination, s, vocab)
 
 
 def planned_count_sentence(
@@ -687,6 +807,25 @@ def _change_explanations(
     need = time_needed(question, itinerary, days)
     marker = f"{s.words}:missed"
     assert s.p_miss is not None
+    if s.words == CHANGE_WORD:  # D-045: the official rule with a soft edge around T
+        assert s.planned_min is not None
+        planned_c, required = s.planned_min, s.required
+        q_enough = _quantified(
+            1.0 - s.p_miss,
+            1.0 - s.mu_miss,
+            s.miss_days,
+            lambda q: change_enough_sentence(question, hub, q, planned_c, required),
+            ENOUGH_CHANGE,
+            TRIP_CHANGE,
+            vocab,
+            config,
+            s.w_miss,
+        )
+        if q_enough is not None:
+            out.append(q_enough)
+        sentence = change_count_sentence_d045(question, hub, connecting, dest, s, vocab)
+        out.append(_count(sentence, MISSED_CHANGE, TRIP_CHANGE, s.n))
+        return out
     if s.planned_min is not None:  # D-039: judged against the planned change time
         planned = s.planned_min
         q_keep = _quantified(

@@ -2,7 +2,7 @@
 .PHONY: install check lint test test-realdata eval eval-sample board-dry-run clean-results \
 	realdata-status data-download data-verify data-ingest data-quality data-arrivals \
 	data-connections data-transfer-times data-hub-tracks mine questions questions-official questions-llm llm-collect ablations \
-	paper-numbers slack-grace app-config app-data example-answers dispatch-plan codex-next codex-loop
+	paper-numbers slack-grace srq2-change app-config app-data example-answers dispatch-plan codex-next codex-loop
 
 install:
 	uv sync --locked --extra dev
@@ -138,6 +138,10 @@ ablations:
 # results/tables/slack_grace_*.csv (results.json is not touched); `make eval` writes them too.
 slack-grace:
 	uv run python -m urban_computing.evaluation.slack_grace
+
+# H2.1 / H2.2 on the change rule (UC-109, D-045) on the real data; results.json is not touched.
+srq2-change:
+	uv run python -m urban_computing.evaluation.srq2_change
 
 paper-numbers:
 	$(call need,scripts/export_paper_numbers.py,UC-070)

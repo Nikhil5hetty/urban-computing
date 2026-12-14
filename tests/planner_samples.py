@@ -3,13 +3,29 @@
 
 Shapes follow `assistant/planner.py: list_view_model / detail_view_model`. Values are the
 real October 2026 numbers shown on the design board (Bern Bümpliz Nord -> Zürich HB,
-weekday, from 07:15), so the view can be built and tested before the backend lands.
+weekday, from 07:15), so the view can be built and tested before the backend lands. Texts
+follow the D-045 change rule (the strict view = the crisp official-minimum count).
 """
 
 from __future__ import annotations
 
 SAFE = {"word": "safe", "label": "Safe", "color": "green"}
 AT_RISK = {"word": "at_risk", "label": "At risk", "color": "orange"}
+
+
+def _strict(word: dict, k: int, n: int) -> dict:
+    """D-045: the strict (crisp official-minimum) verdict of a card / the detail."""
+    return {
+        **word,
+        "caption": f"strict (official minimum 6 min): under it on {k} of {n} weekdays",
+        "text": (
+            f"Strict view (official minimum 6 min): a day counts as missed if you had less than "
+            f"the official minimum, else as made. Under it on {k} of {n} weekdays = {k / n:.2f} → "
+            f"{word['label']}."
+        ),
+    }
+
+
 FOOTER = (
     "Verdict from past runs of the same trains at the same planned times (Ist-Daten, Oct 2026). "
     "Official minimum transfer time and planned tracks from the HRDF timetable 2026. "
@@ -37,6 +53,7 @@ def list_vm() -> dict:
                 "change_dep": "07:36",
                 "verdict": SAFE,
                 "verdict_caption": "planned 10 min on most weekdays",
+                "strict": _strict(SAFE, 0, 20),
             },
             {
                 "key": "S52#16223 07:19>07:26 | IR35#2361 07:38>09:06",
@@ -51,6 +68,7 @@ def list_vm() -> dict:
                 "change_dep": "07:38",
                 "verdict": SAFE,
                 "verdict_caption": "planned 12 min on most weekdays",
+                "strict": _strict(SAFE, 0, 20),
             },
             {
                 "key": "S5#15525 07:46>07:52 | IC81#809 08:02>08:58",
@@ -64,7 +82,8 @@ def list_vm() -> dict:
                 "change_arr": "07:52",
                 "change_dep": "08:02",
                 "verdict": AT_RISK,
-                "verdict_caption": "planned 10 min on 9 of 12 weekdays",
+                "verdict_caption": "planned 10 min on most weekdays, sometimes too little time",
+                "strict": _strict(AT_RISK, 1, 12),
             },
         ],
     }
@@ -84,6 +103,7 @@ def no_verdict_card() -> dict:
         "change_dep": "07:36",
         "verdict": None,
         "verdict_caption": "only 3 Saturdays of history (minimum 10)",
+        "strict": None,
     }
 
 
@@ -92,7 +112,8 @@ def detail_vm() -> dict:
         "title": "07:19 → 08:54 · will I make the change at Bern?",
         "subtitle": "Bern Bümpliz Nord → Zürich HB · Fri 11 Dec 2026 · 1 h 35 · 1 change",
         "verdict": SAFE,
-        "verdict_headline": "On most weekdays you get the planned 10 minutes to change at Bern.",
+        "strict": _strict(SAFE, 0, 20),
+        "verdict_headline": "On most weekdays you have enough time to change at Bern.",
         "verdict_note": None,
         "no_verdict_reason": None,
         "plan_b_line": "Missed the IR16? Next train to Zürich HB: 07:38 (IR35, planned track 50), arrives 09:06 (+12 min).",
@@ -130,15 +151,21 @@ def detail_vm() -> dict:
             "subtitle": "S52 actual arrival → IR16 actual departure, 20 weekdays in October 2026",
             "rows": [
                 {
-                    "label": "10 min or more (as planned)",
-                    "count_text": "17 days",
-                    "share": 0.85,
+                    "label": "9 min or more (planned 10)",
+                    "count_text": "20 days",
+                    "share": 1.0,
                     "tone": "good",
                 },
-                {"label": "9 to 10 min", "count_text": "3 days", "share": 0.15, "tone": "good"},
-                {"label": "8 to 9 min", "count_text": "0 days", "share": 0.0, "tone": "warn"},
-                {"label": "7 to 8 min", "count_text": "0 days", "share": 0.0, "tone": "warn"},
-                {"label": "under 7 min", "count_text": "0 days", "share": 0.0, "tone": "bad"},
+                {
+                    "label": "6 to 9 min (official minimum or more)",
+                    "count_text": "0 days",
+                    "share": 0.0,
+                    "tone": "warn",
+                },
+                {"label": "5 to 6 min", "count_text": "0 days", "share": 0.0, "tone": "warn"},
+                {"label": "4 to 5 min", "count_text": "0 days", "share": 0.0, "tone": "warn"},
+                {"label": "3 to 4 min", "count_text": "0 days", "share": 0.0, "tone": "warn"},
+                {"label": "under 3 min", "count_text": "0 days", "share": 0.0, "tone": "bad"},
             ],
             "note": "Your S52 arrived 1.2 min early to 6.5 min late (median 1.3 min late); the IR16 left 1.1 to 18.9 min late.",
         },
@@ -193,7 +220,7 @@ def detail_vm() -> dict:
         },
         "why": [
             {
-                "sentence": "On most weekdays you get the planned 10 minutes to change at Bern.",
+                "sentence": "On most weekdays you have enough time to change at Bern (planned 10 min, official minimum 6 min).",
                 "truth": None,
                 "n_text": "based on 20 observations",
                 "bar_html": None,
@@ -212,7 +239,7 @@ def detail_vm() -> dict:
         "footer": FOOTER,
         "verdict_math": {
             "title": "How is this verdict computed?",
-            "share_text": "Share of the 20 counted weekdays on which you lost the planned 10 minutes at Bern: p_miss = 0.00. Up to 1 min less counts as kept, 3 or more min less as lost, in between partly.",
+            "share_text": "Share of the 20 counted weekdays on which you had too little time to change at Bern: p_miss = 0.00. A day counts fully as missed from 3 min under the official 6 min, at least half from 1 min under it; with less than the planned 10 min (more than 1 min less) it counts partly, at most half.",
             "rows": [
                 {
                     "label": "Safe",

@@ -113,6 +113,27 @@ HYPOTHESIS_DETAILS = {
         "flip_rate_large",
         "n_between",
     ),
+    # Post-hoc SRQ2 on the change rule "H2.1 / H2.2 (change rule)" (UC-109, D-045):
+    # `\HtwoonecNPatterns`, ... (ids H21c / H22c -> `\Htwoonec...`, `\Htwotwoc...`).
+    "H21c": (
+        "n_patterns",
+        "n_flips",
+        "n_fuzzy_more_cautious",
+        "n_fuzzy_more_lenient",
+        "n_days",
+        "n_cancelled_days_left_out",
+    ),
+    "H22c": (
+        "n_small",
+        "n_flips_small",
+        "flip_rate_small",
+        "n_large",
+        "n_flips_large",
+        "flip_rate_large",
+        "n_between",
+        "n_fuzzy_more_lenient_small",
+        "n_fuzzy_more_cautious_large",
+    ),
 }
 INVARIANT_DETAILS = {
     "I4": ("answers", "explanation_sentences", "vocabulary_gap_answers"),
@@ -138,6 +159,7 @@ POINT_PCT = (
     "H21",
     "H31",
     "H33",
+    "H21c",
 )  # shares: `\HoneaPointPct`, `\HoneaCIPct`
 # A second result of the same hypothesis reported next to the headline (UC-077, D-032 R2):
 # details[key] with point, ci_low, ci_high, verdict, n_valid, n_hold ->
@@ -305,7 +327,7 @@ DELAY_WORDS = ("on_time", "slightly_late", "late", "very_late")
 DELAY_LABEL = {"on_time": "On time", "slightly_late": "Slightly late", "late": "Late",
                "very_late": "Very late"}  # fmt: skip
 SLOTS = ("One", "Two", "Three", "Four")  # explanation sentences of an example answer
-PP_HYPOTHESES = ("H2b", "H3b", "H22", "H32")  # differences of shares -> `\HtwobPointPp`
+PP_HYPOTHESES = ("H2b", "H3b", "H22", "H32", "H22c")  # differences of shares -> `\HtwobPointPp`
 EXAMPLES_FILE = ROOT / "eval" / "examples.jsonl"
 EXAMPLE_ANSWERS = "example_answers.json"
 EXAMPLE_HINT = "run `make example-answers` on real data, after `make eval`"
@@ -633,6 +655,65 @@ def _h21_macros(sink: _Sink, results: Mapping[str, Any], tables_dir: Path | None
         None if summary else EVAL_HINT), bool(summary), psrc)  # fmt: skip
 
 
+SPARE_BINS = ("0", "1", "2", "3", "4", "5", "6+")  # srq2_change._spare_bin
+
+
+def _h21c_macros(sink: _Sink, results: Mapping[str, Any], config: Mapping[str, Any]) -> None:
+    """H2.1 / H2.2 on the change rule (UC-109, D-045): flip matrix (tables/h21c_flips.tex,
+    `\\ChangeRuleSafeToRisky`, ...), the crisp and fuzzy word shares
+    (`\\ChangeRuleCrispSafePct`, `\\ChangeRuleFuzzyRiskyPct`, ...) and the flip rate per hub x
+    spare b = P - T (tables/h21c_spare.tex)."""
+    details = ((results.get("hypotheses") or {}).get("H21c") or {}).get("details") or {}
+    src = "results.json H21c; " + EVAL_HINT
+    fm = details.get("flip_matrix") or {}
+    counts = {(c, f): _number((fm.get(c) or {}).get(f)) for c, _ in DECISIONS
+              for f, _ in DECISIONS}  # fmt: skip
+    complete = bool(fm) and all(v is not None for v in counts.values())
+    for (c, f), v in counts.items():
+        sink.num(f"ChangeRule{camel(c)}To{camel(f)}", v, src)
+    h = (results.get("hypotheses") or {}).get("H21c") or {}
+    lo, hi = (_number(h.get(k)) for k in ("ci_low", "ci_high"))
+    ci = (f"[{100 * lo:.1f}%, {100 * hi:.1f}%]"
+          if lo is not None and hi is not None else None)  # fmt: skip
+    sink.text("ChangeRuleCIPct", ci, src)  # one decimal: the interval is narrow
+    for view in ("crisp", "fuzzy"):
+        shares = details.get(f"share_{view}") or {}
+        for w, _ in DECISIONS:
+            sink.pct(f"ChangeRule{camel(view)}{camel(w)}Pct", _number(shares.get(w)), src)
+    sink.table("h21c_flips.tex", _latex_table(
+        "results/results.json (H21c flip_matrix)",
+        "H2.1 on the change rule (D-045): change patterns by verdict; rows the crisp "
+        "official-minimum rule (missed iff the actual change time is below the official "
+        "minimum), columns the fuzzy change rule; off-diagonal cells flip.",
+        "tab:h21c-flips", "lrrr", ["Crisp $\\downarrow$ / fuzzy $\\rightarrow$",
+                                    *[lab for _, lab in DECISIONS]],
+        [[lab, *[fmt(counts[(c, f)]) for f, _ in DECISIONS]] for c, lab in DECISIONS],
+        None if complete else EVAL_HINT), complete, src)  # fmt: skip
+
+    by_hub = details.get("flip_rate_by_hub_spare") or {}
+    hubs = _hubs(config, list(by_hub))
+    for hub in hubs:
+        for b in SPARE_BINS:
+            r = (by_hub.get(hub) or {}).get(b) or {}
+            tag = "SixPlus" if b == "6+" else DIGITS[int(b)].capitalize()
+            sink.pct(f"ChangeRule{name_part(hub)}Spare{tag}Pct", _number(r.get("flip_rate")), src)
+    body = [[_tex_escape(h), *[pct(_number(((by_hub.get(h) or {}).get(b) or {}).get("flip_rate")))
+                               for b in SPARE_BINS]] for h in hubs]  # fmt: skip
+    all_row = ["All hubs"]
+    for b in SPARE_BINS:
+        n = sum(_number(((by_hub.get(h) or {}).get(b) or {}).get("n")) or 0 for h in hubs)
+        k = sum(_number(((by_hub.get(h) or {}).get(b) or {}).get("n_flips")) or 0 for h in hubs)
+        all_row.append(pct(k / n) if n else MISSING)
+    sink.table("h21c_spare.tex", _latex_table(
+        "results/results.json (H21c flip_rate_by_hub_spare)",
+        "H2.1 on the change rule: flip rate by hub and the timetable's spare $b = P - T$ "
+        "(planned change time minus official minimum, minutes).",
+        "tab:h21c-spare", "l" + "r" * len(SPARE_BINS),
+        ["Hub", *[f"$b={b}$" for b in SPARE_BINS]],
+        body + ([all_row] if body else []), None if by_hub else EVAL_HINT), bool(by_hub),
+        src)  # fmt: skip
+
+
 # Unverifiable-claim share per prompt condition (UC-082): pooled row (all temperatures and
 # seeds) of each breakdown table -> `\SrqthreeStatsOnlyUnverifiablePct`,
 # `\SrqthreeRevisedFuzzyGroundedNClaims`, ...
@@ -944,6 +1025,7 @@ def result_tables(
     october_check(sink, results, october)
     _h11_macros(sink, results, tables_dir, config)
     _h21_macros(sink, results, tables_dir, config)
+    _h21c_macros(sink, results, config)
     _other_macros(sink, results, tables_dir, config)
     _srq3_unverifiable_macros(sink, tables_dir)
     _example_macros(sink, results, tables_dir, examples_file)

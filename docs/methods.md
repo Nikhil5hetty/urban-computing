@@ -970,6 +970,47 @@ default): 11.4–16.1 min real, safe, "On most weekdays you get the planned 12 m
 at Bern."; plan B IC81 15:02, arrives 15:58, 8 min earlier. Zürich HB → Bern Bümpliz Nord
 from 17:15: IC1 17:22 and IC81 18:56 risky, IR35 17:48, IC8 17:56 and IC1 18:22 at risk.
 
+**Change rule, the app's setting (D-045, UC-109).** `exact_trip.yardstick: change` replaces
+D-039 in the app (D-039 and the official yardstick stay selectable). Per counted day,
+μ = `Vocabulary.change_missed`(c, T, P) (§5.8): c = the day's real change time
+(`actual_change_min`), T = the day's official minimum (`required_min`, else the itinerary's),
+P = the connection's planned change time. A counted day without a change time is missed (1)
+if its status is missed, else 0, as before; cancelled days stay out (D-037); p_miss = the
+weighted share (D-040); decision = decide(p_miss); `min_days` unchanged. Sentences (Why):
+quantified, on 1 − p_miss, "On {Q} {weekdays} you have enough time to change at {hub}
+(planned {P} min, official minimum {T} min)." (marker `change_missed:enough_time`, β and
+evidence check); count (always, `change_missed:missed`) "At {hub} you had the planned {P}
+minutes (at most 1 min less) on {k_P} of {n} {weekdays}[, at least the official {T} minutes on
+{k_T}][, and 3 or more minutes less than the official minimum on {k_F}]." plus the plan-B
+cost; k_P = days with c ≥ P − 1 (μ = 0), k_T = days with c ≥ T (the crisp made days), k_F =
+days with c ≤ T − 3 (μ = 1). Headline and caption (only fuzzy): safe "On {Q} {weekdays} you
+have enough time to change at {hub}."; at risk "…, but sometimes too little."; risky "At
+{hub} you often have too little time to change." (the decision set read as a word, as for
+D-039). The strict side of "Strict vs fuzzy connection" (`planner.strict_view`,
+`ConnectionCheck.strict_*`, view key `strict`): a counted day is missed iff c < T (no change
+time: by its status), share k / n unweighted (an official count), word = `crisp_decision`
+with the crisp baseline's thresholds (0.075 / 0.25); shown as a "Strict" chip under the
+"Fuzzy" one on each card and in the detail header, named "official minimum", not SBB's
+method (TODO(verify), §5.8). Change-time card (`planner._change_buckets_d045`): "{P − 1} min
+or more (planned {P})" good, "{T} to {P − 1} min (official minimum or more)" (only if P − 1 >
+T), then 1-min rows below min(T, P − 1), then "under …" / "the {line} had already left"; tone
+good if μ = 0 at the bucket's lower end, bad if μ = 1 at its upper end, else warn. The what-if
+stays on the official minimum. Cluster graph (`planner._cluster_change`): points at c with μ
+from the change word, zones enough time (c ≥ P − 1) / partly missed / missed (c ≤ T − 3),
+the curve over c reaching the fully-missed range. Day table statuses for made days: "kept the
+planned time" / "less than planned, official minimum kept" / "under the official minimum".
+The words page draws the change word for P/T = 6/6, 10/6 and 12/6 (`words_view.change_panel`).
+A moved train (D-042) is judged again on its new P (the old P and T no longer apply), so its
+p_miss may change; its strict count uses the moved change times. Real data (app window 12 Sep
+– 11 Dec 2026, every offered pattern at the hubs with ≥ 10 days, cancelled days left out,
+pattern level as `slack_grace`; 65,507 patterns, 35,998 weekday): Safe / At risk / Risky
+D-039 66.3 / 27.4 / 6.3 %, D-045 85.2 / 12.4 / 2.4 % (recency-weighted), strict 76.6 / 13.2 /
+10.2 %; the fuzzy word differs from the strict one on 18.1 % of patterns (10,153 more
+lenient, 1,684 more cautious; 62.8 % at spare ≤ 1 min, 4.7 % at spare ≥ 3 min). Bern Bümpliz
+Nord → Zürich HB from 14:00: S52 → IR16 / IR35 safe (63 days, p_miss 0.001, strict 0 of 63);
+Zürich HB → Bern Bümpliz Nord from 17:15: IC1 17:22 and 18:22 (P = T = 6) risky (strict 53 /
+48 of 65 / 61), IC8 17:56 and IC81 18:56 at risk, IR35 17:48 safe.
+
 **Recency weights (D-040, UC-100).** Day d gets w_d = 2^(−age_d / h), h =
 `exact_trip.half_life_days` (28), age in days before the reference day (`exact_trip.window.end`,
 else `data.period.end`). p_miss = Σ w μ_missed / Σ w and p_late likewise (`trip_answer.
@@ -1077,6 +1118,111 @@ limited to the lines calling at the chosen station and vice versa.
 
 No new formula: the words, β, interval, clusters and check are those of H1.1; the view adds
 no study result.
+
+### 5.8 One rule for a change: H2.1 / H2.2 on the change rule (post hoc, D-045, UC-109)
+
+Why. H2.1 (§5.2) compares the crisp 3-minute arrival rule (feeder only) with a fuzzy verdict
+on an assumed margin m = T_cell + b, and the Exact trip (§5.5) judged a change against its
+planned time. The views differed in object, reference and judgement at once. D-045 gives
+the study and the app one quantity and one rule, so crisp and fuzzy differ only in how they
+judge.
+
+Quantities, per change day at a hub (all observed, no assumed margin):
+c = actual change time = `actual_gap_min` (actual departure of the connecting train − actual
+arrival of the feeder = planned gap + departure delay − arrival delay); T = official minimum
+of the pair (T_pair, §5.2); P = planned change time; b = P − T (the timetable's spare).
+
+Crisp official view: missed iff c < T (`fuzzy/change.py: crisp_missed`); p_crisp = share of
+missed days; word by the crisp thresholds 0.075 / 0.25 (§5, D-026).
+
+Fuzzy view (`fuzzy/change.py: ChangeMissed`, `config/vocabulary.yaml change_missed`,
+w = 1 min; D-045 as revised on 14 Dec 2026):
+
+    μ_missed(c; T) = 1                     c ≤ T − w
+                     (T + w − c) / (2w)    T − w < c < T + w
+                     0                     c ≥ T + w
+
+The same rule as the crisp view with a soft edge: the crisp rule is exactly the cut μ > 0.5,
+μ(T) = 0.5, and the edge is symmetric around T, so the fuzzy view is neither more lenient
+nor more cautious than the crisp one by construction (flips can go either way; the data
+decide). Reading: if passengers' real need is spread evenly over [T − w, T + w], μ(c) is the
+share of passengers who could not make a change of c minutes, and p_miss the expected share
+of days missed. μ is non-increasing and continuous in c. The planned time P plays no part
+in "missed"; b = P − T only groups H22c and appears in the app's text. Example, Olten
+(T = 5): c ≤ 4 → 1, 4.5 → 0.75, 5 → 0.5, 5.5 → 0.25, c ≥ 6 → 0. w = 1 is a design choice
+(T is stated in whole minutes; passengers tolerate "about a minute", transportfocus2015); we
+found no published study that grades "missed" for a change (SBB, Stratil-Sauer & Breyer
+2025, Bundschuh et al. 2018 use a crisp cut; TODO(verify): add the two papers to
+docs/literature.md). p_miss = mean μ; word = `engine.decide`.
+
+Official train view (descriptive decomposition, not a hypothesis): on the same counted days
+the feeder's arrival is late iff ≥ 3 min (D-007); p_train = late share; word =
+`crisp_decision`. Comparing train → crisp change → fuzzy change separates the change of
+object (the train or the change) from the fuzziness (`details.train_vs_crisp`,
+`details.train_vs_fuzzy`).
+
+Days on which the departing train was cancelled are left out of both views (D-037) and
+counted; `srq2_change_sensitivity` reports them as missed (μ = 1, crisp missed) instead.
+
+Study (`evaluation/srq2_change.py`). Unit: change pattern = (hub, arriving line + train
+number, departing line + train number, P, weekday / weekend) on offered pairs (§5.2) with at
+least `exact_trip.min_days` = 10 counted days; all patterns, no sampling. Equal day weights
+(the app's recency weights, D-040, are a presentation choice). H21c = share of patterns with
+crisp word ≠ fuzzy word, Wilson 95 % CI, rules of H2.1; H22c = flip rate at b ≤ 1 minus
+b ≥ 3 (b with the pattern's most frequent T, ties larger), Fisher exact two-sided, rules of
+H2.2. Tables: `srq2_change_patterns`, `srq2_change_sensitivity`, `srq2_change_sweep`
+(w ∈ {0.5, 1, 2}) and `srq2_change_cutpoints` (the same cut points on both views: 0.05 /
+0.20, the registered 0.075 / 0.25, 0.10 / 0.33). Sample mode counts patterns with one day
+(the fixture has one day per pattern).
+
+App (§5.5): `exact_trip.yardstick: change` uses the same μ per counted day, with the
+official minimum of that day and the connection's planned change time; the strict side of
+"Strict vs fuzzy connection" is the crisp official-minimum rule.
+
+Results of the revised rule (13 weeks, batch K data; UBELIX job 25055080, 14 Dec 2026, 1 min
+50 s, `srq2_change` from this branch, results.json not touched): 65,507 patterns, 2,750,526
+counted days, 128,559 pair-days with a cancelled departing train left out. Crisp safe / at
+risk / risky 76.6 / 13.2 / 10.2 %, fuzzy 75.3 / 13.3 / 11.4 %. **H21c** flip rate 0.042
+(95 % CI 0.040–0.043; 2,722 flips: 2,198 fuzzy more cautious, 524 more lenient) →
+**inconclusive** by H2.1's rule (≥ 0.10 needed for supported, < 0.02 for not supported).
+**H22c** 0.131 − 0.008 = +0.123 (Fisher p < 0.001) → **supported** by H2.2's rule; at b ≤ 1,
+1,637 of 1,787 flips are more cautious. Flip rate by spare b = 0 … 6+: Zürich HB 12.0 / 14.4 /
+7.9 / 3.2 / 1.1 / 0.5 / 0.2 %, Bern 13.9 / 11.6 / 6.1 / 3.4 / 0.9 / 1.0 / 0.2 %, Olten 13.1 /
+13.5 / 5.2 / 2.2 / 1.2 / 0.4 / 0.3 %. Width sweep w = 0.5 / 1 / 2: H21c 0.021 / 0.042 / 0.117,
+H22c +0.056 / +0.123 / +0.339. Cut points 0.05 / 0.20, 0.075 / 0.25, 0.10 / 0.33: H21c 0.055 /
+0.042 / 0.038, H22c +0.132 / +0.123 / +0.127. Cancelled days counted as missed: 68,503
+patterns, H21c 0.038. Decomposition on the same patterns (descriptive): the official train
+view (feeder ≥ 3 min late) and the crisp change rule differ on 31.9 % of patterns, the train
+view and the fuzzy change rule on 33.4 % (95 % CI 33.1–33.8 %; 9,896 fuzzy more cautious,
+11,991 more lenient); by spare b ≤ 1 / b = 2 / b ≥ 3: 68.4 % (9,227 of 9,318 more cautious) /
+15.8 % / 25.7 % (11,326 of 11,331 more lenient). Reading: judging the change instead of the
+feeder train changes about a third of verdicts (tight changes riskier than the train figure
+says, changes with spare safer); the soft edge itself changes 4 %.
+
+*First version, superseded on 14 Dec 2026 (kept for the record; F = 3, g = 1, knee = 0.5, a
+band entirely below T plus a penalty for lost planned spare).* Preview on the pre-registered
+October data (local run, 14 Dec 2026, 24 s): 33,921 patterns;
+crisp safe / at risk / risky 74 / 14 / 12 %, fuzzy 82 / 16 / 2.5 %; H21c flip rate 0.184
+(95 % CI 0.179–0.188, 6,225 flips: 5,430 fuzzy more lenient, 795 more cautious); H22c
+0.641 − 0.045 = +0.596 (Fisher p < 0.001): at b ≤ 1 every flip is more lenient (shortfalls
+of seconds that the crisp rule counts as misses), at b ≥ 3 755 of 1,035 are more cautious
+(planned spare lost above the official minimum). Every sweep setting keeps H21c in
+0.15–0.23 and H22c in +0.24 – +0.70.
+
+13 weeks (12 Sep – 11 Dec 2026, batch K data; UBELIX job 25032849, 14 Dec 2026, 230 s,
+`srq2_change` from this branch, results.json not touched): 65,507 patterns (35,998 weekday,
+29,509 weekend), 2,750,526 counted days, 128,559 pair-days with a cancelled departing train
+left out. Crisp safe / at risk / risky 77 / 13 / 10 %, fuzzy 86 / 12 / 2.2 %. H21c flip rate
+0.170 (95 % CI 0.167–0.173; 11,145 flips: 10,128 fuzzy more lenient, 1,017 more cautious):
+supported by H2.1's rule. H22c 0.636 − 0.032 = +0.605 (Fisher p < 0.001): supported by H2.2's
+rule; at b ≤ 1 all 8,667 flips are more lenient, at b ≥ 3 996 of 1,393 are more cautious.
+Flip rate by spare b = 0 … 6+: Zürich HB 85 / 49 / 15 / 5.5 / 4.6 / 4.0 / 2.4 %, Bern
+75 / 37 / 11 / 5.7 / 2.5 / 4.6 / 1.9 %, Olten 80 / 37 / 12 / 4.3 / 2.6 / 2.8 / 1.7 %.
+Cancelled days counted as missed: 68,503 patterns, flip rate 0.158 (0.577 vs 0.034). Sweep
+(27 settings): H21c 0.14–0.20, H22c +0.29 – +0.69. The paper numbers need batch L2–L4.
+
+TODO(verify): how SBB measures connection punctuality (§5.6); the crisp side is named the
+"crisp official-minimum rule", not SBB's method.
 
 ## 6. Claim checkers (UC-042)
 

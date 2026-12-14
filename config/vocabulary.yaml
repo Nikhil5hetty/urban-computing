@@ -25,6 +25,15 @@ summarizers:
     tight:       [-3, -1, 1, 2]
     comfortable: [1, 2, null, null]
 
+# "Missed" for one change (D-045, post hoc, UC-109; study H21c / H22c and the app's Exact
+# trip): the official rule "missed iff c < T" (c = actual departure - actual arrival, T =
+# official minimum of the train pair) with a soft edge of half-width `width_minutes` centred
+# on T: 1 for c <= T - w, 0 for c >= T + w, linear in between (0.5 at c = T). The crisp rule
+# is the cut mu > 0.5. The planned change time is not part of the rule.
+# src/urban_computing/fuzzy/change.py.
+change_missed:
+  width_minutes: 1
+
 # Perception-aware "late for me" (SRQ2): a delay is judged against the passenger's own
 # transfer margin m (minutes). Membership of "late_for_my_transfer" for delay x:
 #   0 if x <= m - spread, 1 if x >= m, linear in between.

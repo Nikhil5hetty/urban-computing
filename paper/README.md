@@ -17,7 +17,7 @@ cd paper && tectonic main.tex              # or Tectonic (downloads packages on 
 
 `make paper-numbers` reads `results/results.json`, the tables in `results/tables/` and
 `results/tables/example_answers.json`, and writes the generated tables (`h11_intervals`,
-`h11_ablations`, `h21_flips`, `h21_buffers`, `srq2_pairs`, `baseline_pincay`,
+`h11_ablations`, `h21_flips`, `h21_buffers`, `h21c_flips`, `h21c_spare`, `srq2_pairs`, `baseline_pincay`,
 `data_filters`, `slack_grace`) and the H2.1 and slack-grace figures (UC-095); all of them are gitignored, like `numbers.tex`.
 **Real results must be complete:** the export refuses (exit 2) if any macro other than a
 hypothesis field (Point, CI, P, Value; "--" there means "not applicable") would be "--", a

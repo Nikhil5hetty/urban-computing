@@ -15,6 +15,8 @@ from typing import Any
 
 import numpy as np
 
+from urban_computing.fuzzy.change import ChangeMissed
+
 MembershipFn = Callable[[np.ndarray], np.ndarray]
 """Vectorised membership: array of attribute values -> array of degrees in [0, 1]."""
 
@@ -84,6 +86,7 @@ class Vocabulary:
     quantifiers: dict[str, dict[str, Trapezoid]] = field(default_factory=dict)
     decision_words: tuple[str, ...] = ("safe", "at_risk", "risky")
     perception_spread_min: float = 2.0
+    change_missed: ChangeMissed = field(default_factory=ChangeMissed)  # D-045
 
     def late_for_my_transfer(
         self, margin_min: float, spread_min: float | None = None
@@ -149,11 +152,23 @@ def vocabulary_from_dict(cfg: Mapping[str, Any]) -> Vocabulary:
     if math.isnan(spread) or spread < 0:
         raise ValueError(f"perception spread_minutes must be >= 0, got {spread}")
 
+    change = cfg.get("change_missed") or {}
+    if not isinstance(change, Mapping):
+        raise ValueError(f"change_missed must be a mapping, got {change!r}")
+    unknown = set(change) - {"width_minutes"}
+    if unknown:
+        raise ValueError(f"change_missed: unknown keys {sorted(unknown)}")
+    try:
+        change_missed = ChangeMissed(width_min=float(change.get("width_minutes", 1.0)))
+    except (TypeError, ValueError) as e:
+        raise ValueError(f"change_missed: {e}") from e
+
     return Vocabulary(
         summarizers=summ,
         quantifiers=quant,
         decision_words=tuple(str(w) for w in words),
         perception_spread_min=spread,
+        change_missed=change_missed,
     )
 
 

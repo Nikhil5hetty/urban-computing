@@ -114,9 +114,12 @@ def page_html(config: dict) -> str:
             f"strict {f['threshold']:g}-minute share next to the fuzzy sentence that holds for "
             "your choice.</li>"
             '<li><a href="?view=trip" target="_self">Strict vs fuzzy connection</a>: at risk for '
-            "whom? Search a trip with one change; each connection gets a verdict (safe, at risk, "
-            "risky) from past runs of the same trains, and a sentence such as “On most weekend "
-            "days you get the planned time to change at Bern.”</li></ul>",
+            "whom? Search a trip with one change; each connection gets a strict verdict (a day "
+            "counts as missed if you had less than the official minimum transfer time) next to "
+            "the fuzzy verdict (safe, at risk, risky) from past runs of the same trains, which "
+            "uses the same official rule with a soft edge of one minute around the official "
+            "minimum, and a sentence such as “On most weekend days you have enough time to "
+            "change at Bern.”</li></ul>",
         ),
         (
             "How it works",
