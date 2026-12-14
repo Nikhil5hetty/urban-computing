@@ -151,8 +151,8 @@ def test_words_view_marks_the_connections_p_miss(monkeypatch):
 
 def test_grace_panel_is_shown_and_the_change_panel_is_the_exact_trip_word():
     """UC-095 (D-038): the grace words are shown next to the pre-registered ones; under the
-    D-045 change rule the Exact trip's word is the change membership (`s_change`), drawn for
-    three example connections, and P = T is the grace word."""
+    D-045 change rule the Exact trip's word is the change membership (`s_change`): the
+    official rule c < T with a soft edge of 1 min, one curve per official minimum."""
     panels = _by_key()
     grace = panels["s_slack_grace"]
     assert grace["title"] == "S · Change slack with 1 min grace"
@@ -162,11 +162,9 @@ def test_grace_panel_is_shown_and_the_change_panel_is_the_exact_trip_word():
     assert "pre-registered" in panels["s_slack"]["note"]
     change = panels["s_change"]
     assert change["title"] == "S · Missed at a change (used by the Exact trip)"
-    assert [c["breaks"] for c in change["curves"]] == [[3, 5, 5], [3, 5, 9], [3, 5, 11]]
+    assert [c["breaks"] for c in change["curves"]] == [[4, 5, 6], [5, 6, 7], [6, 7, 8]]
     x = change["x"]
-    same = change["curves"][0]["y"]  # P = T = 6: the grace word on c - 6
-    grace_word = VOCAB.summarizers["connection_slack_grace_minutes"]["missed"]
-    assert same == pytest.approx(np.asarray(grace_word(x - 6.0)))
-    bern = change["curves"][2]["y"]  # planned 12, official 6
-    assert float(bern[np.argmin(abs(x - 6.0))]) == pytest.approx(5 / 12)
-    assert "c < T" in change["note"]
+    olten = change["curves"][0]["y"]  # official minimum 5
+    for c, mu in ((4.0, 1.0), (4.5, 0.75), (5.0, 0.5), (5.5, 0.25), (6.0, 0.0)):
+        assert float(olten[np.argmin(abs(x - c))]) == pytest.approx(mu)
+    assert "c < T" in change["note"] and "planned change time is not part" in change["note"]

@@ -44,7 +44,8 @@ WORD_TEXT = {"about_half": "about half", "on_time": "on time", "slightly_late": 
              "very_late": "very late", "at_risk": "at risk", "late_for_my_transfer":
              "late for my transfer"}  # fmt: skip
 EXAMPLE_MARGIN_MIN = 4.0  # the margin of the "late for my transfer" example chart (minutes)
-CHANGE_EXAMPLES = ((6.0, 6.0), (10.0, 6.0), (12.0, 6.0))  # (planned P, official T), minutes
+# (planned P, official T): Olten, Bern, Zürich HB
+CHANGE_EXAMPLES = ((6.0, 5.0), (12.0, 6.0), (9.0, 7.0))
 POINTS = 601
 
 INTRO = (
@@ -229,31 +230,31 @@ def panels(vocab: Vocabulary, config: dict) -> list[dict]:
 
 def change_panel(vocab: Vocabulary) -> dict:
     """D-045: the Exact trip's 'missed' at a change, over the actual change time c, for the
-    example connections CHANGE_EXAMPLES (planned P, official minimum T). One curve each:
-    `Vocabulary.change_missed(c, T, P)`; breaks = [T - full, T - grace, P - grace]."""
+    official minimums of the example connections CHANGE_EXAMPLES (planned P, official
+    minimum T; P is not part of the rule). One curve per distinct T:
+    `Vocabulary.change_missed(c, T)`; breaks = [T - w, T, T + w]."""
     cm = vocab.change_missed
-    f, g, k = float(cm.full_short_min), float(cm.grace_min), float(cm.knee)
+    w = float(cm.width_min)
     x = np.linspace(0.0, 14.0, 1401)
     curves = []
-    for planned, official in CHANGE_EXAMPLES:
-        label = f"planned {planned:g}, official {official:g}"
+    for official in sorted({float(t) for _, t in CHANGE_EXAMPLES}):
         curves.append({
-            "word": "missed", "label": label, "y": np.asarray(cm(x, official, planned)),
-            "breaks": [official - f, official - g, planned - g],
-            "text": (f"1 up to {official - f:g} min, {float(cm.knee_value(planned - official)):g} "
-                     f"at {official - g:g} min, 0 from {max(planned, official) - g:g} min"),
+            "word": "missed", "label": f"official minimum {official:g}",
+            "y": np.asarray(cm(x, official)),
+            "breaks": [official - w, official, official + w],
+            "text": (f"1 up to {official - w:g} min, 0.5 at {official:g} min, 0 from "
+                     f"{official + w:g} min"),
         })  # fmt: skip
     return {
         "group": "S", "key": "s_change",
         "title": "S · Missed at a change (used by the Exact trip)",
-        "question": "the real change time c judged between the official minimum T and the "
-        "planned change time P (D-045)",
+        "question": "the real change time c (actual departure − actual arrival) judged "
+        "against the official minimum T, with a soft edge (D-045)",
         "x": x, "x_label": "real change time c (minutes)", "unit": "min", "curves": curves,
-        "note": f"Fully missed from {f:g} min under the official minimum; at most {k:g} while "
-        f"you keep the official minimum less {g:g} min, so losing part of the planned time "
-        f"counts a little (tight, never missed); not missed from {g:g} min under the planned "
-        "time. With no spare (P = T) it is the grace word below. The strict view counts a day "
-        "as missed iff c < T.",
+        "note": f"The official rule says missed iff c < T. Here the edge is soft: fully missed "
+        f"from {w:g} min under the official minimum, half at exactly T, not missed from {w:g} "
+        f"min above it, linear in between. The planned change time is not part of the rule. "
+        "The strict view counts a day as missed iff c < T.",
         "extra": False,
     }  # fmt: skip
 

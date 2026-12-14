@@ -117,8 +117,9 @@ def page_html(config: dict) -> str:
             "whom? Search a trip with one change; each connection gets a strict verdict (a day "
             "counts as missed if you had less than the official minimum transfer time) next to "
             "the fuzzy verdict (safe, at risk, risky) from past runs of the same trains, which "
-            "also weighs lost minutes of the planned change time, and a sentence such as “On "
-            "most weekend days you have enough time to change at Bern.”</li></ul>",
+            "uses the same official rule with a soft edge of one minute around the official "
+            "minimum, and a sentence such as “On most weekend days you have enough time to "
+            "change at Bern.”</li></ul>",
         ),
         (
             "How it works",

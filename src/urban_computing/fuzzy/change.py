@@ -1,32 +1,28 @@
-"""Fuzzy "missed" for one change, between the official minimum and the planned time (D-045).
+"""Fuzzy "missed" for one change: the official rule, softened around the official minimum (D-045).
 
 Pure NumPy (no pandas, no I/O). One membership for the study (H21c, H22c) and the app's
-Exact trip, so both judge a change the same way (docs/methods.md §5.6).
+Exact trip, so both judge a change the same way (docs/methods.md §5.8).
 
 For one change day at a hub:
 
-- c = actual change time (minutes) = planned change time + departure delay - arrival delay
-  of the two trains; -inf if a train of the change did not run;
-- T = official minimum transfer time of the train pair (HRDF, D-033: T_pair);
-- P = planned change time (timetable);
-- r = c - T (minutes left above the official minimum), b = P - T (the timetable's spare).
+- c = actual change time (minutes) = actual departure of the connecting train - actual
+  arrival of the feeder (= planned change time + departure delay - arrival delay); -inf if a
+  train of the change did not run;
+- T = official minimum transfer time of the train pair (HRDF, D-033: T_pair).
 
-The crisp official rule says the change is made iff c >= T (`crisp_missed`). The fuzzy word
-`missed` keeps that rule's side of a day almost everywhere and grades it, with two anchors
-from the timetable: the passenger's real need lies somewhere between T (a station or line
-standard, D-038) and P (what the timetable planned for this change, D-039)::
+The crisp official rule says the change is missed iff c < T (`crisp_missed`). The fuzzy word
+`missed` is the same rule with a soft edge of half-width w (`width_min`, 1 min) centred on T::
 
-    mu = 1                          r <= -F            (F = full_short_min, 3 min short of T)
-    mu = 1 -> h, linear             -F < r <= -g       (g = grace_min, 1 min)
-    mu = h -> 0, linear             -g < r <  b - g    (part of the planned spare lost)
-    mu = 0                          r >= max(b - g, -g)
-    with h = knee * clip(b / g, 0, 1)   (knee = 0.5)
+    mu = 1                        c <= T - w
+    mu = (T + w - c) / (2 w)      T - w < c < T + w
+    mu = 0                        c >= T + w
 
-So a day is fully missed only from F minutes short of the official minimum; losing part of
-the planned spare above T - g is at most `knee` (tight, never missed); keeping the planned
-time up to g minutes is not missed. With no spare (P = T) the word equals the grace word of
-D-038 (1 at 3 min short, 0 at 1 min short). The word is monotone non-increasing in c and
-continuous in c and b.
+Properties: the crisp rule is exactly the cut mu > 0.5 (c < T); mu(T) = 0.5; the soft edge
+is symmetric around T, so the fuzzy view is neither more lenient nor more cautious than the
+crisp one by construction; monotone non-increasing and continuous in c. Reading: if a
+passenger's real need is spread evenly over [T - w, T + w], mu(c) is the share of passengers
+who could not make a change of c minutes. The planned change time plays no part in "missed"
+(it only describes the timetable's spare, P - T, used to group H22c and in the app's text).
 """
 
 from __future__ import annotations
@@ -39,58 +35,48 @@ import numpy as np
 
 @dataclass(frozen=True)
 class ChangeMissed:
-    """Membership of "missed" for a change: `mu(change_min, required_min, planned_min)`.
+    """Membership of "missed" for a change: `mu(change_min, required_min)`.
 
-    Parameters (minutes, config/vocabulary.yaml `change_missed`): `full_short_min` F > g,
-    `grace_min` g > 0, `knee` h_max in [0, 1]. Raises ValueError otherwise.
+    Parameter (minutes, config/vocabulary.yaml `change_missed.width_minutes`): `width_min`
+    w > 0, the half-width of the soft edge around the official minimum. Raises ValueError
+    otherwise.
     """
 
-    full_short_min: float = 3.0
-    grace_min: float = 1.0
-    knee: float = 0.5
+    width_min: float = 1.0
 
     def __post_init__(self) -> None:
-        f, g, k = float(self.full_short_min), float(self.grace_min), float(self.knee)
-        if any(math.isnan(v) for v in (f, g, k)):
-            raise ValueError(f"change_missed parameters must not be NaN: {(f, g, k)}")
-        if not (g > 0 and f > g and 0.0 <= k <= 1.0):
-            raise ValueError(f"change_missed needs full_short > grace > 0 and 0 <= knee <= 1, "
-                             f"got full_short={f}, grace={g}, knee={k}")  # fmt: skip
+        w = float(self.width_min)
+        if math.isnan(w) or not w > 0 or math.isinf(w):
+            raise ValueError(f"change_missed needs a finite width > 0, got width={w}")
 
-    def knee_value(self, spare_min: np.ndarray) -> np.ndarray:
-        """h(b) = knee * clip(b / grace, 0, 1): membership at r = -grace."""
-        b = np.asarray(spare_min, dtype=np.float64)
-        return float(self.knee) * np.clip(b / float(self.grace_min), 0.0, 1.0)
+    def fully_missed_below(self, required_min: float) -> float:
+        """c at or below which the change is fully missed: T - w (minutes)."""
+        return float(required_min) - float(self.width_min)
+
+    def not_missed_from(self, required_min: float) -> float:
+        """c from which the change is not missed at all: T + w (minutes)."""
+        return float(required_min) + float(self.width_min)
 
     def __call__(
         self,
-        change_min: np.ndarray,
+        change_min: np.ndarray | float,
         required_min: np.ndarray | float,
-        planned_min: np.ndarray | float,
+        planned_min: np.ndarray | float | None = None,
     ) -> np.ndarray:
         """Degrees in [0, 1] (float64, broadcast shape) that the change was missed.
 
-        Inputs in minutes: actual change time c (-inf = a train did not run, fully missed),
-        official minimum T, planned change time P. NaN in any input gives NaN.
+        Inputs in minutes: actual change time c (-inf = a train did not run, fully missed)
+        and official minimum T. `planned_min` is accepted and ignored (the planned time is
+        not part of the rule, D-045). NaN in c or T gives NaN.
         """
         c = np.asarray(change_min, dtype=np.float64)
         t = np.asarray(required_min, dtype=np.float64)
-        p = np.asarray(planned_min, dtype=np.float64)
-        c, t, p = np.broadcast_arrays(c, t, p)
-        f, g = float(self.full_short_min), float(self.grace_min)
-        b = p - t
-        h = self.knee_value(b)
-        with np.errstate(invalid="ignore", divide="ignore"):
-            r = c - t
-            short = 1.0 - (1.0 - h) * (r + f) / (f - g)  # -F < r <= -g
-            lost = np.where(b > 0, h * (b - g - r) / np.where(b > 0, b, 1.0), 0.0)
-        out = np.zeros(c.shape, dtype=np.float64)
-        out = np.where((r > -g) & (r < b - g), lost, out)
-        out = np.where((r > -f) & (r <= -g), short, out)
-        out = np.where(r <= -f, 1.0, out)
-        out = np.clip(out, 0.0, 1.0)
-        nan = np.isnan(c) | np.isnan(t) | np.isnan(p)
-        return np.where(nan, np.nan, out)
+        c, t = np.broadcast_arrays(c, t)
+        w = float(self.width_min)
+        with np.errstate(invalid="ignore"):
+            out = np.clip((t + w - c) / (2.0 * w), 0.0, 1.0)
+        out = np.where(np.isneginf(c) & ~np.isnan(t), 1.0, out)
+        return np.where(np.isnan(c) | np.isnan(t), np.nan, out)
 
 
 def crisp_missed(change_min: np.ndarray, required_min: np.ndarray | float) -> np.ndarray:

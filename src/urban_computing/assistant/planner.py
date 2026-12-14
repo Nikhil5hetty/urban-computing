@@ -768,40 +768,41 @@ def _change_buckets(
 def _change_buckets_d045(
     planned: float, required: float, changes: list[float], connecting: str, change
 ) -> list[FeederBucket]:
-    """D-045: days by real change time c on the anchors of the change membership: 'P - 1 min
-    or more (planned P)' (not missed), 'T to P - 1 min (official minimum or more)' (tight,
-    at most half missed; only if P - 1 > T), then 1-minute rows below min(T, P - 1)
-    (STEPS_BELOW rows, none below 0 min), then 'under x min' / 'the S52 had already left'.
-    Tones from the membership at the bucket's ends: good if not missed at its lower end, bad
-    if fully missed at its upper end, else warn. changes: actual change times, minutes."""
-    grace = float(change.grace_min)
-    keep = planned - grace
+    """D-045: days by real change time c around the official minimum T (soft edge w of the
+    change membership): 'T + w min or more' (not missed), then 1-minute rows downwards
+    (T to T + w: tight, partly missed; T - w to T: under the official minimum, mostly
+    missed; below T - w: fully missed; at most STEPS_BELOW rows below T - w, none below
+    0 min), then 'under x min' / 'the S52 had already left'. Tones from the membership at
+    the bucket's ends: good if not missed at its lower end, bad if fully missed at its
+    upper end, else warn. `planned` only labels the first row. changes: actual change
+    times, minutes."""
+    top = float(change.not_missed_from(required))
+    full = float(change.fully_missed_below(required))
 
     def mu(x: float) -> float:
-        return float(change(np.asarray(x), required, planned))
+        return float(change(np.asarray(x), required))
 
     def tone(lo: float, hi: float) -> str:
         if mu(lo) == 0.0:
             return "good"
         return "bad" if mu(hi) >= 1.0 else "warn"
 
-    rows = [FeederBucket(label=f"{keep:g} min or more (planned {planned:g})",
-                         days=sum(x >= keep for x in changes), tone="good")]  # fmt: skip
-    top = min(required, keep)
-    if keep > required:
-        rows.append(FeederBucket(label=f"{required:g} to {keep:g} min (official minimum or more)",
-                                 days=sum(required <= x < keep for x in changes),
-                                 tone=tone(required, keep)))  # fmt: skip
-    k = 1
-    while k <= STEPS_BELOW and top - k >= 0:
-        lo, hi = top - k, top - k + 1
-        days = sum(lo <= x < hi for x in changes)
-        rows.append(FeederBucket(label=f"{lo:g} to {hi:g} min", days=days, tone=tone(lo, hi)))
-        k += 1
-    floor = top - k + 1
-    label = f"under {floor:g} min" if floor > 0 else f"the {connecting} had already left"
-    rows.append(FeederBucket(label=label, days=sum(x < floor for x in changes),
-                             tone=tone(-math.inf, floor)))  # fmt: skip
+    first = f"{top:g} min or more"
+    if planned >= top:
+        first += f" (planned {planned:g})"
+    rows = [FeederBucket(label=first, days=sum(x >= top for x in changes), tone="good")]
+    hi = top
+    while hi - 1.0 >= 0 and (hi - 1.0 >= full or full - (hi - 1.0) <= STEPS_BELOW):
+        lo = hi - 1.0
+        label = f"{lo:g} to {hi:g} min"
+        if lo == required:
+            label += " (official minimum or more)"
+        rows.append(FeederBucket(label=label, days=sum(lo <= x < hi for x in changes),
+                                 tone=tone(lo, hi)))  # fmt: skip
+        hi = lo
+    label = f"under {hi:g} min" if hi > 0 else f"the {connecting} had already left"
+    rows.append(FeederBucket(label=label, days=sum(x < hi for x in changes),
+                             tone=tone(-math.inf, hi)))  # fmt: skip
     return rows
 
 
@@ -1070,7 +1071,7 @@ def _planned(check: ConnectionCheck) -> bool:
 
 
 def _change(check: ConnectionCheck) -> bool:
-    """D-045: the change membership between the official minimum and the planned time."""
+    """D-045: the change membership, the official rule c < T with a soft edge around T."""
     return check.yardstick == "change" and len(check.itinerary.legs) == 2
 
 
@@ -1086,9 +1087,17 @@ def _kept(check: ConnectionCheck) -> tuple[int, int]:
     ans = check.answer
     if ans is None:
         return 0, check.change_days
+    counted = ans.counted_days()
+    if _change(check):  # D-045: not missed from T + w
+        cm = _vocabulary().change_missed
+        req0 = check.itinerary.required_min
+        kept = sum(1 for d in counted if not d.cancelled and d.actual_change_min is not None
+                   and (d.required_min if d.required_min is not None else req0) is not None
+                   and d.actual_change_min >= cm.not_missed_from(
+                       d.required_min if d.required_min is not None else req0))  # fmt: skip
+        return kept, len(counted)
     grace, _ = _grace(check)
     planned = float(check.itinerary.planned_change_min)  # type: ignore[arg-type]
-    counted = ans.counted_days()
     kept = sum(1 for d in counted if not d.cancelled and d.actual_change_min is not None
                and d.actual_change_min - planned >= -grace)  # fmt: skip
     return kept, len(counted)
@@ -1448,8 +1457,8 @@ def _grace(check: ConnectionCheck) -> tuple[float, float]:
                      if e.summarizer.endswith(":missed")), None)  # fmt: skip
     attr = attr or slack_words(_default_study_config())
     if attr == CHANGE_WORD or (check.answer is None and _change(check)):  # D-045
-        cm = _vocabulary().change_missed
-        return float(cm.grace_min), float(cm.full_short_min)
+        w = float(_vocabulary().change_missed.width_min)  # relative to T: not missed from +w
+        return -w, w
     return grace_of(_vocabulary().summarizers[attr]["missed"])
 
 
@@ -1826,46 +1835,45 @@ CHANGE_ZONE_LABEL = {"kept": "enough time", "partly": "partly missed", "lost": "
 
 def _cluster_change(check: ConnectionCheck, config: dict) -> dict:
     """D-045: `_cluster` under the change membership. The same keys, so the graph draws it
-    unchanged: points' mu = change_missed(c, T of the day, P); zones kept (c >= P - grace,
-    not missed), lost (c <= T - full_short, fully missed), partly in between; `full` = P - (T
-    - full_short), so the graph's 'lost' edge (planned - full) sits at T - full_short; curve =
-    the membership over c = planned + slack with the itinerary's T. Extra keys: rule
-    ("change"), zone_labels, title."""
+    unchanged: points' mu = change_missed(c, T of the day); zones kept (c >= T + w, not
+    missed), lost (c <= T - w, fully missed), partly in between. The graph places its
+    edges at planned - grace and planned - full, so grace = P - (T + w) and full = P - (T -
+    w); curve = the membership over c = planned + slack with the itinerary's T. Extra keys:
+    rule ("change"), zone_labels, title."""
     ans, it = check.answer, check.itinerary
     assert ans is not None and check.p_miss is not None and check.verdict is not None
     cm = _vocabulary().change_missed
     planned, official = float(it.planned_change_min), float(it.required_min)  # type: ignore[arg-type]
-    grace, lost_below = float(cm.grace_min), official - float(cm.full_short_min)
     points = []
     for d in ans.counted_days():
         if d.actual_change_min is None or d.cancelled:
             continue
         c = float(d.actual_change_min)
         req = float(d.required_min) if d.required_min is not None else official
-        zone = "kept" if c >= planned - grace else "lost" if c <= req - cm.full_short_min else (
-            "partly"
-        )  # fmt: skip
+        zone = ("kept" if c >= cm.not_missed_from(req)
+                else "lost" if c <= cm.fully_missed_below(req) else "partly")  # fmt: skip
         points.append({
             "day": f"{d.operating_day:%a} {d.operating_day.day} {d.operating_day:%b}",
             "change": c,
-            "mu": float(cm(np.asarray(c), req, planned)),
+            "mu": float(cm(np.asarray(c), req)),
             "zone": zone,
             "weight": float(ta.day_weights([d.operating_day], config)[0]),
         })  # fmt: skip
     unmeasured = sum(1 for d in ans.counted_days()
                      if d.actual_change_min is None and not d.cancelled)  # fmt: skip
-    left = max(CLUSTER_MARGIN, planned - lost_below + 1.0)  # the whole 'missed' range
+    full = planned - cm.fully_missed_below(official)
+    left = max(CLUSTER_MARGIN, full + 1.0)  # the whole 'missed' range
     slack_axis = np.round(np.arange(-left, CLUSTER_MARGIN + 0.05, 0.1), 1)
     return {
         "n_unmeasured": unmeasured,
         "curve": {
             "slack": [float(x) for x in slack_axis],
-            "mu": [float(m) for m in np.asarray(cm(planned + slack_axis, official, planned))],
+            "mu": [float(m) for m in np.asarray(cm(planned + slack_axis, official))],
         },  # fmt: skip
         "planned": planned,
         "official": official,
-        "grace": grace,
-        "full": planned - lost_below,
+        "grace": planned - cm.not_missed_from(official),
+        "full": full,
         "value": float(check.p_miss),
         "half_life_days": check.half_life_days,
         "word": DECISION_LABEL[check.verdict],
@@ -1898,14 +1906,15 @@ def _verdict_math(check: ConnectionCheck) -> dict | None:
             f"{check.itinerary.legs[-1].to_stop} late: p_late = {value:.2f}."
         )
     elif _change(check):  # D-045
-        grace, full = _grace(check)
+        w = float(_vocabulary().change_missed.width_min)
         it = check.itinerary
         share_text = (
             f"Share of the {n} counted {unit} on which you had too little time to change at "
-            f"{it.change_at}: p_miss = {value:.2f}. A day counts fully as missed from {full:g} min "
-            f"under the official {it.required_min:g} min, at least half from {grace:g} min under "
-            f"it; with less than the planned {it.planned_change_min:g} min (more than {grace:g} "
-            "min less) it counts partly, at most half."
+            f"{it.change_at}: p_miss = {value:.2f}. The official rule: missed with less than "
+            f"the official minimum of {it.required_min:g} min. Here with a soft edge of {w:g} min: "
+            f"a day counts fully as missed with {it.required_min - w:g} min or less, half at "
+            f"exactly {it.required_min:g} min, not at all from {it.required_min + w:g} min, partly "
+            f"in between. The planned {it.planned_change_min:g} min is not part of the rule."
         )
         if check.half_life_days and ans is not None:  # D-040
             n_eff = ta.effective_days(_stats_of(check)[0].w_miss)
@@ -1975,10 +1984,11 @@ def _day_rows(check: ConnectionCheck, trip_days: list[dict]) -> list[dict]:
             row["slack"] = f"{round(-lost, 1):+g} min"
             if d.status == "made" and _change(check):
                 req = d.required_min if d.required_min is not None else check.itinerary.required_min
+                cm = _vocabulary().change_missed
                 row["status"] = (
-                    "kept the planned time" if lost <= grace
-                    else "less than planned, official minimum kept"
-                    if req is None or d.actual_change_min >= req
+                    "official minimum kept" if req is None
+                    else "enough time" if d.actual_change_min >= cm.not_missed_from(req)
+                    else "official minimum kept, tight" if d.actual_change_min >= req
                     else "under the official minimum"
                 )  # fmt: skip
             elif d.status == "made":

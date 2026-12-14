@@ -1,7 +1,9 @@
 """SRQ2 on the change rule (UC-109, D-045): post-hoc H21c ("H2.1, change rule") and H22c.
 
 H2.1 and H2.2 asked again, with the same statements, metrics, tests and decision rules,
-on the rule the app uses (D-045), so the study and the app judge a change the same way:
+on the rule the app uses (D-045), so the study and the app judge a change the same way. The
+crisp and the fuzzy view judge the same quantity (the actual change time) against the same
+boundary (the official minimum); they differ only in the soft edge:
 
 - unit: a change pattern = hub, arriving line and train number, departing line and train
   number, planned change time P, day type (weekday / weekend), on pairs the timetable
@@ -12,16 +14,22 @@ on the rule the app uses (D-045), so the study and the app judge a change the sa
   (D-037; `srq2_change_sensitivity` reports them as missed instead);
 - crisp official view: missed iff c < T; p_crisp = share of missed days;
   word = `crisp.crisp_decision` (0.075 / 0.25, D-026);
-- fuzzy view: mu = `fuzzy.change.ChangeMissed`(c, T, P) (config/vocabulary.yaml
-  `change_missed`), p_miss = mean mu (equal day weights: the app's recency weights are a
+- fuzzy view: mu = `fuzzy.change.ChangeMissed`(c, T): 1 for c <= T - w, 0 for c >= T + w,
+  linear in between, w = 1 min (config/vocabulary.yaml `change_missed`); the crisp rule is
+  its cut mu > 0.5. p_miss = mean mu (equal day weights: the app's recency weights are a
   presentation choice, D-040); word = `engine.decide`;
+- official train view (for the decomposition, not a hypothesis): the feeder's arrival on
+  the same counted days, late iff >= 3 min (D-007, `crisp_baseline.punctual_threshold_
+  minutes`), word = `crisp_decision` on the late share. "train -> crisp change -> fuzzy
+  change" separates the change of object (the train vs the change) from the fuzziness;
 - H21c: share of patterns whose two words differ, Wilson 95 % CI (rules of H2.1);
 - H22c: flip rate of patterns with spare b = P - T <= 1 min minus b >= 3 min, Fisher exact
   two-sided (rules of H2.2). b uses the pattern's most frequent T (ties: the larger).
 
 Tables: `srq2_change_patterns` (one row per pattern), `srq2_change_sensitivity` (flip rates
-with cancelled days left out / counted as missed) and `srq2_change_sweep` (H21c and H22c
-points over the membership's three parameters, the design choices of D-045).
+with cancelled days left out / counted as missed), `srq2_change_sweep` (H21c and H22c over
+the width w in {0.5, 1, 2}, the design choice of D-045) and `srq2_change_cutpoints` (both
+views with the same stricter / registered / more lenient cut points).
 
 Inputs: as H21 (`srq2_official.official_inputs`): annotated connections with t_pair and
 offered; sample mode builds them from the synthetic fixture.
@@ -31,7 +39,6 @@ from __future__ import annotations
 
 from collections import Counter
 from dataclasses import dataclass
-from itertools import product
 from pathlib import Path
 
 import numpy as np
@@ -53,10 +60,11 @@ SAMPLE_MIN_DAYS = 1  # sample mode only (synthetic fixture: one day per pattern)
 WEEKEND = (5, 6)
 KEYS = ["hub", "pattern", "day_type"]
 COLUMNS = [*KEYS, "n_days", "n_cancelled", "planned", "t_mode", "spare", "p_crisp", "crisp",
-           "p_miss", "fuzzy", "flipped"]  # fmt: skip
-SWEEP_FULL_SHORT = (2.0, 3.0, 4.0)
-SWEEP_GRACE = (0.5, 1.0, 1.5)
-SWEEP_KNEE = (0.25, 0.5, 0.75)
+           "p_miss", "fuzzy", "flipped", "n_train_days", "p_train", "train",
+           "flipped_train"]  # fmt: skip
+SWEEP_WIDTH = (0.5, 1.0, 2.0)
+# (at_risk, risky) cut points applied to both views; the middle row is the registered D-026
+CUTPOINTS = ((0.05, 0.20), (0.075, 0.25), (0.10, 1 / 3))
 
 
 # ---------------------------------------------------------------------------- pure core
@@ -67,9 +75,10 @@ def pattern_days(annotated: pd.DataFrame) -> pd.DataFrame:
 
     Input: CONNECTIONS annotated by `transfer.with_official` (t_pair, offered). Output:
     DataFrame [hub, pattern, day_type, operating_day, cancelled, change, required,
-    planned] (minutes; change = actual_gap_min, NaN if unknown, -inf if the departing train
-    was cancelled), sorted for determinism. Rows with an unknown gap that are not cancelled
-    are dropped."""
+    planned, arr_delay] (minutes; change = actual_gap_min, NaN if unknown, -inf if the
+    departing train was cancelled; arr_delay = the feeder's arrival delay, NaN if not
+    measured), sorted for determinism. Rows with an unknown gap that are not cancelled are
+    dropped."""
     c = annotated.loc[annotated["offered"].fillna(False).astype(bool)].copy()
     cancelled = c["b_cancelled"].fillna(False).astype(bool)
     gap = c["actual_gap_min"].astype("float64")
@@ -78,6 +87,7 @@ def pattern_days(annotated: pd.DataFrame) -> pd.DataFrame:
     c = c.loc[c["change"].notna()]
     c["required"] = c["t_pair"].astype("float64")
     c["planned"] = c["planned_gap_min"].astype("float64")
+    c["arr_delay"] = c["arr_delay_min"].astype("float64")
     c["day_type"] = np.where(c["weekday"].isin(WEEKEND), "weekend", "weekday")
     arr_no = c["arr_journey_id"].astype(str).map(train_number)
     dep_no = c["dep_journey_id"].astype(str).map(train_number)
@@ -85,7 +95,7 @@ def pattern_days(annotated: pd.DataFrame) -> pd.DataFrame:
         c["arr_line"].astype(str) + "#" + arr_no + ">" + c["dep_line"].astype(str) + "#" + dep_no
         + "@" + c["planned"].map(lambda g: f"{g:g}")
     )  # fmt: skip
-    cols = [*KEYS, "operating_day", "cancelled", "change", "required", "planned"]
+    cols = [*KEYS, "operating_day", "cancelled", "change", "required", "planned", "arr_delay"]
     return c[cols].sort_values([*KEYS, "operating_day"]).reset_index(drop=True)
 
 
@@ -109,7 +119,10 @@ def verdicts(
 
     Counted days: not cancelled (or, with `cancelled_as_missed`, cancelled days count with
     mu = 1 in both views). Output columns: hub, pattern, day_type, n_days, n_cancelled,
-    planned, t_mode, spare (P - t_mode), p_crisp, crisp, p_miss, fuzzy, flipped."""
+    planned, t_mode, spare (P - t_mode), p_crisp, crisp, p_miss, fuzzy, flipped (crisp !=
+    fuzzy), and the official train view on the same days: n_train_days (days with a measured
+    feeder arrival), p_train (share >= the punctuality threshold), train, flipped_train
+    (train != fuzzy)."""
     if min_days is None:
         min_days = _min_days(config)
     d = days if cancelled_as_missed else days.loc[~days["cancelled"]]
@@ -118,10 +131,16 @@ def verdicts(
     change = d["change"].to_numpy(dtype="float64")
     required = d["required"].to_numpy(dtype="float64")
     planned = d["planned"].to_numpy(dtype="float64")
-    d = d.assign(mu=missed(change, required, planned), k=crisp_missed(change, required))
+    late_min = float((config.get("crisp_baseline") or {}).get("punctual_threshold_minutes", 3))
+    delay = d["arr_delay"].to_numpy(dtype="float64")
+    with np.errstate(invalid="ignore"):
+        late = np.where(np.isnan(delay), np.nan, (delay >= late_min).astype("float64"))
+    d = d.assign(mu=missed(change, required, planned), k=crisp_missed(change, required),
+                 late=late)  # fmt: skip
     g = d.groupby(KEYS, sort=True)
     p = g.agg(n_days=("mu", "size"), p_miss=("mu", "mean"), p_crisp=("k", "mean"),
-              planned=("planned", "first"))  # fmt: skip
+              planned=("planned", "first"), n_train_days=("late", "count"),
+              p_train=("late", "mean"))  # fmt: skip
     n_cancelled = days.loc[days["cancelled"]].groupby(KEYS, sort=True).size()
     p["n_cancelled"] = n_cancelled.reindex(p.index).fillna(0).astype(int)
     p["t_mode"] = _mode_required(d).reindex(p.index)
@@ -131,6 +150,8 @@ def verdicts(
     p["crisp"] = [crisp_decision(float(x), config) for x in p["p_crisp"]]
     p["fuzzy"] = [decide(float(x), sets) for x in p["p_miss"]]
     p["flipped"] = p["crisp"] != p["fuzzy"]
+    p["train"] = [crisp_decision(float(x), config) if x == x else None for x in p["p_train"]]
+    p["flipped_train"] = p["train"].notna() & (p["train"] != p["fuzzy"])
     return p[COLUMNS]
 
 
@@ -154,12 +175,32 @@ def _spare_bin(b: float) -> str:
     return str(int(np.floor(b))) if b < 6 else "6+"
 
 
-def _direction(v: pd.DataFrame) -> dict:
+def _direction(v: pd.DataFrame, base: str = "crisp", other: str = "fuzzy") -> dict:
     rank = {w: i for i, w in enumerate(CAUTION)}
-    crisp = v["crisp"].map(rank)
-    fuzzy = v["fuzzy"].map(rank)
-    return {"n_fuzzy_more_cautious": int((fuzzy > crisp).sum()),
-            "n_fuzzy_more_lenient": int((fuzzy < crisp).sum())}  # fmt: skip
+    a = v[base].map(rank)
+    b = v[other].map(rank)
+    return {"n_fuzzy_more_cautious": int((b > a).sum()),
+            "n_fuzzy_more_lenient": int((b < a).sum())}  # fmt: skip
+
+
+def _compare(v: pd.DataFrame, base: str, other: str) -> dict:
+    """Flip count, Wilson 95 % CI, matrix and direction between two word columns over the
+    patterns where both are defined."""
+    v = v.loc[v[base].notna() & v[other].notna()]
+    n, k = len(v), int((v[base] != v[other]).sum())
+    point, low, high = wilson_ci(k, n) if n else (None,) * 3
+    matrix = {a: {b: int(((v[base] == a) & (v[other] == b)).sum()) for b in CAUTION}
+              for a in CAUTION}  # fmt: skip
+    return {"n": n, "n_flips": k, "flip_rate": point, "ci_low": low, "ci_high": high,
+            "matrix": matrix, **_direction(v, base, other),
+            "share_base": _shares(v, base), "share_other": _shares(v, other)}  # fmt: skip
+
+
+def _with_cutpoints(config: dict, at_risk: float, risky: float) -> dict:
+    """A copy of the config whose crisp decision thresholds are (at_risk, risky)."""
+    cb = dict(config.get("crisp_baseline") or {})
+    cb["decision_thresholds"] = {"at_risk": at_risk, "risky": risky}
+    return {**config, "crisp_baseline": cb}
 
 
 def _shares(v: pd.DataFrame, column: str) -> dict:
@@ -223,11 +264,13 @@ def h21c(ctx: Context) -> Result:
         "n_cancelled_days_left_out": int(s.days["cancelled"].sum()),
         "n_patterns_all": int(counted.groupby(KEYS).ngroups) if len(counted) else 0,
         "min_days": s.min_days,
-        "membership": {
-            "full_short_min": s.missed.full_short_min,
-            "grace_min": s.missed.grace_min,
-            "knee": s.missed.knee,
-        },  # fmt: skip
+        "membership": {"width_min": s.missed.width_min},
+        # decomposition on the same patterns and days (descriptive, not a hypothesis):
+        # official train view (3-minute rule on the feeder) -> crisp change -> fuzzy change
+        "train_vs_fuzzy": _compare(v, "train", "fuzzy"),
+        "train_vs_crisp": _compare(v, "train", "crisp"),
+        "train_vs_fuzzy_small": _compare(v.loc[v["spare"] <= SMALL_SPARE_MAX], "train", "fuzzy"),
+        "train_vs_fuzzy_large": _compare(v.loc[v["spare"] >= LARGE_SPARE_MIN], "train", "fuzzy"),
         "by_day_type": {str(t): _rate(g) for t, g in v.groupby("day_type", sort=True)},
         "spare_counts": dict(sorted(Counter(v["spare"].map(_spare_bin)).items())),
     }
@@ -286,23 +329,48 @@ def sensitivity_table(ctx: Context) -> Table:
     return Table("srq2_change_sensitivity", rows)
 
 
+def _sweep_row(v: pd.DataFrame) -> dict:
+    small, large = _groups(v)
+    diff = (None if small["flip_rate"] is None or large["flip_rate"] is None
+            else small["flip_rate"] - large["flip_rate"])  # fmt: skip
+    return {**_rate(v), "flip_rate_small": small["flip_rate"],
+            "flip_rate_large": large["flip_rate"], "small_minus_large": diff, **_direction(v),
+            **{f"share_fuzzy_{w}": x for w, x in _shares(v, "fuzzy").items()},
+            "train_flip_rate": _compare(v, "train", "fuzzy")["flip_rate"]}  # fmt: skip
+
+
 @table("srq2_change_sweep")
 def sweep_table(ctx: Context) -> Table:
-    """H21c flip rate and H22c difference for every (full_short, grace, knee) in the sweep
-    grids; `is_rule` marks the configured membership."""
+    """H21c flip rate and H22c difference for every width w in the sweep; `is_rule` marks
+    the configured membership."""
     s = _study(ctx)
     rows = []
-    for f, g, k in product(SWEEP_FULL_SHORT, SWEEP_GRACE, SWEEP_KNEE):
-        m = ChangeMissed(full_short_min=f, grace_min=g, knee=k)
+    for w in SWEEP_WIDTH:
+        m = ChangeMissed(width_min=w)
         v = verdicts(s.days, m, s.config, min_days=s.min_days)
-        small, large = _groups(v)
-        diff = (None if small["flip_rate"] is None or large["flip_rate"] is None
-                else small["flip_rate"] - large["flip_rate"])  # fmt: skip
-        rows.append({"full_short_min": f, "grace_min": g, "knee": k, **_rate(v),
-                     "flip_rate_small": small["flip_rate"], "flip_rate_large": large["flip_rate"],
-                     "small_minus_large": diff, **_direction(v),
-                     "is_rule": m == s.missed})  # fmt: skip
+        rows.append({"width_min": w, **_sweep_row(v), "is_rule": m == s.missed})
     return Table("srq2_change_sweep", rows)
+
+
+@table("srq2_change_cutpoints")
+def cutpoints_table(ctx: Context) -> Table:
+    """H21c / H22c with the same (at_risk, risky) cut points on both views: stricter,
+    registered (D-026), more lenient. The fuzzy decision words' argmax equals these cut
+    points at their crossovers, so both views use `crisp_decision` here."""
+    s = _study(ctx)
+    base = s.verdicts
+    rows = []
+    for at_risk, risky in CUTPOINTS:
+        cfg = _with_cutpoints(s.config, at_risk, risky)
+        v = base.copy()
+        v["crisp"] = [crisp_decision(float(x), cfg) for x in v["p_crisp"]]
+        v["fuzzy"] = [crisp_decision(float(x), cfg) for x in v["p_miss"]]
+        v["train"] = [crisp_decision(float(x), cfg) if x == x else None for x in v["p_train"]]
+        v["flipped"] = v["crisp"] != v["fuzzy"]
+        registered = (at_risk, risky) == (0.075, 0.25)
+        rows.append({"at_risk": at_risk, "risky": risky, "is_registered": registered,
+                     **_sweep_row(v)})  # fmt: skip
+    return Table("srq2_change_cutpoints", rows)
 
 
 # ---------------------------------------------------------------------------- CLI
@@ -324,7 +392,7 @@ def main() -> None:
     args = parser.parse_args()
     ctx = real_context(args.config)
     args.out.mkdir(parents=True, exist_ok=True)
-    for fn in (patterns_table, sensitivity_table, sweep_table):
+    for fn in (patterns_table, sensitivity_table, sweep_table, cutpoints_table):
         t = fn(ctx)
         _write_table(t, args.out / f"{t.name}.csv")
         print(args.out / f"{t.name}.csv")

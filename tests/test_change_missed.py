@@ -1,4 +1,4 @@
-"""UC-109 (D-045): the change membership between the official minimum and the planned time."""
+"""UC-109 (D-045): "missed" for a change = the official rule c < T with a soft edge around T."""
 
 from __future__ import annotations
 
@@ -16,61 +16,59 @@ MU = ChangeMissed()
 
 def test_config_values():
     assert load_vocabulary(ROOT / "config" / "vocabulary.yaml").change_missed == ChangeMissed(
-        full_short_min=3.0, grace_min=1.0, knee=0.5
+        width_min=1.0
     )
 
 
 @pytest.mark.parametrize(
     "c,expected",
-    [(13, 0.0), (11, 0.0), (10, 1 / 12), (8, 0.25), (6, 5 / 12), (5, 0.5), (4, 0.75),
-     (3, 1.0), (0, 1.0)],
-)  # fmt: skip
-def test_bern_12_over_6(c, expected):
-    """D-045 example: Bern S52 -> IR35, planned 12 min, official minimum 6 min."""
-    assert float(MU(np.array(c), 6.0, 12.0)) == pytest.approx(expected, abs=1e-12)
+    [(2.0, 1.0), (4.0, 1.0), (4.5, 0.75), (5.0, 0.5), (5.5, 0.25), (6.0, 0.0), (9.0, 0.0)],
+)
+def test_olten_values(c, expected):
+    """Olten, official minimum 5 min (the demo trip IR35 -> IR26)."""
+    assert float(MU(np.array(c), 5.0)) == pytest.approx(expected, abs=1e-12)
 
 
-def test_no_spare_equals_the_grace_word():
-    grace = load_vocabulary(ROOT / "config" / "vocabulary.yaml").summarizers[
-        "connection_slack_grace_minutes"
-    ]["missed"]
-    for t in (5.0, 6.0, 7.0):
-        c = np.linspace(t - 6, t + 6, 241)
-        np.testing.assert_allclose(MU(c, t, t), grace(c - t), atol=1e-12)
+def test_crisp_rule_is_the_half_cut():
+    c = np.linspace(-3.0, 15.0, 3601)
+    for t in (2.0, 5.0, 7.0):
+        for w in (0.5, 1.0, 2.0):
+            mu = ChangeMissed(width_min=w)(c, t)
+            np.testing.assert_array_equal(mu > 0.5, crisp_missed(c, t) == 1.0)
 
 
-def test_monotone_in_change_and_continuous_in_spare():
-    c = np.linspace(-2, 20, 2201)
-    for b in (0.0, 0.25, 0.5, 1.0, 2.0, 6.0, 9.0):
-        mu = MU(c, 6.0, 6.0 + b)
-        assert np.all(np.diff(mu) <= 1e-12), b
-        assert np.all((mu >= 0) & (mu <= 1))
-    for b in (0.0, 1.0, 3.0):  # small steps in P move mu by small amounts
-        d = np.abs(MU(c, 6.0, 6.0 + b + 1e-6) - MU(c, 6.0, 6.0 + b))
-        assert d.max() < 1e-4, b
+def test_symmetric_monotone_continuous():
+    for w in (0.5, 1.0, 2.0):
+        m = ChangeMissed(width_min=w)
+        d = np.linspace(0.0, 4.0, 401)
+        np.testing.assert_allclose(m(5.0 - d, 5.0) + m(5.0 + d, 5.0), 1.0, atol=1e-12)
+        c = np.linspace(-2.0, 12.0, 2801)
+        mu = m(c, 5.0)
+        assert np.all(np.diff(mu) <= 1e-12) and np.all((mu >= 0) & (mu <= 1))
+        assert np.abs(np.diff(mu)).max() <= (c[1] - c[0]) / (2 * w) + 1e-12
 
 
-def test_buffer_loss_above_the_grace_is_never_missed():
-    """Above T - g the membership is at most the knee (tight, never missed)."""
-    c = np.linspace(5.0, 30.0, 501)
-    assert MU(c, 6.0, 30.0).max() <= 0.5 + 1e-12
-    assert float(MU(np.array(-np.inf), 6.0, 12.0)) == 1.0  # a train did not run
+def test_planned_time_plays_no_part():
+    c = np.linspace(0.0, 12.0, 121)
+    np.testing.assert_array_equal(MU(c, 5.0, 6.0), MU(c, 5.0, 12.0))
+    np.testing.assert_array_equal(MU(c, 5.0, 6.0), MU(c, 5.0))
 
 
-def test_nan_and_broadcasting():
-    out = MU(np.array([np.nan, 8.0, 8.0]), np.array([6.0, np.nan, 6.0]), 12.0)
-    assert np.isnan(out[0]) and np.isnan(out[1]) and out[2] == pytest.approx(0.25)
+def test_edges_cancelled_nan_and_broadcasting():
+    assert (MU.fully_missed_below(5.0), MU.not_missed_from(5.0)) == (4.0, 6.0)
+    assert float(MU(np.array(-np.inf), 5.0)) == 1.0  # a train did not run
+    assert float(MU(np.array(np.inf), 5.0)) == 0.0
+    out = MU(np.array([np.nan, 4.5, 4.5]), np.array([5.0, np.nan, 5.0]))
+    assert np.isnan(out[0]) and np.isnan(out[1]) and out[2] == pytest.approx(0.75)
 
 
 def test_crisp_rule():
-    out = crisp_missed(np.array([5.99, 6.0, 7.0, -np.inf, np.nan]), 6.0)
+    out = crisp_missed(np.array([4.99, 5.0, 6.0, -np.inf, np.nan]), 5.0)
     assert out[:4].tolist() == [1.0, 0.0, 0.0, 1.0] and np.isnan(out[4])
 
 
-@pytest.mark.parametrize(
-    "params", [{"full_short_minutes": 1, "grace_minutes": 1}, {"grace_minutes": 0},
-               {"knee": 1.5}, {"other": 1}],
-)  # fmt: skip
+@pytest.mark.parametrize("params", [{"width_minutes": 0}, {"width_minutes": -1},
+                                    {"knee": 0.5}, {"other": 1}])  # fmt: skip
 def test_bad_parameters_rejected(params):
     cfg = {"summarizers": {"x": {"w": [0, 1, 2, 3]}},
            "quantifiers": {"q": {"w": [0, 0.1, 0.2, 0.3]}}, "change_missed": params}  # fmt: skip

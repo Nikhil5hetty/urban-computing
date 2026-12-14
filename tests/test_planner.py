@@ -969,17 +969,17 @@ def test_design_board_on_october_data():
 
 
 def test_change_rule_on_the_synthetic_ir16(sc):
-    """D-045 (the app's setting): IR16 planned 10 min, official 6. 5 Oct: 8 min real (r = 2,
-    b = 4 -> 0.125), 8 Oct: 4 min (r = -2 -> 0.75), the others >= 9 min (0); 14 Oct IR16
-    cancelled, not counted (D-037) -> p_miss 0.875 / 11 -> at risk. The strict view counts
-    1 of 11 days under the official minimum = 0.09 -> at risk too."""
+    """D-045 (the app's setting): IR16 planned 10 min, official 6; "missed" = c < 6 with a
+    soft edge of 1 min. 5 Oct: 8 min real (>= 7 -> 0), 8 Oct: 4 min (<= 5 -> 1), the others
+    >= 9 min (0); 14 Oct IR16 cancelled, not counted (D-037) -> p_miss 1 / 11 -> at risk.
+    The strict view counts 1 of 11 days under the official minimum = 0.09 -> at risk too."""
     assert CONFIG["exact_trip"]["yardstick"] == "change"
     ir16 = _by_line(_search(sc, config=CONFIG))["IR16"]
     counted = ir16.answer.counted_days()
     assert ir16.yardstick == "change" and len(counted) == ir16.change_days == 11
     assert len(ir16.cancelled_days) == 1 and not any(d.cancelled for d in counted)
-    mu = VOCAB.change_missed(np.array([d.actual_change_min for d in counted]), 6.0, 10.0)
-    assert ir16.p_miss == pytest.approx(float(mu.mean())) == pytest.approx(0.875 / 11)
+    mu = VOCAB.change_missed(np.array([d.actual_change_min for d in counted]), 6.0)
+    assert ir16.p_miss == pytest.approx(float(mu.mean())) == pytest.approx(1 / 11)
     assert ir16.verdict == "at_risk" and verify_trip_answer(ir16.answer, VOCAB, CONFIG) == []
     assert (ir16.strict_missed, ir16.strict_verdict) == (1, "at_risk")
     assert ir16.strict_share == pytest.approx(1 / 11) and ir16.strict_missed == ir16.change_missed
@@ -989,31 +989,37 @@ def test_change_rule_on_the_synthetic_ir16(sc):
     )
     assert vm["fuzzy_parts"]["q"]["word"] == "most"
     assert vm["fuzzy_parts"]["q"]["what"] == "had enough time to change"
+    # one fully missed day on 11: 'most' does not pass the evidence check, the count leads
     assert vm["why"][0]["sentence"] == (
-        "On most weekdays you have enough time to change at Bern (planned 10 min, official "
-        "minimum 6 min)."
+        "At Bern (planned 10 min, official minimum 6 min) you had 7 or more minutes on 10 of 11 "
+        "weekdays, at least the official 6 minutes on 10, and 5 minutes or less on 1. If you "
+        "miss the IR16, the next train gets you there 12 min later."
     )
     assert vm["strict"]["word"] == "at_risk" and "1 of 11 weekdays" in vm["strict"]["caption"]
     assert [(r["label"], r["count_text"], r["tone"]) for r in vm["change_time"]["rows"]] == [
-        ("9 min or more (planned 10)", "9 days", "good"),
-        ("6 to 9 min (official minimum or more)", "1 day", "warn"),
-        ("5 to 6 min", "0 days", "warn"), ("4 to 5 min", "1 day", "warn"),
-        ("3 to 4 min", "0 days", "warn"), ("under 3 min", "0 days", "bad"),
+        ("7 min or more (planned 10)", "10 days", "good"),
+        ("6 to 7 min (official minimum or more)", "0 days", "warn"),
+        ("5 to 6 min", "0 days", "warn"), ("4 to 5 min", "1 day", "bad"),
+        ("3 to 4 min", "0 days", "bad"), ("2 to 3 min", "0 days", "bad"),
+        ("under 2 min", "0 days", "bad"),
     ]  # fmt: skip
     statuses = {d["day"]: d["status"] for d in vm["days"]}
-    assert statuses["Mon 2026-10-05"] == "less than planned, official minimum kept"
+    assert statuses["Mon 2026-10-05"] == "enough time"
     assert statuses["Thu 2026-10-08"] == "too little time, next train"
-    assert "too little time to change at Bern: p_miss = 0.08" in vm["verdict_math"]["share_text"]
+    share_text = vm["verdict_math"]["share_text"]
+    assert "too little time to change at Bern: p_miss = 0.09" in share_text
+    assert "5 min or less, half at exactly 6 min, not at all from 7 min" in share_text
     cl = vm["verdict_math"]["cluster"]
-    assert cl["rule"] == "change" and cl["full"] == 10.0 - (6.0 - 3.0)  # 'lost' edge at T - 3
+    assert cl["rule"] == "change" and cl["full"] == 10.0 - (6.0 - 1.0)  # 'lost' edge at T - 1
+    assert cl["grace"] == 10.0 - (6.0 + 1.0)  # 'kept' edge at T + 1
     for pt in cl["points"]:
-        assert pt["mu"] == pytest.approx(float(VOCAB.change_missed(pt["change"], 6.0, 10.0)))
+        assert pt["mu"] == pytest.approx(float(VOCAB.change_missed(pt["change"], 6.0)))
         c = pt["change"]
-        assert pt["zone"] == ("kept" if c >= 9 else "lost" if c <= 3 else "partly")
+        assert pt["zone"] == ("kept" if c >= 7 else "lost" if c <= 5 else "partly")
     assert cl["curve"]["mu"] == pytest.approx(
-        list(VOCAB.change_missed(10.0 + np.array(cl["curve"]["slack"]), 6.0, 10.0))
+        list(VOCAB.change_missed(10.0 + np.array(cl["curve"]["slack"]), 6.0))
     )
-    assert min(cl["curve"]["slack"]) <= -(10.0 - 3.0)  # the curve reaches 'fully missed'
+    assert min(cl["curve"]["slack"]) <= -(10.0 - 5.0)  # the curve reaches 'fully missed'
     card = list_view_model(_query(), [ir16])["cards"][0]
     assert card["verdict_caption"] == "planned 10 min on most weekdays, sometimes too little time"
 
@@ -1021,8 +1027,8 @@ def test_change_rule_on_the_synthetic_ir16(sc):
 def test_strict_view_is_the_crisp_official_count():
     """D-045: a day is strictly missed iff c < T (unknown change time: by status); the share
     is unweighted and decided with the crisp baseline's thresholds (0.075 / 0.25). Three days
-    half a minute short of T on 20: strict at risk (0.15), while the fuzzy word forgives
-    most of it (mu 0.4375 each with 4 min spare -> p_miss 0.066 -> safe)."""
+    half a minute short of T on 20: strict at risk (0.15); the fuzzy word counts them 0.75
+    each (soft edge of 1 min around T) -> p_miss 0.1125 -> at risk as well."""
     legs = [Leg(line="S52", train_no="1", from_stop="A", to_stop="Bern", planned_dep="07:20",
                 planned_arr="07:29"),
             Leg(line="IR16", train_no="2", from_stop="Bern", to_stop="Zürich HB",
@@ -1042,9 +1048,9 @@ def test_strict_view_is_the_crisp_official_count():
     days = [day(i, 5.5 if i in (2, 7, 11) else 10.0) for i in range(20)]
     k, share, word = planner.strict_view(days, it, CONFIG)
     assert (k, word) == (3, "at_risk") and share == pytest.approx(0.15)
-    mu = VOCAB.change_missed(np.array([d.actual_change_min for d in days]), 6.0, 10.0)
-    assert float(mu.mean()) == pytest.approx(3 * 0.4375 / 20)
-    assert decide(float(mu.mean()), decision_sets(CONFIG)) == "safe"  # the fuzzy view differs
+    mu = VOCAB.change_missed(np.array([d.actual_change_min for d in days]), 6.0)
+    assert float(mu.mean()) == pytest.approx(3 * 0.75 / 20)
+    assert decide(float(mu.mean()), decision_sets(CONFIG)) == "at_risk"
     assert planner.strict_view([], it, CONFIG) == (0, None, None)
     unknown = [planner.DayReplay(operating_day=day0, status="missed_no_plan_b",
                                  required_min=6.0)]  # fmt: skip

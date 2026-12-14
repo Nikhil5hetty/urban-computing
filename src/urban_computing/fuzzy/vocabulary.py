@@ -155,15 +155,11 @@ def vocabulary_from_dict(cfg: Mapping[str, Any]) -> Vocabulary:
     change = cfg.get("change_missed") or {}
     if not isinstance(change, Mapping):
         raise ValueError(f"change_missed must be a mapping, got {change!r}")
-    unknown = set(change) - {"full_short_minutes", "grace_minutes", "knee"}
+    unknown = set(change) - {"width_minutes"}
     if unknown:
         raise ValueError(f"change_missed: unknown keys {sorted(unknown)}")
     try:
-        change_missed = ChangeMissed(
-            full_short_min=float(change.get("full_short_minutes", 3.0)),
-            grace_min=float(change.get("grace_minutes", 1.0)),
-            knee=float(change.get("knee", 0.5)),
-        )
+        change_missed = ChangeMissed(width_min=float(change.get("width_minutes", 1.0)))
     except (TypeError, ValueError) as e:
         raise ValueError(f"change_missed: {e}") from e
 

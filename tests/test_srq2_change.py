@@ -1,4 +1,6 @@
-"""UC-109 (D-045): post-hoc H21c / H22c on the change rule (synthetic data and fixture only)."""
+"""UC-109 (D-045): post-hoc H21c / H22c on the change rule (synthetic data and fixture only).
+
+Rule: missed iff c < T (crisp) vs mu = clip((T + 1 - c) / 2, 0, 1) (fuzzy, w = 1 min)."""
 
 from __future__ import annotations
 
@@ -72,28 +74,43 @@ def test_h21c_verdict_rules(result, expected):
 
 
 def test_pattern_days_and_verdicts_match_the_membership():
-    gaps = [12, 12, 12, 12, 12, 12, 12, 8, 6, 5]  # Bern 12/6: mu 0 x7, .25, 5/12, .5
+    gaps = [12, 12, 12, 12, 12, 12, 12, 8, 6, 5]  # Bern 12/6: mu 0 x8, 0.5 at T, 1 at T - 1
     days = srq2_change.pattern_days(_annotated([("2535", 12.0, 6.0, gaps)]))
     assert len(days) == 10 and set(days["day_type"]) == {"weekday"}
     assert days["pattern"].iloc[0] == "S52#2500>IR35#2535@12"
     v = srq2_change.verdicts(days, ChangeMissed(), CONFIG)
     row = v.iloc[0]
     assert row["n_days"] == 10 and row["spare"] == 6.0
-    assert row["p_miss"] == pytest.approx((0.25 + 5 / 12 + 0.5) / 10)
+    assert row["p_miss"] == pytest.approx((0.5 + 1.0) / 10)
     assert row["p_crisp"] == pytest.approx(0.1)  # only c = 5 < 6
     assert row["crisp"] == "at_risk" and row["fuzzy"] == "at_risk" and not row["flipped"]
+    # the official train view on the same days: feeder 4, 6 and 7 min late (>= 3) on 3 days
+    assert row["n_train_days"] == 10 and row["p_train"] == pytest.approx(0.3)
+    assert row["train"] == "risky" and row["flipped_train"]
 
 
-def test_seconds_short_flip_lenient_and_lost_spare_flips_cautious():
-    zero_spare = [6.0] * 7 + [5.5, 5.5, 5.5]  # 30 s short on 3 days: crisp risky, fuzzy safe
-    big_spare = [12.0] * 6 + [7.0] * 4  # 5 of 6 spare minutes lost on 4 days
-    days = srq2_change.pattern_days(_annotated([("1", 6.0, 6.0, zero_spare),
-                                                ("2", 12.0, 6.0, big_spare)]))  # fmt: skip
-    v = srq2_change.verdicts(days, ChangeMissed(), CONFIG).set_index("spare")
-    assert (v.loc[0.0, "crisp"], v.loc[0.0, "fuzzy"]) == ("risky", "safe")
-    assert v.loc[6.0, "crisp"] == "safe"
-    assert v.loc[6.0, "p_miss"] == pytest.approx(4 * 0.5 * (5 - 1) / 6 / 10)
-    assert v.loc[6.0, "fuzzy"] == "at_risk"  # more cautious than the crisp "safe"
+def test_flips_go_both_ways_near_the_minimum():
+    """Seconds short of T on one day: crisp at risk, fuzzy safe (more lenient). Seconds above
+    T on three days: crisp safe, fuzzy at risk (more cautious). Same rule, soft edge only."""
+    short = [5.8] + [8.0] * 9  # mu(5.8) = 0.6 -> p = 0.06; crisp 1/10
+    above = [6.2] * 3 + [8.0] * 7  # mu(6.2) = 0.4 -> p = 0.12; crisp 0
+    days = srq2_change.pattern_days(_annotated([("1", 8.0, 6.0, short),
+                                                ("2", 8.0, 6.0, above)]))  # fmt: skip
+    v = srq2_change.verdicts(days, ChangeMissed(), CONFIG).set_index("pattern")
+    a, b = v.loc["S52#2500>IR35#1@8"], v.loc["S52#2501>IR35#2@8"]
+    assert (a["crisp"], a["fuzzy"]) == ("at_risk", "safe") and a["p_miss"] == pytest.approx(0.06)
+    assert (b["crisp"], b["fuzzy"]) == ("safe", "at_risk") and b["p_miss"] == pytest.approx(0.12)
+    assert srq2_change._direction(v.reset_index()) == {"n_fuzzy_more_cautious": 1,
+                                                       "n_fuzzy_more_lenient": 1}  # fmt: skip
+
+
+def test_planned_time_does_not_change_missed():
+    gaps = [5.5] * 3 + [9.0] * 7
+    p6 = srq2_change.verdicts(srq2_change.pattern_days(_annotated([("1", 9.0, 6.0, gaps)])),
+                              ChangeMissed(), CONFIG)  # fmt: skip
+    p15 = srq2_change.verdicts(srq2_change.pattern_days(_annotated([("1", 15.0, 6.0, gaps)])),
+                               ChangeMissed(), CONFIG)  # fmt: skip
+    assert p6["p_miss"].iloc[0] == pytest.approx(p15["p_miss"].iloc[0]) == pytest.approx(0.225)
 
 
 def test_cancelled_days_left_out_or_missed_and_min_days():
@@ -139,9 +156,16 @@ def test_h21c_h22c_and_tables_on_the_fixture(tmp_path):
     sens = srq2_change.sensitivity_table(ctx).rows
     assert [x["cancelled_days"] for x in sens] == ["left out", "missed"]
     sweep = srq2_change.sweep_table(ctx).rows
-    assert len(sweep) == 27 and sum(x["is_rule"] for x in sweep) == 1
+    assert [x["width_min"] for x in sweep] == [0.5, 1.0, 2.0]
+    assert sum(x["is_rule"] for x in sweep) == 1
     rule = next(x for x in sweep if x["is_rule"])
     assert rule["flip_rate"] == pytest.approx(r.point)
+    cuts = srq2_change.cutpoints_table(ctx).rows
+    assert len(cuts) == 3 and sum(x["is_registered"] for x in cuts) == 1
+    registered = next(x for x in cuts if x["is_registered"])
+    assert registered["flip_rate"] == pytest.approx(r.point)  # argmax = the crisp cut points
+    assert {"train_vs_fuzzy", "train_vs_crisp"} <= set(r.details)
+    assert r.details["membership"] == {"width_min": 1.0}
 
 
 def test_deterministic(tmp_path):

@@ -13,7 +13,7 @@ touches: [src/urban_computing/fuzzy/change.py, src/urban_computing/fuzzy/vocabul
           config/vocabulary.yaml, config/study.yaml, eval/hypotheses.yaml,
           src/urban_computing/evaluation/srq2_change.py, src/urban_computing/evaluation/registry.py,
           src/urban_computing/assistant/trip_answer.py, src/urban_computing/assistant/planner.py,
-          app/trip_view.py, app/words_view.py, app/cluster_view.py, scripts/export_paper_numbers.py,
+          app/trip_view.py, app/words_view.py, app/cluster_view.py, app/about_view.py, scripts/export_paper_numbers.py,
           Makefile, paper/sections/results.tex, paper/.gitignore, paper/README.md,
           tests/test_change_missed.py, tests/test_srq2_change.py,
           tests/test_repo_contract.py, tests/test_export_numbers.py, tests/test_trip_answer.py,
@@ -32,23 +32,26 @@ and judgement at once, so a flip is not attributable to fuzzification, and the s
 not describe the app. "Answer the same hypothesis 2.1 and 2.2 with this new rule and also
 fix this logic on the app side." Recorded as D-045 (post hoc).
 
-## Rule (D-045)
-Per change day: c = actual change time, T = official minimum of the pair (T_pair), P =
-planned change time, r = c − T, b = P − T.
+## Rule (D-045, revised 14 Dec 2026)
+Per change day: c = actual change time (actual departure − actual arrival), T = official
+minimum of the pair (T_pair).
 - Crisp official view: missed iff c < T.
-- Fuzzy view `change_missed`: 1 for r ≤ −3; 1 → h on (−3, −1]; h → 0 on (−1, b − 1); 0 from
-  max(b − 1, −1); h = 0.5 · clip(b, 0, 1). With P = T it equals the D-038 grace word.
+- Fuzzy view `change_missed`: 1 for c ≤ T − w, 0 for c ≥ T + w, linear in between, w = 1 min
+  (0.5 at c = T; the crisp rule is the cut μ > 0.5). The planned time P is not part of the
+  rule; b = P − T groups H22c.
 - Cancelled days left out of both views (D-037), reported as a sensitivity.
+- The first version (F = 3, g = 1, knee = 0.5, between T and P) ran once (batch L1–L4) and
+  was replaced before merge (D-045 (9)).
 
 ## Acceptance criteria
 - [x] `fuzzy/change.py` (pure NumPy): `ChangeMissed`, `crisp_missed`; parameters from
-      `config/vocabulary.yaml change_missed`; monotone in c, continuous in c and b, P = T
-      equals the grace word, Bern 12/6 example values (`tests/test_change_missed.py`)
+      `config/vocabulary.yaml change_missed`; crisp rule = the μ > 0.5 cut, symmetric,
+      monotone, P plays no part, Olten example values (`tests/test_change_missed.py`)
 - [x] `eval/hypotheses.yaml`: post-hoc `H21c`, `H22c` with H21's / H22's metric, test and
       decision rules; H21 / H22 and all thresholds unchanged (`tests/test_srq2_change.py`,
       `tests/test_repo_contract.py`)
 - [x] `evaluation/srq2_change.py`: H21c (Wilson), H22c (Fisher), tables
-      `srq2_change_patterns`, `srq2_change_sensitivity`, `srq2_change_sweep`; patterns with
+      `srq2_change_patterns`, `srq2_change_sensitivity`, `srq2_change_sweep` (w), `srq2_change_cutpoints`, train-view decomposition; patterns with
       ≥ `exact_trip.min_days` counted days; deterministic (`tests/test_srq2_change.py`)
 - [x] Exact trip: `exact_trip.yardstick: change` default; verdict, sentences, charts and
       faithfulness check on `change_missed`; strict side = crisp official-minimum rule

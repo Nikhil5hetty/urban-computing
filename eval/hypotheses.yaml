@@ -214,9 +214,9 @@ hypotheses:
     statement: >
       For connections the official timetable offers at the hubs, judged per change pattern,
       the crisp official verdict (missed iff the actual change time is below the official
-      minimum transfer time) and the perception-aware fuzzy verdict (missed graded between
-      the official minimum and the planned change time) give a different decision word for
-      a non-trivial share of patterns.
+      minimum transfer time) and the fuzzy verdict (the same rule with a soft edge of 1 min
+      on either side of the official minimum) give a different decision word for a
+      non-trivial share of patterns.
     metric: verdict_flip_rate_change
     test: proportion with Wilson 95% CI
     supported_if: "point >= 0.10 and ci_low > 0.02"

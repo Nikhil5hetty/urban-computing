@@ -752,46 +752,51 @@ def _change_days(changes: list[float], required: float, leg: Leg) -> list[DayRep
 
 
 def test_change_rule_is_the_app_setting_and_p_miss_is_the_mean_membership():
-    """D-045, Bern with 12 min planned and the official 6: c = 12 / 11 kept, 10 -> 1/12, 8 ->
-    0.25, 6 (exactly the official minimum) -> 5/12, 5 -> 0.5, 4 -> 0.75, 3 -> 1. Equal weights:
-    p_miss = the mean of `Vocabulary.change_missed` over the counted days."""
+    """D-045, Bern with 12 min planned and the official 6: the official rule c < T with a
+    soft edge of 1 min. c >= 7 -> 0, 6 (exactly the official minimum) -> 0.5, 5.5 -> 0.75,
+    c <= 5 -> 1; the planned 12 min plays no part. Equal weights: p_miss = the mean of
+    `Vocabulary.change_missed` over the counted days."""
     assert yardstick(STUDY) == "change"
     it = _itinerary(IR35_12)
     assert (it.planned_change_min, it.required_min) == (12.0, 6.0)
-    changes = [12.0, 11.0, 10.0, 8.0, 6.0, 5.0, 4.0, 3.0, 13.0, 12.0, 12.0, 12.0]
-    expected = [0, 0, 1 / 12, 0.25, 5 / 12, 0.5, 0.75, 1, 0, 0, 0, 0]
-    mu = VOCAB.change_missed(np.array(changes), 6.0, 12.0)
+    changes = [12.0, 11.0, 10.0, 8.0, 6.0, 5.0, 4.0, 3.0, 13.0, 12.0, 6.5, 12.0]
+    expected = [0, 0, 0, 0, 0.5, 1, 1, 1, 0, 0, 0.25, 0]
+    mu = VOCAB.change_missed(np.array(changes), 6.0)
     assert mu == pytest.approx(expected)
     ans = trip_answer(factories.trip_question(), it, _change_days(changes, 6.0, IR35_12), VOCAB,
                       CHANGE_RULE)  # fmt: skip
-    assert ans.p_miss == pytest.approx(float(np.mean(mu))) == pytest.approx(3.0 / 12)
+    assert ans.p_miss == pytest.approx(float(np.mean(mu))) == pytest.approx(3.75 / 12)
     assert ans.decision == decide(ans.p_miss, decision_sets(CHANGE_RULE))
     assert verify_trip_answer(ans, VOCAB, CHANGE_RULE) == []
     count = [e for e in ans.explanations if e.summarizer == "change_missed:missed"]
     assert count[-1].sentence == (
-        "At Bern you had the planned 12 minutes (at most 1 min less) on 6 of 12 weekdays, at "
-        "least the official 6 minutes on 9, and 3 or more minutes less than the official "
-        "minimum on 1. If you miss the IR35, the next train gets you there up to 12 min later."
+        "At Bern (planned 12 min, official minimum 6 min) you had 7 or more minutes on 7 of 12 "
+        "weekdays, at least the official 6 minutes on 9, and 5 minutes or less on 3. If you "
+        "miss the IR35, the next train gets you there up to 12 min later."
     )
     # the other yardsticks recompute other numbers: the stated answer is not theirs
     assert verify_trip_answer(ans, VOCAB, PLANNED) and verify_trip_answer(ans, VOCAB, GRACE)
 
 
-def test_change_rule_without_spare_is_the_grace_word():
-    """P = T (6 = 6): the change membership equals the D-038 grace word on c - T, so the
-    change rule and the official yardstick with grace give the same p_miss."""
-    it = _itinerary(IC8_6)
-    assert it.planned_change_min == it.required_min == 6.0
+def test_change_rule_ignores_the_planned_time():
+    """The same real change times with 6 or 12 min planned (official 6 both) give the same
+    p_miss: the planned time is not part of "missed"; the crisp rule is the cut mu > 0.5."""
     changes = [6.5, 5.5, 5.0, 4.0, 3.0, 2.5, 6.0, 7.0, 8.0, 9.0]
-    grace = VOCAB.summarizers[GRACE_SLACK]["missed"]
-    assert VOCAB.change_missed(np.array(changes), 6.0, 6.0) == pytest.approx(
-        grace(np.array(changes) - 6.0)
-    )
-    days = _change_days(changes, 6.0, IC8_6)
+    mu = VOCAB.change_missed(np.array(changes), 6.0)
+    assert mu == pytest.approx([0.25, 0.75, 1, 1, 1, 1, 0.5, 0, 0, 0])
+    assert ((mu > 0.5) == (np.array(changes) < 6.0)).all()
     q = factories.trip_question()
-    change = trip_answer(q, it, days, VOCAB, CHANGE_RULE)
-    assert change.p_miss == pytest.approx(trip_answer(q, it, days, VOCAB, GRACE).p_miss)
-    assert verify_trip_answer(change, VOCAB, CHANGE_RULE) == []
+    same = trip_answer(q, _itinerary(IC8_6), _change_days(changes, 6.0, IC8_6), VOCAB,
+                       CHANGE_RULE)  # fmt: skip
+    longer = trip_answer(q, _itinerary(IR35_12), _change_days(changes, 6.0, IR35_12), VOCAB,
+                         CHANGE_RULE)  # fmt: skip
+    assert same.p_miss == pytest.approx(longer.p_miss) == pytest.approx(5.5 / 10)
+    assert verify_trip_answer(same, VOCAB, CHANGE_RULE) == []
+    count = [e for e in same.explanations if e.summarizer == "change_missed:missed"]
+    assert count[-1].sentence.startswith(
+        "At Bern (planned 6 min = official minimum) you had 7 or more minutes on 3 of 10 "
+        "weekdays, at least the official 6 minutes on 5, and 5 minutes or less on 4."
+    )
 
 
 def test_change_rule_headline_sentence_is_faithful():
