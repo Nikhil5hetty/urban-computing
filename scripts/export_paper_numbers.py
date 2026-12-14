@@ -671,6 +671,11 @@ def _h21c_macros(sink: _Sink, results: Mapping[str, Any], config: Mapping[str, A
     complete = bool(fm) and all(v is not None for v in counts.values())
     for (c, f), v in counts.items():
         sink.num(f"ChangeRule{camel(c)}To{camel(f)}", v, src)
+    h = (results.get("hypotheses") or {}).get("H21c") or {}
+    lo, hi = (_number(h.get(k)) for k in ("ci_low", "ci_high"))
+    ci = (f"[{100 * lo:.1f}%, {100 * hi:.1f}%]"
+          if lo is not None and hi is not None else None)  # fmt: skip
+    sink.text("ChangeRuleCIPct", ci, src)  # one decimal: the interval is narrow
     for view in ("crisp", "fuzzy"):
         shares = details.get(f"share_{view}") or {}
         for w, _ in DECISIONS:

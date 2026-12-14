@@ -363,7 +363,7 @@ sbatch slurm/realdata_L.sbatch
 |---|---|---|---|---|---|
 | [x] | L0 preview, October | `make srq2-change` on the October processed data (laptop) | UC-109 | H21c, H22c on 28 days | laptop, 14 Dec 2026, 24 s: 33,921 patterns; H21c 0.184 (CI 0.179–0.188, supported by the rule); H22c +0.596, p < 0.001 |
 | [x] | L1 change rule | `make srq2-change` | UC-109 | `results/tables/srq2_change_{patterns,sensitivity,sweep}.csv`, `results/srq2_change.json` | UBELIX job 25032849, 14 Dec 2026, 230 s, branch code in a separate directory on batch K's `data/processed` (equivalent script, results.json untouched): 65,507 patterns; H21c 0.170 (CI 0.167–0.173) → supported; H22c +0.605, p < 0.001 → supported; sweep H21c 0.14–0.20, H22c +0.29 – +0.69 |
-| [ ] | L2–L4 eval, examples, numbers | `sbatch slurm/realdata_L.sbatch` | UC-109 | `results.json` with H21c / H22c (I1–I5 pass), `paper/numbers.tex` (I6 pass), `tables/h21c_{flips,spare}.tex` | |
+| [x] | L2–L4 eval, examples, numbers | `sbatch slurm/realdata_L.sbatch` | UC-109 | `results.json` with H21c / H22c (I1–I5 pass), `paper/numbers.tex` (I6 pass), `tables/h21c_{flips,spare}.tex` | UBELIX job 25032907, 14 Dec 2026, 2 h 05 min (L2 eval 2 h 01 min), commit 8a2c20b in a separate worktree on batch K's data (batch K checkout untouched); L4 repeated on 4ce565d for the `\ChangeRule…` macros. I1–I6 pass. The 14 pre-registered verdicts as in batch K (H2b not supported; H33, H3c inconclusive; all others supported). H21c 0.170 (CI 0.167–0.173) → supported, 11,145 of 65,507 patterns flip (10,128 fuzzy more lenient, 1,017 more cautious); H22c 0.636 − 0.032 = +0.605, p < 0.001 → supported. Crisp risky 10 %, fuzzy risky 2.2 %; Bern flip rate 75 % at b = 0 to 1.9 % at b ≥ 6 |
 
 ## Rules
 
