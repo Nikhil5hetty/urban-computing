@@ -48,18 +48,18 @@ def _coerce(df: pd.DataFrame, schema: dict[str, str]) -> pd.DataFrame:
     return out
 
 
-PREREGISTERED_PERIOD = {"start": date(2026, 10, 1), "end": date(2026, 10, 28)}  # D-005
-PREREGISTERED_HALVES = {"first": [date(2026, 10, 1), date(2026, 10, 14)],
+OCTOBER_PERIOD = {"start": date(2026, 10, 1), "end": date(2026, 10, 28)}  # D-005
+OCTOBER_HALVES = {"first": [date(2026, 10, 1), date(2026, 10, 14)],
                         "second": [date(2026, 10, 15), date(2026, 10, 28)]}  # fmt: skip
 
 
-def preregistered_period(config: dict) -> dict:
-    """A copy of `config` on the pre-registered 1-28 Oct 2026 (D-005) instead of the study's
+def october_period(config: dict) -> dict:
+    """A copy of `config` on the first design cycle's 1-28 Oct 2026 instead of the study's
     13 weeks (D-041): for tests whose rows sit just outside October to test the period
     filter, or that compare with texts recorded on October."""
     out = copy.deepcopy(config)
-    out["data"]["period"] = dict(PREREGISTERED_PERIOD)
-    out["data"]["halves"] = {k: list(v) for k, v in PREREGISTERED_HALVES.items()}
+    out["data"]["period"] = dict(OCTOBER_PERIOD)
+    out["data"]["halves"] = {k: list(v) for k, v in OCTOBER_HALVES.items()}
     return out
 
 
@@ -184,7 +184,7 @@ def sample_question(**overrides):
 
 
 def sample_answer(decision: str = "at_risk", **overrides):
-    """A plausible Answer for UI / LLM / evaluation tests (numbers are made up)."""
+    """A plausible Answer for UI and evaluation tests (numbers are made up)."""
     from urban_computing.assistant.contract import Answer, Explanation, Provenance
 
     base = {
@@ -442,41 +442,33 @@ def trip_question(**overrides):
     return TripQuestion(**{**base, **overrides})
 
 
-# ---------------------------------------------------------------------------- UC-095
+# ---------------------------------------------------------------------------- evaluation
 
 
-def _slack_rows(hub, arr, dep, slacks, weekend=False, t_pair=6.0, cancelled=()) -> list[dict]:
-    rows = []
-    for i, s in enumerate(slacks):
-        day = date(2026, 10, 5) + timedelta(days=i)
-        rows.append({
-            "hub": hub, "operating_day": day,
-            "arr_journey_id": f"ch:1:sjyid:100001:{arr[1]}-001", "arr_line": arr[0],
-            "dep_journey_id": f"ch:1:sjyid:100002:{dep[1]}-001", "dep_line": dep[0],
-            "planned_gap_min": t_pair, "actual_gap_min": np.nan if i in cancelled else t_pair + s,
-            "b_cancelled": i in cancelled, "weekday": 5 if weekend else i % 5,
-            "offered": True, "t_pair": t_pair,
-        })  # fmt: skip
-    return rows
+def sample_context(tmp_path, config: dict | None = None):
+    """An evaluation Context on the synthetic fixture (tests/fixtures/ist_sample) whose
+    derived tables go to `tmp_path`; `config` defaults to config/study.yaml."""
+    from pathlib import Path
 
+    import yaml
 
-def slack_grace_connections() -> pd.DataFrame:
-    """UC-095: CONNECTIONS annotated like `transfer.with_official` (t_pair, offered) for the
-    slack-grace analysis; the patterns and their verdicts are worked out in
-    tests/test_slack_grace.py."""
-    rows = (
-        _slack_rows("Bern", ("IC1", "728"), ("S52", "16270"), [-0.6] * 4 + [0.5] * 6)
-        + _slack_rows(
-            "Zürich HB", ("IR16", "2163"), ("IC8", "828"), [-3.5] * 3 + [2.0] * 7, t_pair=7.0
-        )
-        + _slack_rows(
-            "Bern", ("S5", "15525"), ("IC81", "809"), [-2.0] * 2 + [1.0] * 8, weekend=True
-        )
-        + _slack_rows(
-            "Olten", ("IR35", "2361"), ("S20", "1"), [0.0] * 2 + [3.0] * 10, cancelled=(0, 1)
-        )
-        + _slack_rows("Bern", ("S1", "1"), ("S2", "2"), [-5.0, 1.0, 1.0, 1.0, 1.0])
-    )
-    rows.append({**rows[0], "offered": False, "actual_gap_min": 0.0})  # not offered
-    rows.append({**rows[1], "b_cancelled": False, "actual_gap_min": np.nan})  # no gap
-    return pd.DataFrame(rows)
+    from urban_computing.evaluation.registry import Context
+
+    root = Path(__file__).resolve().parents[1]
+    if config is None:
+        config = yaml.safe_load((root / "config" / "study.yaml").read_text(encoding="utf-8"))
+    tmp_path = Path(tmp_path)
+    (tmp_path / "interim").mkdir(parents=True, exist_ok=True)
+    (tmp_path / "processed").mkdir(exist_ok=True)
+    fixtures = root / "tests" / "fixtures" / "ist_sample"
+    return Context(
+        config=config,
+        sample=True,
+        paths={"raw_dir": str(fixtures), "service_points_dir": str(fixtures),
+               "interim_dir": str(tmp_path / "interim"),
+               "processed_dir": str(tmp_path / "processed"),
+               "arrivals": str(tmp_path / "processed" / "arrivals.parquet"),
+               "connections": str(tmp_path / "processed" / "connections.parquet"),
+               "vocabulary": str(root / "config" / "vocabulary.yaml")},
+        seed=config["study"]["seed"],
+    )  # fmt: skip

@@ -340,12 +340,12 @@ def _config_hash(config: dict) -> str:
 # ---------------------------------------------------------------------------- explanations
 
 QC, EVIDENCE = "qc", "evidence"  # assistant.explanation_rule (D-029 / D-032 R2, UC-078)
-DEFAULT_EVIDENCE_CLUSTER = ("operating_day", "journey_id")  # train runs, as H11 (D-032)
+DEFAULT_EVIDENCE_CLUSTER = ("operating_day", "journey_id")  # train runs, as H1.2 (D-032)
 
 
 def explanation_rule(config: dict) -> str:
     """`assistant.explanation_rule`: "qc" (default; Hudec Qc ranking, D-029) or "evidence"
-    (the H1.1 evidence check, D-032 R2; the app's answer view)."""
+    (the H1.2 evidence check, D-032 R2; the app's answer view)."""
     rule = (config.get("assistant") or {}).get("explanation_rule", QC)
     if rule not in (QC, EVIDENCE):
         raise ValueError(f"assistant.explanation_rule must be qc or evidence, got {rule!r}")
@@ -353,25 +353,20 @@ def explanation_rule(config: dict) -> str:
 
 
 def pin_qc(config: dict) -> dict:
-    """Copy of `config` with `assistant.explanation_rule: qc`. SRQ3, the language-model
-    prompts, I4 and every experiment use it: the Batch C fuzzy_grounded prompts contained the
-    Qc-selected sentences (D-032 R2, UC-078)."""
+    """Copy of `config` with `assistant.explanation_rule: qc` (Hudec quality, the baseline)."""
     return {**config, "assistant": {**(config.get("assistant") or {}), "explanation_rule": QC}}
 
 
 def with_app_rules(config: dict) -> dict:
     """Copy of an official-rule `config` (`assistant.transfer.with_official`) with the
-    explanation rule the app uses: `evidence` (D-032 R2, UC-078). The app (`app_config`) and
-    invariant I4 both use it, so I4 checks exactly what the app shows (D-034)."""
+    explanation rule the app uses: `evidence` (the H1.2 evidence check)."""
     assistant = {**(config.get("assistant") or {}), "explanation_rule": EVIDENCE}
     return {**config, "assistant": assistant}
 
 
-def pin_preregistered(config: dict) -> dict:
-    """Copy of `config` on the pre-registered rules (D-034): the fixed 2-minute transfer rule
-    (D-009) and the Qc-selected explanation sentences (D-029). H2a, H2b, H3a-H3c, their
-    ablation rows, the Batch C prompts and the old question set (eval/questions.jsonl) use
-    it, so they stay reproducible while the defaults are the revised rules."""
+def pin_baseline(config: dict) -> dict:
+    """Copy of `config` on the baseline rules: the fixed 2-minute transfer rule and the
+    Qc-selected explanation sentences. Tests use it for answers on a fixed rule."""
     return pin_qc(pin_fixed(config))
 
 
@@ -391,8 +386,8 @@ def _mined(question: Question, hub_rows: pd.DataFrame, vocab: Vocabulary, config
 
 
 def summary_evidence(rec, hub_rows: pd.DataFrame, vocab: Vocabulary, config: dict) -> Evidence:
-    """H1.1 evidence of one mined summary over the hub arrivals (same function and settings
-    as H11: `mining.evidence_interval` (cr1_t with the zero-variation guard),
+    """H1.2 evidence of one mined summary over the hub arrivals (same function and settings
+    as H1.2: `mining.evidence_interval` (cr1_t with the zero-variation guard),
     `mining.evidence_ci_level`, clusters `mining.evidence_cluster`). Rows: the arrivals in
     the record's crisp restriction with a measured delay."""
     mining = config["mining"]
@@ -420,7 +415,7 @@ def summary_evidence(rec, hub_rows: pd.DataFrame, vocab: Vocabulary, config: dic
 def evidence_selection(
     hub_rows: pd.DataFrame, recs: list, vocab: Vocabulary, config: dict
 ) -> list[tuple]:
-    """`evidence` rule (UC-078): valid candidates (truth >= beta) that pass the H1.1 evidence
+    """`evidence` rule (UC-078): valid candidates (truth >= beta) that pass the H1.2 evidence
     check (G >= 2 and v_low >= beta), ranked by v_low (highest first), then larger n, then the
     sentence; at most MAX_SUMMARIES. Coverage is not a filter. Returns (record, Evidence)."""
     beta = float(config["mining"]["beta"])

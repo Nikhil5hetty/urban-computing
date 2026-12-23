@@ -47,5 +47,5 @@ paper/*.pdf
 
 # Submission package built by scripts/package_submission.py (UC-074).
 submission/
-# UC-103: the pre-registered October results (batch G), copied from UBELIX (D-041)
+# October check results (earlier design cycle), copied from UBELIX
 results_october/

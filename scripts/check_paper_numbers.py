@@ -11,7 +11,7 @@ Plain integers (years, "3-minute rule", counts like "38 trains") are out of scop
 checker and must be caught in review (paper/README.md).
 
     python3 scripts/check_paper_numbers.py            # checks paper/
-    python3 scripts/check_paper_numbers.py --paper-dir slides   # the slide deck (UC-079)
+    python3 scripts/check_paper_numbers.py --paper-dir <dir>    # any other TeX directory
 """
 
 from __future__ import annotations
@@ -34,7 +34,7 @@ PERCENT = re.compile(
 )
 _COMMENT = re.compile(r"(?<!\\)%.*$")
 _CITEDNUM = re.compile(r"\\citednum\{[^{}]*\}")
-# A TeX length (`0.48\\textwidth`, `0.5em`) is layout, not a result (UC-079, slides).
+# A TeX length (`0.48\\textwidth`, `0.5em`) is layout, not a result.
 _DIMEN = re.compile(
     r"(?<![\w.])\d*\.\d+\s*(?:em|ex|pt|bp|cm|mm|in|\\(?:text|line|column)width|\\textheight)"
     r"(?![A-Za-z])"

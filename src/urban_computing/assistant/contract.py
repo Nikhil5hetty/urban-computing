@@ -76,7 +76,7 @@ class Question(BaseModel):
 
 
 class Evidence(BaseModel):
-    """H1.1 evidence check of one extra explanation sentence (D-032 R2, UC-078): the
+    """H1.2 evidence check of one extra explanation sentence (D-032 R2, UC-078): the
     confidence interval [lo, hi] of its fuzzy proportion (`interval` at `level`, clusters =
     train runs), the lowest truth v_low over it, the number of clusters and whether the
     zero-variation guard was used. The sentence is shown only if n_clusters >= 2 and
@@ -125,7 +125,7 @@ class Answer(BaseModel):
     official_min_transfer_min: float | None = None
     official_min_label: str | None = None
     # How the extra explanation sentences were chosen (UC-078): "qc" (Hudec quality, D-029;
-    # SRQ3 and I4) or "evidence" (the H1.1 evidence check, D-032 R2; the app).
+    # the baseline) or "evidence" (the H1.2 evidence check, D-032 R2; the app).
     explanation_rule: Literal["qc", "evidence"] = "qc"
 
     def official_note(self) -> str | None:

@@ -1,6 +1,6 @@
 # Installation (prototype)
 
-Swiss public-transport assistant: Streamlit prototype (UC-060). These steps go from a clean
+Swiss public-transport assistant: Streamlit prototype. These steps go from a clean
 machine to the running app on the **synthetic sample data** (the test fixture), in five
 commands. Real data needs the data pipeline first (see the end of this page).
 
@@ -21,15 +21,15 @@ mode. Stop the app with `Ctrl+C`.
 
 ## Real data
 
-After the data steps in `docs/REALDATA_RUNS.md` (`make data-download`, `make data-ingest`,
-`make data-arrivals`, `make data-connections`) have written `data/processed/`, start the app
+After the data steps in `docs/REPRODUCE.md` (`make data`) have written `data/processed/`,
+or the app's own window (`make app-data`), start the app
 without `--sample`:
 
 ```bash
 uv run streamlit run app/main.py
 ```
 
-## Screenshots for the paper
+## Screenshots
 
 ```bash
 uv run streamlit run app/main.py --server.headless true --server.port 8599 \
@@ -37,12 +37,11 @@ uv run streamlit run app/main.py --server.headless true --server.port 8599 \
 uv run python app/screenshots.py --url http://localhost:8599   # needs Google Chrome
 ```
 
-writes `paper/figures/app_{form,answer,official,chatbot}.png`.
+writes `paper/figures/app_{explore,trip,about}.png` (used in docs/USER_MANUAL.md).
 
 ## Troubleshooting
 
 - `command not found: uv` after step 1: open a new terminal (the installer adds uv to the
   PATH of new shells).
 - Port 8501 in use: add `--server.port 8502` before `--` in step 5.
-- The app never calls a language model. The "Chatbot view" shows cached answers only, which
-  exist once the LLM runs (UC-040) have been collected.
+- The app never calls a language model; every text comes from the fuzzy engine.

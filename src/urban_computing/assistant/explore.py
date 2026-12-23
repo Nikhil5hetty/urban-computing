@@ -7,15 +7,15 @@ the narrowing trail (network → line → station → time → days) the view mo
 - the official-style crisp share: measured arrivals less than `crisp_baseline.
   punctual_threshold_minutes` late (the 3-minute rule, D-007);
 - the fuzzy sentences for the arrival-delay words, each shown only if it is valid
-  (v = μ_Q(p̂) ≥ β) and passes the H1.1 evidence check (D-032 R2): its truth stays ≥ β over
+  (v = μ_Q(p̂) ≥ β) and passes the H1.2 evidence check (D-032 R2): its truth stays ≥ β over
   the confidence interval of p̂, with train runs as clusters. Same function and settings as
-  H1.1 and the app's answer view (`assistant.engine.summary_evidence`):
+  H1.2 and the app's answer view (`assistant.engine.summary_evidence`):
   `fuzzy.evidence.evidence_interval` with `mining.evidence_interval`, `evidence_ci_level`
   and `evidence_cluster`. A word that does not hold is reported with its measured share only.
 
 App only: no study parameter, hypothesis or paper number depends on this module.
 Inputs are the ARRIVALS table (data/schemas.py) of the app's data window; rows without a
-measured delay (cancelled or unmeasured) are left out, as in H1.1.
+measured delay (cancelled or unmeasured) are left out, as in H1.2.
 """
 
 from __future__ import annotations
@@ -42,8 +42,8 @@ from urban_computing.fuzzy.vocabulary import Vocabulary
 
 ATTRIBUTE = "arrival_delay_minutes"
 HEADLINE_WORD = "on_time"  # the word of the narrowing trail (the official view's question)
-DEFAULT_CLUSTER = ("operating_day", "journey_id")  # train runs, as H1.1 (D-032)
-LINE_COLUMNS = ("operator_abbr", "product", "line")  # the H1.1 line key (D-032)
+DEFAULT_CLUSTER = ("operating_day", "journey_id")  # train runs, as H1.2 (D-032)
+LINE_COLUMNS = ("operator_abbr", "product", "line")  # the H1.2 line key (D-032)
 MIN_N = 30  # fewer measured arrivals: flagged as a small sample (as evaluation/segments.py)
 DAYS = ("all", *WEEKDAY_GROUPS)
 WORD_TEXT = {"on_time": "on time", "slightly_late": "slightly late", "late": "late",
@@ -66,7 +66,7 @@ class Restriction:
 
 
 def line_key(operator: str, product: str, line: str) -> str:
-    """The H1.1 line key, e.g. "CJ/Zug/R36" (a bare label such as "S1" is reused by
+    """The H1.2 line key, e.g. "CJ/Zug/R36" (a bare label such as "S1" is reused by
     different networks, so the operator is part of the key)."""
     return f"{operator}/{product}/{line}"
 
@@ -83,7 +83,7 @@ class Index:
 
     Keeps only rows with a measured delay. `line_keys` / `stops` are the sorted distinct
     values; `cluster` numbers the train runs (`cluster_columns`, default operating day ×
-    journey) as in H1.1."""
+    journey) as in H1.2."""
 
     def __init__(self, arrivals: pd.DataFrame, cluster_columns=DEFAULT_CLUSTER) -> None:
         rows = arrivals[arrivals["delay_min"].notna()]
@@ -124,7 +124,7 @@ class Index:
 
 def build_index(arrivals: pd.DataFrame, config: dict) -> Index:
     """`Index` with the evidence clusters of the config (`mining.evidence_cluster`, default
-    train runs), so the check uses the same clusters as H1.1."""
+    train runs), so the check uses the same clusters as H1.2."""
     cols = (config.get("mining") or {}).get("evidence_cluster") or DEFAULT_CLUSTER
     return Index(arrivals, tuple(cols))
 
@@ -199,7 +199,7 @@ def word_summary(
     """The best core quantifier for "Q of the R arrivals are <word>" and its checks.
 
     p̂ = mean μ_S over the rows; the quantifier with the highest truth v = μ_Q(p̂); `valid` if
-    v ≥ β; evidence only for valid sentences (`evidence_interval`, the H1.1 settings);
+    v ≥ β; evidence only for valid sentences (`evidence_interval`, the H1.2 settings);
     `holds` = valid and evidence passes. `sentence` is set only if it holds."""
     mining = config["mining"]
     beta = float(mining["beta"])
@@ -257,7 +257,7 @@ def station_summaries(
     (the map view): one row per station with measured arrivals, columns stop, stop_id, n,
     n_runs, crisp_punctual, p_hat, quantifier, truth, holds, small.
 
-    Batched like H1.1 (`fuzzy.evidence.interval_from_sums` over per-station cluster sums):
+    Batched like H1.2 (`fuzzy.evidence.interval_from_sums` over per-station cluster sums):
     the same p̂, best core quantifier, β, interval, level and clusters as `word_summary`, so
     each station's outcome equals `word_summary` on that station's rows (tested)."""
     mining = config["mining"]

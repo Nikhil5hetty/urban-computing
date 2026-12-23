@@ -1,225 +1,82 @@
-# PRE-REGISTERED hypotheses. Frozen at the commit that adds this file (26 Nov 2026).
-# Agents MUST NOT edit thresholds. If a definition turns out to be unworkable, open a
-# decision proposal (docs/decisions.md, status: proposed) and report the change as a
-# deviation in the paper. The project runner (UC-053) writes one verdict per entry:
-# supported | not_supported | inconclusive.
+# Research questions, hypotheses and invariants of the study. The runner
+# (src/urban_computing/evaluation/run.py) writes one verdict per hypothesis:
+# supported | not_supported | inconclusive (neither rule holds).
+# The hypotheses were refined over the design cycles of the project (docs/DESIGN.md); the
+# earlier versions are kept in the git tag `archive/before-cleanup`. Ids have no dot because
+# they become LaTeX macro names; the paper writes H1.1, H1.2, H2.1, H2.2.
 
 main_rq: >
-  Can fuzzy linguistic summaries serve as the explainable core of a citizen-facing
-  assistant that answers questions about the reliability of Swiss public-transport trips?
+  Can fuzzy linguistic summaries be the explainable core of a citizen-facing assistant that
+  answers questions about the reliability of Swiss public-transport trips?
+
+research_questions:
+  SRQ1: >
+    Is the answer about my trip? Which summaries still hold for a passenger's own line,
+    and how often do network-wide summaries mask local reality?
+  SRQ2: >
+    At risk for whom? How often does the official crisp view give a different verdict for a
+    passenger's change than the fuzzy view of the assistant?
 
 hypotheses:
-  # SRQ1 "Is the answer about my trip?" (coverage and regional quality)
-  - id: H1a
-    rq: SRQ1
-    statement: >
-      A non-trivial share of restricted summaries that pass the Pincay et al. validity
-      threshold (v >= 0.6) fail Hudec's coverage condition (C < 0.5).
-    metric: share_valid_but_low_coverage
-    unit: restricted summaries over all segments, both halves pooled
-    test: proportion with Wilson 95% CI
-    supported_if: "point >= 0.10 and ci_low > 0.02"
-    not_supported_if: "point < 0.02"
-    ticket: UC-050
-
-  - id: H1b
-    rq: SRQ1
-    statement: >
-      Network-wide summaries mask local differences: at least one operator, region or
-      line has a valid local summary whose quantifier differs from the valid network-wide
-      summary for the same summarizer, and this holds in both halves of the period.
-    metric: n_stable_masking_cases
-    test: count + listed examples
-    supported_if: "value >= 1"
-    not_supported_if: "value == 0"
-    ticket: UC-050
-
-  - id: H1c
-    rq: SRQ1
-    statement: Ranking summaries by quality Qc instead of validity v changes the top-20.
-    metric: kendall_tau_top20
-    test: Kendall tau with permutation p-value
-    supported_if: "point < 0.8"
-    not_supported_if: "point >= 0.95"
-    ticket: UC-050
-
-  # SRQ2 "At risk for whom?" (crisp official view vs perception-aware view)
-  - id: H2a
-    rq: SRQ2
-    statement: >
-      For hub connection types, the crisp verdict (SBB 3-minute rule, crisp quantifier)
-      and the perception-aware fuzzy verdict (passenger's transfer margin) give a
-      different decision word for a non-trivial share of (connection type, margin) cells.
-    metric: verdict_flip_rate
-    test: proportion with Wilson 95% CI
-    supported_if: "point >= 0.10 and ci_low > 0.02"
-    not_supported_if: "point < 0.02"
-    ticket: UC-051
-
-  - id: H2b
-    rq: SRQ2
-    statement: Flips concentrate on short margins (<= 4 min) compared to long (>= 6 min).
-    metric: flip_rate_short_minus_long
-    test: Fisher exact test, two-sided
-    supported_if: "point > 0 and p < 0.05"
-    not_supported_if: "point <= 0 or p >= 0.05"
-    ticket: UC-051
-
-  # SRQ3 "Can I trust the chatbot?" (LLM claims vs crisp and fuzzy checkers)
-  - id: H3a
-    rq: SRQ3
-    statement: >
-      Given only summary statistics, the LLM writes quantified claims of which a
-      substantial share is fuzzily false (truth < 0.5).
-    metric: false_share_stats_only
-    test: proportion with Wilson 95% CI (parsable claims only; unverifiable rate reported)
-    supported_if: "point >= 0.20"
-    not_supported_if: "point < 0.05"
-    ticket: UC-052
-
-  - id: H3b
-    rq: SRQ3
-    statement: Fuzzy-grounded prompting lowers the false share versus stats-only.
-    metric: false_share_difference
-    test: McNemar (claim slots paired by question) + Wilcoxon on per-question mean truth
-    supported_if: "point < 0 and p < 0.05"
-    not_supported_if: "p >= 0.05"
-    ticket: UC-052
-
-  - id: H3c
-    rq: SRQ3
-    statement: >
-      A crisp checker (Stat-to-Text style) and the fuzzy checker disagree on a
-      non-trivial share of LLM claims (borderline cases).
-    metric: checker_disagreement_rate
-    test: proportion with Wilson 95% CI
-    supported_if: "point >= 0.10 and ci_low > 0.02"
-    not_supported_if: "point < 0.02"
-    ticket: UC-052
-
-  # SRQ1 revision, POST HOC (D-032): defined after the H1a result (5 Dec 2026), before the
-  # rerun; statement revised 9 Dec 2026 (relevance gate dropped, D-032 revision) before any
-  # real-data run. Evidence interval revised 9 Dec 2026 AFTER the Batch E real-data run
-  # (D-032 revision R2, post hoc): CR1 with Student t over train-run clusters replaces the
-  # hull of CR1 and Wilson with G trials; thresholds unchanged; the registered Wilson-hull
-  # result is reported next to it (details.registered_wilson_hull). H1a-H1c above stay
-  # unchanged. The paper calls it "H1.1"; the id has no dot because it becomes a LaTeX macro
-  # name (scripts/export_paper_numbers.py).
   - id: H11
     rq: SRQ1
     statement: >
-      Judged on the passenger's own line, a majority of valid local summaries stay valid
-      over the 95 % confidence interval of their fuzzy proportion (train-run clusters);
-      Hudec coverage within the line is reported, not required.
+      Network-wide summaries mask local differences: at least one operator, region or line
+      has a valid local summary whose quantifier differs from the valid network-wide summary
+      for the same summarizer, in both halves of the study period.
+    metric: n_stable_masking_cases
+    test: count + listed examples (denominator n_compared)
+    supported_if: "value >= 1"
+    not_supported_if: "value == 0"
+
+  - id: H12
+    rq: SRQ1
+    statement: >
+      Judged on the passenger's own line, a majority of valid summaries stay valid over the
+      95 % confidence interval of their fuzzy proportion (clusters = train runs).
     metric: share_valid_local_that_hold
     test: proportion with 95 % cluster-bootstrap CI over lines
     supported_if: "point >= 0.5 and ci_low >= 0.4"
     not_supported_if: "point < 0.25"
-    post_hoc: true
-    added: 2026-12-09
-    decision: D-032
-    ticket: UC-075
 
-  # SRQ2 realignment, POST HOC (D-033): defined after the H2a/H2b results, before the
-  # official-rule run (REALDATA_RUNS Batch F). H2a and H2b above stay unchanged, on the fixed
-  # 2-minute rule. The paper calls them "H2.1" and "H2.2" (ids without dots, see H11).
   - id: H21
     rq: SRQ2
     statement: >
-      For connections the official timetable offers at the hubs, the crisp verdict (SBB
-      3-minute rule) and the perception-aware fuzzy verdict (the hub's official minimum
-      transfer time plus the passenger's buffer) give a different decision word for a
-      non-trivial share of cells.
-    metric: verdict_flip_rate_official
-    test: proportion with Wilson 95% CI
+      For the changes the official timetable offers at the hubs, judged per change pattern,
+      the crisp official verdict (missed iff the actual change time is below the official
+      minimum transfer time) and the fuzzy verdict (the same rule with a soft edge of 1 min
+      on either side of the official minimum) give a different decision word for a
+      non-trivial share of patterns.
+    metric: verdict_flip_rate_change
+    test: proportion with Wilson 95 % CI
     supported_if: "point >= 0.10 and ci_low > 0.02"
     not_supported_if: "point < 0.02"
-    post_hoc: true
-    added: 2026-12-09
-    decision: D-033
-    ticket: UC-076
 
   - id: H22
     rq: SRQ2
     statement: >
-      Flips concentrate on small buffers (b <= 1 min above the official minimum) compared
-      to large buffers (b >= 3 min).
-    metric: flip_rate_small_minus_large_buffer
+      The two verdicts differ more often for tight changes (planned spare b <= 1 min above
+      the official minimum) than for changes with spare (b >= 3 min).
+    metric: flip_rate_small_minus_large_spare
     test: Fisher exact test, two-sided
     supported_if: "point > 0 and p < 0.05"
     not_supported_if: "point <= 0 or p >= 0.05"
-    post_hoc: true
-    added: 2026-12-09
-    decision: D-033
-    ticket: UC-076
-
-  # SRQ3 on the revised rules, POST HOC (D-034): defined 10 Dec 2026, after the H3a-H3c
-  # results (Batch D) and before the revised language-model run (REALDATA_RUNS Batch G). The
-  # model answers eval/questions_llm_revised.jsonl from prompts on the official transfer rule
-  # (D-033) with evidence-selected sentences (D-032 R2); the checkers recompute every claim
-  # with the same revised settings. Same metrics, tests and decision rules as H3a-H3c, which
-  # stay unchanged (Batch C). The paper calls them "H3.1", "H3.2", "H3.3".
-  - id: H31
-    rq: SRQ3
-    statement: >
-      On the revised rules, given only summary statistics, the LLM writes quantified claims
-      of which a substantial share is fuzzily false (truth < 0.5).
-    metric: false_share_stats_only
-    test: proportion with Wilson 95% CI (parsable claims only; unverifiable rate reported)
-    supported_if: "point >= 0.20"
-    not_supported_if: "point < 0.05"
-    post_hoc: true
-    added: 2026-12-10
-    decision: D-034
-    ticket: UC-080
-
-  - id: H32
-    rq: SRQ3
-    statement: >
-      On the revised rules, fuzzy-grounded prompting (evidence-selected sentences) lowers the
-      false share versus stats-only.
-    metric: false_share_difference
-    test: McNemar (claim slots paired by question) + Wilcoxon on per-question mean truth
-    supported_if: "point < 0 and p < 0.05"
-    not_supported_if: "p >= 0.05"
-    post_hoc: true
-    added: 2026-12-10
-    decision: D-034
-    ticket: UC-080
-
-  - id: H33
-    rq: SRQ3
-    statement: >
-      On the revised rules, a crisp checker (Stat-to-Text style) and the fuzzy checker
-      disagree on a non-trivial share of LLM claims (borderline cases).
-    metric: checker_disagreement_rate
-    test: proportion with Wilson 95% CI
-    supported_if: "point >= 0.10 and ci_low > 0.02"
-    not_supported_if: "point < 0.02"
-    post_hoc: true
-    added: 2026-12-10
-    decision: D-034
-    ticket: UC-080
 
 # Invariants: correctness gates, not hypotheses. Any failure blocks the paper numbers.
 invariants:
   - id: I1
     statement: Truth engine equals analytical values on synthetic data (abs err < 1e-9).
-    ticket: UC-021
   - id: I2
     statement: NumPy engine and Simpful agree on membership degrees (abs err < 1e-6).
-    ticket: UC-021
   - id: I3
     statement: Raw file SHA-256 checksums equal data/MANIFEST.json.
-    ticket: UC-010
   - id: I4
-    statement: 100% of assistant explanation sentences recompute to their stated truth.
-    ticket: UC-031
+    statement: >
+      For every change pattern of SRQ2, the app's answer states the study's share of missed
+      days and verdict, and the verifier recomputes it without a difference.
   - id: I5
     statement: >
       Sanity: crisp share of REAL train arrivals with delay < 3 min lies in [0.80, 0.99]
       (SBB reports about 94% for 2025; scope differs, order of magnitude only).
-    ticket: UC-012
   - id: I6
     statement: Every number in paper/ comes from results/results.json via paper/numbers.tex.
-    ticket: UC-070

@@ -1,74 +1,42 @@
 # User manual (prototype)
 
-The Swiss public-transport assistant answers one question: *Is my connection reliable, given
-the time I have to change trains?* It answers with a decision word and explains it with
-sentences whose truth is computed from the operators' measured arrival and departure times
-(opentransportdata.swiss, Ist-Daten). Screenshots below use the synthetic sample data.
+The Swiss public-transport assistant has two views, one per research question, plus an About
+page and a page that explains the fuzzy words. Every sentence's truth is computed from the
+operators' measured arrival and departure times (opentransportdata.swiss, Ist-Daten); no
+language model is called. Screenshots below use the synthetic sample data.
 
-## 1. The question form (left sidebar)
+## 1. Strict vs fuzzy punctuality (SRQ1, `?view=explore`)
 
-![Question form](../paper/figures/app_form.png)
+![Strict vs fuzzy punctuality](../paper/figures/app_explore.png)
 
-| Field | Meaning |
-|---|---|
-| Station (hub) | Where you change trains: Zürich HB, Bern or Olten (the study's hubs). |
-| Arriving train (line) | The line you arrive with, e.g. IC1 (lines observed at that station). |
-| Departing train (line) | The line you continue with; "any" = all connections at the station. |
-| Time of day | Early morning, morning peak, midday, evening peak, evening or night. |
-| Days | All days, weekdays, Mondays, Fridays or weekends. |
-| Your time to change | The minutes your timetable gives you to change (2–15). |
+Official punctuality is one number for the whole network. Here you narrow it to your own trip:
 
-The answer updates as soon as you change a field.
+- **Between two stations:** pick From and To (only stations reached on the same train are
+  offered as To), optionally operator, time of day and days. You see the overall result, a
+  line-by-line table and all delay words at your destination.
+- **Line, station, time, days:** pick any of these, alone or combined. A trail goes from the
+  whole network to your choice; each step shows the official-style strict share (arrivals
+  under 3 min late) next to the fuzzy sentence for *on time*. A map colours every station by
+  the *on time* word that holds there; clicking a station selects it.
 
-## 2. The answer
+A fuzzy sentence is shown only if its truth reaches β and passes the evidence check (H1.2):
+it must stay valid over the confidence interval of its proportion. **Reset** clears the choice.
 
-![Answer](../paper/figures/app_answer.png)
+## 2. Strict vs fuzzy connection (SRQ2, `?view=trip`)
 
-- **Decision badge**:
-  - **Safe**: about 1 in 20 of your connections or fewer would be missed;
-  - **At risk**: around 1 in 10 to 1 in 5;
-  - **Risky**: about 1 in 4 or more.
+![Strict vs fuzzy connection](../paper/figures/app_trip.png)
 
-  It is computed for *your* time to change: the same trains can be safe with 10 minutes and
-  risky with 3.
-- **Why**: sentences such as "With 3 minutes to change, about half of your connections at
-  Zürich HB are missed."
-  - **truth**: how well the sentence fits the data, from 0 (not at all) to 1 (fully). Only
-    sentences with truth of at least 0.6 are shown.
-  - **The bar** is green for truth ≥ 0.6, amber for 0.3–0.6 and red below 0.3. It describes
-    the *sentence*, not the risk.
-  - **based on n observations**: how many measured connections (or arrivals) the sentence
-    uses. Few observations mean less certainty.
-  - **coverage**: how much of the data at this station the sentence is about, from 0 to 1.
-    Low coverage means the sentence describes only a small part of the traffic.
-  - **"about x% … were missed or nearly missed"** appears when none of the words *few*,
-    *about half* or *most* fits well enough. The assistant then states the share
-    directly; "clearly missed" counts connections that were certainly missed.
-- If fewer than 20 matching connections exist, the answer is based on the arriving train's
-  delays only, and a blue note says so.
+See section 5 for the full description of this journey planner.
 
-## 3. Official view
+## 3. About (`?view=about`)
 
-![Official view](../paper/figures/app_official.png)
+![About](../paper/figures/app_about.png)
 
-Your answer (left) next to the official punctuality view (right). Officially a train is
-*punctual* if it is less than 3 minutes late, whatever your time to change. The right side
-gives the official verdict and its numbers ("13 of 25 arrivals were 3 or more minutes
-late"). When the two verdicts differ, your time to change is what makes the difference.
-
-## 4. Chatbot view
-
-![Chatbot view](../paper/figures/app_chatbot.png)
-
-For questions from the evaluation set, this view shows a cached answer that a language
-model wrote, with a coloured dot per claim. The colours mean the same as the truth bar:
-green = true, amber = partly true, red = not supported by the data. Grey = the claim cannot
-be checked against the data (e.g. a cause such as "because of construction work"). The
-prototype never calls a language model itself. Without a cached answer, the view says so.
+What the prototype is, the two views, how it works, and the data and its limits.
 
 ## 5. Exact trip (journey planner)
 
-Select **Exact trip** in the view selector (or open the app with `?view=trip`). It works like
+Select **Strict vs fuzzy connection** in the view selector (or open the app with `?view=trip`). It works like
 a journey planner and answers *Will I make my connection?* for your own trains, for example
 Bern Bümpliz Nord → Zürich HB on a weekday from 07:15. It works on a phone (390 px wide) and on
 a desktop screen; on a phone the fields and cards are shown one below the other.
@@ -160,13 +128,13 @@ is not available yet.
 
 ## 6. Fuzzy words
 
-Select **Fuzzy words** (or open `?view=words`). It shows the membership function of every
+Follow a "fuzzy words" link in the other views (or open `?view=words`). It shows the membership function of every
 word the assistant uses, read from `config/vocabulary.yaml`, with the breakpoints in words
 ("few: fully true up to 10 %; partly 10 %–35 %"). A sentence has the form "Q of the R trains
 are S":
 
 - **Q, quantifiers** (how many): few, about half, most over the share of trains or days. The
-  baseline and ablation sets of the study are in a closed box below.
+  baseline set is in a closed box below.
 - **S, summarizers** (what is said about one train or day): arrival delay (on time, slightly
   late, late, very late), change slack (missed, tight, comfortable) and "late for my
   transfer" for an example margin of 4 minutes.

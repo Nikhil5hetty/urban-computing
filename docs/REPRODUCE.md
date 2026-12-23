@@ -1,100 +1,95 @@
-# Reproducing the results (UC-074)
+# Reproducing the results
 
-This page lists the exact commands, hardware and runtimes that regenerate the reported
-numbers from a clean clone. It was verified on 6 Dec 2026 with UBELIX job 24568600.
-The run cloned commit fadc3bc (the branch of PR #81) and compared every output with the reported run, which was
-made at commit d9452f2 on 5 Dec.
+Every number in the paper comes from `results/results.json`, which one command rebuilds from
+the open data. There are two ways to run the pipeline.
 
-## Hardware and software
+| Command | Input | Output | Time |
+|---|---|---|---|
+| `make reproduce-sample` | synthetic fixture in `tests/fixtures/ist_sample/` | `paper/main.pdf` with a red "sample" banner | about 1 min |
+| `make reproduce` | Ist-Daten 12 Sep – 11 Dec 2026, downloaded and checksummed | `paper/main.pdf` with the study's numbers | about 25 min after the download (see below) |
 
-| Part | Used for the reported numbers |
-|---|---|
-| CPU steps (A, B, D) | UBELIX `epyc2` node, AMD EPYC 7742; job requested 16 cores and 96 GB; peak memory 3.5 GB |
-| GPU step (C) | UBELIX `gpu` / `gpu-invest`, one NVIDIA GeForce RTX 4090 per task |
-| Python | 3.11 with the locked environment (`uv.lock`); library versions are listed in `results/REPORT.md` |
-| Paper and slides | Tectonic (or any TeX distribution with `acmart` and `beamer`) |
-
-Only UBELIX was tested for the full run. The data needs about 20 GB of disk space (18 GB
-raw, 1.5 GB intermediate, 57 MB processed in the clean-clone run). Step C needs a CUDA GPU; the study used RTX 4090 cards
-with 24 GB (`docs/llm.md`).
-
-## Commands
+## 1. Install
 
 ```bash
 git clone https://github.com/Nikhil5hetty/urban-computing && cd urban-computing
-uv sync --locked --extra llm --extra dev
-
-# A: data (docs/data.md)
-make data-download      # Ist-Daten Oct 2026 (28 days) + service points -> data/raw/, data/MANIFEST.json
-make data-verify        # I3: checksums equal the manifest
-make data-ingest
-make data-quality       # docs/data-quality.md, I5
-make data-arrivals
-make data-connections
-make test-realdata
-
-# B: summaries and the fixed question set
-make mine
-make questions          # eval/questions.jsonl must equal the committed file (git diff is empty)
-
-# C: language model on a GPU cluster; stage the model first and run offline (HF_HUB_OFFLINE),
-#    see docs/llm.md. 12 tasks, 6.2 GPU-hours on RTX 4090.
-sbatch slurm/run_llm.sbatch
-make llm-collect        # only if C and D run on different machines (REALDATA_RUNS C2)
-
-# D: evaluation and paper numbers
-make eval               # results/results.json, results/REPORT.md, results/tables/
-make paper-numbers      # paper/numbers.tex, paper/tables/data_filters.tex, I6
-
-# Paper, slides and the submission package
-(cd paper && tectonic main.tex)
-(cd slides && tectonic main.tex)
-uv run python scripts/package_submission.py   # -> submission/
+make install      # uv sync --locked --extra dev (Python >= 3.11)
+make check        # lint + tests, offline, about 1 min
 ```
 
-Do not run `make ablations` after `make eval`. `make eval` already writes
-`results/tables/ablations.csv`, and `make ablations` on its own empties that table and
-overwrites `results.json` (#78).
+The paper is built with [Tectonic](https://tectonic-typesetting.github.io/) (`make paper`);
+any TeX distribution with `acmart` works too (`cd paper && latexmk -pdf main.tex`).
 
-## Runtimes
+## 2. Sample run (no data needed)
 
-The A, B and D times are from the clean-clone run (job 24568600, 16 cores); C is from
-batch C (`docs/llm.md`).
+```bash
+make reproduce-sample   # eval-sample -> paper-numbers -> paper
+```
+
+This runs the same code as the real run on a small synthetic fixture and is what CI runs.
+Invariant I5 (the punctuality share of real arrivals lies in [0.80, 0.99]) fails on the
+fixture by design, so the hypotheses show "blocked by invariant"; the PDF carries a red
+banner. `tests/test_regression_snapshot.py` checks that the sample results equal the
+committed snapshot `tests/fixtures/regression/sample_results.json`.
+
+## 3. Real run
+
+```bash
+make reproduce          # data -> eval -> paper-numbers -> paper
+```
+
+or step by step:
+
+| Step | Command | Writes |
+|---|---|---|
+| Download | `make data-download` | `data/raw/` (about 57 GB) and `data/MANIFEST.json` |
+| I3 checksums | `make data-verify` | – |
+| Tables | `make data-ingest data-quality data-arrivals data-connections data-transfer-times` | `data/interim/`, `data/processed/`, `docs/data-quality.md` |
+| Real-data tests | `make test-realdata` | – |
+| Evaluation | `make eval` | `results/results.json`, `results/REPORT.md`, `results/tables/*.csv` |
+| Paper numbers | `make paper-numbers` | `paper/numbers.tex`, `paper/tables/*.tex`, `paper/figures/report_*.pdf`; checks I6 |
+| PDF | `make paper` | `paper/main.pdf` |
+
+The study period comes from `config/study.yaml` (`data.period`). Files under `data/raw/` are
+never changed by the code. The export refuses to write real numbers if an invariant fails
+or a number the paper needs is missing.
+
+### On UBELIX (University of Bern)
+
+Compute nodes may not reach the data portal, so download on the login node first:
+
+```bash
+make data-download                    # login node
+sbatch slurm/reproduce.sbatch         # 32 cores, 192 GB; verify -> tables -> eval -> numbers
+# then copy results/ and paper/ back and run `make paper`
+```
+
+### Hardware and time
+
+Measured on UBELIX `epyc2` (AMD EPYC 7742, 32 cores, job 26045316, 23 Dec 2026, commit
+ff16b91), with the raw data already downloaded:
 
 | Step | Wall time |
 |---|---|
-| `uv sync` | 0:32 |
-| A1 `make data-download` (18 GB) | 1:09 |
-| A2 `make data-verify` | 0:28 |
-| A3 `make data-ingest` | 6:30 |
-| A4 `make data-quality` | 0:43 |
-| A5 `make data-arrivals` | 28:08 |
-| A6 `make data-connections` | 0:07 |
-| A7 `make test-realdata` | 1:21 |
-| B1 `make mine` | 1:11 |
-| B2 `make questions` | 0:11 |
-| C `run_llm.sbatch`, 12 tasks | 24–43 min per task on one RTX 4090, including model loading; 6.2 GPU-hours in total. The reported run took 2 h 17 min wall time as two arrays of 6 tasks with up to 4 in parallel; the committed script (`--array=0-11%2`) runs at most 2 at a time, so expect about 3–4 h |
-| D1 `make eval` | 35:20 |
-| D3 `make paper-numbers` | 0:01 |
+| verify (I3) | 1 min 50 s |
+| ingest | 1 min 21 s |
+| quality | 1 min 49 s |
+| arrivals | 3 min 21 s |
+| connections | 10 s |
+| transfer times | 1 min 26 s |
+| real-data tests | 2 min 27 s |
+| evaluation | 12 min 2 s |
+| paper numbers | 7 s |
+| **total** | **24 min 38 s** |
 
-## What the clean-clone run showed
+## 4. What should match
 
-- **Raw data:** 29 of 30 files in `data/MANIFEST.json` have the same SHA-256 and size as in
-  the reported run (the October archive and all 28 daily CSVs). The service-point export
-  differs because the portal republishes it daily. The 6 Dec export adds 3 service points
-  and changes no country or canton, the two fields besides the hub ids that the pipeline
-  reads from it (`docs/data.md`).
-- **Processed tables:** `data/processed/arrivals.parquet` (3,877,630 rows) and
-  `connections.parquet` (1,235,858 rows) are equal to the study run's (`DataFrame.equals`).
-- **Committed outputs:** `eval/questions.jsonl`, `eval/questions_manifest.json` and
-  `docs/data-quality.md` were regenerated byte-identically (`git diff` empty).
-- **`results/results.json`:** equal to the reported one except `meta.git_sha` and
-  `meta.timestamp`. All verdicts and estimates are identical.
-- **`results/tables/`:** 10 of 11 CSVs are byte-identical. `ablations_runtime.csv`
-  differs by design, because it records wall-clock seconds.
-- **Paper numbers:** `paper/numbers.tex` differs only in `\ResultsGitSha`.
-- **Invariants:** I1–I5 pass, and I6 passes in the export.
-- **Language-model outputs:** the 6,480 batch C completions were copied into the clone,
-  not regenerated, because that takes 6.2 GPU-hours. Their determinism was checked in
-  batch C instead: at temperature 0.0 the three seeds gave identical outputs for all 540
-  questions in both conditions, on different nodes (`docs/llm.md`).
+- `results/results.json`: identical across runs on the same data, config and seed, except
+  `meta.timestamp` and `meta.git_sha`.
+- Invariants I1–I6 pass (`results/REPORT.md` lists them at the top).
+- The service-point export is republished daily by the portal, so its checksum can differ
+  from an earlier download; the pipeline reads only names, cantons and countries from it.
+
+## 5. The prototype
+
+The app has its own rolling 13-week data window (`make app-data`, `slurm/app_data.sbatch`);
+it is not needed for the paper. See docs/INSTALL.md and docs/USER_MANUAL.md.

@@ -1,148 +1,164 @@
-"""UC-051 experiment tests using fixed JSONL questions and synthetic inputs."""
+"""SRQ2, H2.1 / H2.2 on the change rule (synthetic data and fixture only).
 
-import csv
-import shutil
+Rule: missed iff c < T (crisp) vs mu = clip((T + 1 - c) / 2, 0, 1) (fuzzy, w = 1 min)."""
+
+from __future__ import annotations
+
+from datetime import date, timedelta
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import pytest
 import yaml
 
-from tests import factories
+from tests.factories import sample_context as _ctx
 from urban_computing.evaluation import srq2
-from urban_computing.evaluation.registry import Context
-from urban_computing.evaluation.run import run
+from urban_computing.evaluation.registry import Result
+from urban_computing.evaluation.run import verdict
+from urban_computing.fuzzy.change import ChangeMissed
 
 ROOT = Path(__file__).resolve().parents[1]
+CONFIG = yaml.safe_load((ROOT / "config" / "study.yaml").read_text(encoding="utf-8"))
+SPECS = {
+    h["id"]: h
+    for h in yaml.safe_load((ROOT / "eval" / "hypotheses.yaml").read_text())["hypotheses"]
+}
 
 
-def _write_questions(path, questions):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text("\n".join(q.model_dump_json() for q in questions) + "\n", encoding="utf-8")
+def _annotated(
+    patterns: list[tuple[str, float, float, list[float]]], cancelled_last: bool = False
+) -> pd.DataFrame:
+    """Annotated CONNECTIONS rows: one pattern per (dep train, P, T, actual gaps by day)."""
+    rows = []
+    for k, (dep, planned, t_pair, gaps) in enumerate(patterns):
+        for i, gap in enumerate(gaps):
+            day = date(2026, 10, 1) + timedelta(days=i)
+            rows.append({
+                "hub": "Bern", "operating_day": day,
+                "arr_journey_id": f"ch:1:sjyid:100001:{2500 + k}-001",
+                "dep_journey_id": f"ch:1:sjyid:100002:{dep}-001",
+                "arr_line": "S52", "dep_line": "IR35",
+                "arr_product": "S", "dep_product": "IR", "planned_gap_min": planned,
+                "actual_gap_min": gap, "arr_delay_min": planned - gap, "dep_delay_min": 0.0,
+                "b_cancelled": bool(cancelled_last and i == len(gaps) - 1),
+                "time_band": "midday", "weekday": 1, "half": "first",
+                "t_pair": t_pair, "offered": True,
+            })  # fmt: skip
+    return pd.DataFrame(rows)
 
 
-@pytest.fixture
-def study(tmp_path, monkeypatch):
-    config = yaml.safe_load((ROOT / "config/study.yaml").read_text(encoding="utf-8"))
-    path = tmp_path / "fixed.jsonl"
-    config["evaluation"]["questions_file"] = str(path)
-    context = Context(config, False, {"vocabulary": str(ROOT / "config/vocabulary.yaml")}, 1)
-    pairs = [1.75] * 4 + [4.0] * 16
-    connections = pd.concat(
-        [
-            factories.connections(pairs),
-            factories.connections(pairs, dep_line="IR17"),
-            factories.connections(pairs, arr_line="IC2"),
-        ],
-        ignore_index=True,
-    )
-    arrivals = pd.concat(
-        [
-            factories.arrivals([3.0] + [0.0] * 19, stop_name="Display-name variant"),
-            factories.arrivals([9.0] * 20, stop_id="8599999"),
-        ],
-        ignore_index=True,
-    )
-    monkeypatch.setattr(
-        srq2, "_i4_tables", lambda ctx: (arrivals, connections, {"Olten": ["8500218"]})
-    )
-    return context, path
+# ---------------------------------------------------------------------------- rules
 
 
-def test_fixed_question_cells_and_word_flips(study):
-    ctx, path = study
-    q = factories.sample_question
-    questions = [q(margin_min=m, question_id=f"m{m}") for m in (3, 4, 5, 6, 8)]
-    questions += [
-        q(dep_line="IR17", question_id="second-route"),
-        q(arr_product="IC", question_id="duplicate-cell"),  # arr_line takes precedence
-        q(arr_line="IC2", question_id="no-official-cohort"),
-        q(arr_line="IC3", question_id="no-data"),
-    ]
-    _write_questions(path, questions)
-
-    h2a = srq2.h2a(ctx)
-    assert h2a.point == 0.5
-    assert (h2a.ci_low, h2a.ci_high) == pytest.approx((0.1876163, 0.8123837))
-    assert h2a.details["n_questions"] == 9
-    assert h2a.details["n_cells"] == 8
-    assert h2a.details["n_compared"] == 6
-    assert h2a.details["n_flips"] == 3
-    assert h2a.details["excluded"] == {"no_fuzzy_verdict": 1, "no_crisp_verdict": 1}
-    # The crisp late share is 0.05 while the fuzzy missed share at margins >= 5 is
-    # zero. These are still agreements because both decision words are safe.
-    assert h2a.details["flip_matrix"] == {
-        "safe": {"safe": 3, "at_risk": 3, "risky": 0},
-        "at_risk": {"safe": 0, "at_risk": 0, "risky": 0},
-        "risky": {"safe": 0, "at_risk": 0, "risky": 0},
-    }
-
-    h2b = srq2.h2b(ctx)
-    assert h2b.point == 1.0
-    assert h2b.p == pytest.approx(0.1)  # two-sided Fisher test on [[3, 0], [0, 2]]
-    assert h2b.details == {
-        "short": {"n": 3, "n_flips": 3, "flip_rate": 1.0},
-        "long": {"n": 2, "n_flips": 0, "flip_rate": 0.0},
-        "n_between": 1,
-    }
-
-    sensitivity = srq2.transfer_sensitivity(ctx).rows
-    assert [row["min_transfer_minutes"] for row in sensitivity] == [1, 2, 3, 4]
-    assert [row["n"] for row in sensitivity] == [6] * 4
-    assert [row["n_flips"] for row in sensitivity] == [1, 3, 4, 5]
-    assert [row["flip_rate"] for row in sensitivity] == pytest.approx([1 / 6, 0.5, 4 / 6, 5 / 6])
-    assert ctx.config["connections"]["min_transfer_minutes_default"] == 2
-
-    examples = srq2.examples(ctx).rows
-    assert [row["question_id"] for row in examples] == ["m3", "m4", "second-route"]
-    for example in examples:
-        assert (example["crisp_decision"], example["fuzzy_decision"]) == ("safe", "at_risk")
-        assert "safe" in example["text"] and "at risk" in example["text"]
-        assert example["explanation"] in example["text"]
-        assert example["n"] == 20
+@pytest.mark.parametrize(
+    "result,expected",
+    [(Result(point=0.18, ci_low=0.17), "supported"), (Result(point=0.12, ci_low=0.02),
+     "inconclusive"), (Result(point=0.01, ci_low=0.0), "not_supported")],
+)  # fmt: skip
+def test_h21_verdict_rules(result, expected):
+    assert verdict(SPECS["H21"], result) == expected
 
 
-def test_borderline_fixture_produces_a_flip_in_the_runner(tmp_path, monkeypatch):
-    for directory in ("config", "eval", "tests/fixtures"):
-        shutil.copytree(ROOT / directory, tmp_path / directory)
-    monkeypatch.chdir(tmp_path)
-    q = factories.sample_question(hub="Zürich HB", dep_line=None, weekday_group="all", margin_min=6)
-    _write_questions(Path("eval/questions.jsonl"), [q])
-
-    results = run(Path("config/study.yaml"), sample=True, only="srq2")
-    assert results["invariants"]["I4"] == "pass"
-    h2a = results["hypotheses"]["H2a"]
-    assert h2a["point"] == 1.0 and h2a["details"]["flip_matrix"]["risky"]["safe"] == 1
-    h2b = results["hypotheses"]["H2b"]
-    assert h2b["point"] is None and h2b["p"] is None
-    assert set(results["tables"]) == {"srq2_examples", "srq2_transfer_sensitivity"}
-    with Path("results", results["tables"]["srq2_examples"]).open(encoding="utf-8") as stream:
-        [example] = csv.DictReader(stream)
-    assert (example["hub"], example["crisp_decision"], example["fuzzy_decision"]) == (
-        "Zürich HB",
-        "risky",
-        "safe",
-    )
+# ---------------------------------------------------------------------------- core
 
 
-def test_arrival_fallback_is_counted_and_unchanged_across_transfer_times(study):
-    ctx, path = study
-    _write_questions(path, [factories.sample_question(dep_line="IR404", margin_min=1)])
+def test_pattern_days_and_verdicts_match_the_membership():
+    gaps = [12, 12, 12, 12, 12, 12, 12, 8, 6, 5]  # Bern 12/6: mu 0 x8, 0.5 at T, 1 at T - 1
+    days = srq2.pattern_days(_annotated([("2535", 12.0, 6.0, gaps)]))
+    assert len(days) == 10 and set(days["day_type"]) == {"weekday"}
+    assert days["pattern"].iloc[0] == "S52#2500>IR35#2535@12"
+    v = srq2.verdicts(days, ChangeMissed(), CONFIG)
+    row = v.iloc[0]
+    assert row["n_days"] == 10 and row["spare"] == 6.0
+    assert row["p_miss"] == pytest.approx((0.5 + 1.0) / 10)
+    assert row["p_crisp"] == pytest.approx(0.1)  # only c = 5 < 6
+    assert row["crisp"] == "at_risk" and row["fuzzy"] == "at_risk" and not row["flipped"]
+    # the official train view on the same days: feeder 4, 6 and 7 min late (>= 3) on 3 days
+    assert row["n_train_days"] == 10 and row["p_train"] == pytest.approx(0.3)
+    assert row["train"] == "risky" and row["flipped_train"]
 
-    h2a = srq2.h2a(ctx)
-    assert h2a.details["n_fallback"] == h2a.details["n_compared"] == 1
-    assert h2a.details["flip_matrix"]["safe"]["risky"] == 1
-    assert [row["flip_rate"] for row in srq2.transfer_sensitivity(ctx).rows] == [1.0] * 4
+
+def test_flips_go_both_ways_near_the_minimum():
+    """Seconds short of T on one day: crisp at risk, fuzzy safe (more lenient). Seconds above
+    T on three days: crisp safe, fuzzy at risk (more cautious). Same rule, soft edge only."""
+    short = [5.8] + [8.0] * 9  # mu(5.8) = 0.6 -> p = 0.06; crisp 1/10
+    above = [6.2] * 3 + [8.0] * 7  # mu(6.2) = 0.4 -> p = 0.12; crisp 0
+    days = srq2.pattern_days(_annotated([("1", 8.0, 6.0, short),
+                                                ("2", 8.0, 6.0, above)]))  # fmt: skip
+    v = srq2.verdicts(days, ChangeMissed(), CONFIG).set_index("pattern")
+    a, b = v.loc["S52#2500>IR35#1@8"], v.loc["S52#2501>IR35#2@8"]
+    assert (a["crisp"], a["fuzzy"]) == ("at_risk", "safe") and a["p_miss"] == pytest.approx(0.06)
+    assert (b["crisp"], b["fuzzy"]) == ("safe", "at_risk") and b["p_miss"] == pytest.approx(0.12)
+    assert srq2._direction(v.reset_index()) == {"n_fuzzy_more_cautious": 1,
+                                                       "n_fuzzy_more_lenient": 1}  # fmt: skip
 
 
-def test_missing_fixed_questions_have_no_sample_estimates(study):
-    ctx, _ = study
-    with pytest.raises(FileNotFoundError, match="make questions"):
-        srq2.h2a(ctx)
+def test_planned_time_does_not_change_missed():
+    gaps = [5.5] * 3 + [9.0] * 7
+    p6 = srq2.verdicts(srq2.pattern_days(_annotated([("1", 9.0, 6.0, gaps)])),
+                              ChangeMissed(), CONFIG)  # fmt: skip
+    p15 = srq2.verdicts(srq2.pattern_days(_annotated([("1", 15.0, 6.0, gaps)])),
+                               ChangeMissed(), CONFIG)  # fmt: skip
+    assert p6["p_miss"].iloc[0] == pytest.approx(p15["p_miss"].iloc[0]) == pytest.approx(0.225)
 
-    ctx.sample = True
-    h2a = srq2.h2a(ctx)
-    assert h2a.point is None and h2a.ci_low is None and h2a.ci_high is None
-    assert h2a.details["n_cells"] == h2a.details["n_compared"] == 0
-    assert h2a.details["reason"] == "missing_question_set"
-    assert srq2.examples(ctx).rows == []
+
+def test_cancelled_days_left_out_or_missed_and_min_days():
+    days = srq2.pattern_days(_annotated([("1", 8.0, 6.0, [8.0] * 11)], cancelled_last=True))
+    assert days["cancelled"].sum() == 1 and np.isneginf(days["change"]).sum() == 1
+    left = srq2.verdicts(days, ChangeMissed(), CONFIG)
+    assert left.iloc[0]["n_days"] == 10 and left.iloc[0]["n_cancelled"] == 1
+    assert left.iloc[0]["p_miss"] == 0.0
+    missed = srq2.verdicts(days, ChangeMissed(), CONFIG, cancelled_as_missed=True)
+    assert missed.iloc[0]["p_miss"] == pytest.approx(1 / 11)
+    assert srq2.verdicts(days, ChangeMissed(), CONFIG, min_days=11).empty
+
+
+def test_h22_groups_by_spare(monkeypatch, tmp_path):
+    patterns = [(str(i), 6.0 + b, 6.0, [5.5] * 3 + [6.0 + b] * 7)
+                for i, b in enumerate([0, 0, 1, 2, 4, 5])]  # fmt: skip
+    days = srq2.pattern_days(_annotated(patterns))
+    v = srq2.verdicts(days, ChangeMissed(), CONFIG)
+    study = srq2._Study(days, ChangeMissed(), CONFIG, 10, v)
+    ctx = _ctx(tmp_path)
+    ctx.cache["srq2_change"] = study
+    r = srq2.h22(ctx)
+    assert r.details["small"]["n"] == 3 and r.details["large"]["n"] == 2
+    assert r.details["n_between"] == 1
+    assert r.point == pytest.approx(r.details["flip_rate_small"] - r.details["flip_rate_large"])
+    h = srq2.h21(ctx)
+    assert h.details["n_patterns"] == 6
+    assert sum(sum(row.values()) for row in h.details["flip_matrix"].values()) == 6
+
+
+# ---------------------------------------------------------------------------- fixture
+
+
+def test_h21_h22_and_tables_on_the_fixture(tmp_path):
+    ctx = _ctx(tmp_path)
+    r = srq2.h21(ctx)
+    assert r.details["n_patterns"] > 0 and r.details["min_days"] == srq2.SAMPLE_MIN_DAYS
+    assert 0.0 <= r.point <= 1.0 and r.ci_low <= r.point <= r.ci_high
+    srq2.h22(ctx)
+    patterns = srq2.patterns_table(ctx).rows
+    assert len(patterns) == r.details["n_patterns"]
+    assert {"p_crisp", "p_miss", "crisp", "fuzzy", "flipped", "spare"} <= set(patterns[0])
+    sens = srq2.sensitivity_table(ctx).rows
+    assert [x["cancelled_days"] for x in sens] == ["left out", "missed"]
+    sweep = srq2.sweep_table(ctx).rows
+    assert [x["width_min"] for x in sweep] == [0.5, 1.0, 2.0]
+    assert sum(x["is_rule"] for x in sweep) == 1
+    rule = next(x for x in sweep if x["is_rule"])
+    assert rule["flip_rate"] == pytest.approx(r.point)
+    cuts = srq2.cutpoints_table(ctx).rows
+    assert len(cuts) == 3 and sum(x["is_default"] for x in cuts) == 1
+    default = next(x for x in cuts if x["is_default"])
+    assert default["flip_rate"] == pytest.approx(r.point)  # argmax = the crisp cut points
+    assert {"train_vs_fuzzy", "train_vs_crisp"} <= set(r.details)
+    assert r.details["membership"] == {"width_min": 1.0}
+
+
+def test_deterministic(tmp_path):
+    a = srq2.patterns_table(_ctx(tmp_path / "a")).rows
+    b = srq2.patterns_table(_ctx(tmp_path / "b")).rows
+    assert a == b

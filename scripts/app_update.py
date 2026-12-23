@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Nightly update of the Exact trip's data (UC-101, D-040): new days and new timetables.
 
-    uv run python scripts/app_update.py            # what cron runs (see docs/REALDATA_RUNS.md)
+    uv run python scripts/app_update.py            # what cron runs (see docs/INSTALL.md)
     uv run python scripts/app_update.py --dry-run  # only report what would change
 
 1. Timetable: the newest release of the timetable datasets (`timetable-54-<year>-hrdf`, this

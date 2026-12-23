@@ -252,6 +252,9 @@ CSS = f"""<style>
 .tp-conn-verdict {{ display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px;
   margin-top: 12px; padding-top: 12px; border-top: 1px solid #ECEDEF; }}
 .tp-vcap {{ color: #4A4A4A; font-size: .88rem; flex: 1 1 240px; min-width: 0; }}
+.tp-side {{ color: #4A4A4A; font-size: .75rem; font-weight: 700; text-transform: uppercase;
+  letter-spacing: .04em; min-width: 3.6em; }}
+.tp-strict {{ margin-top: 4px; }}
 .tp-dur {{ color: #212121; font-size: .95rem; font-weight: 600; white-space: nowrap;
   font-variant-numeric: tabular-nums; }}
 .tp-conn-change {{ color: #4A4A4A; font-size: .9rem; margin-top: 8px; }}
@@ -491,9 +494,28 @@ def card_html(card: dict) -> str:
         f"{time_line_html(card)}"
         f'<span class="tp-time">{_e(card["arr"])}</span></div>'
         f'<span class="tp-dur">{meta}</span></div>{change_html}'
-        f'<div class="tp-conn-verdict tp-v-{_e(word)}">{verdict_chip(card.get("verdict"))}'
+        f'<div class="tp-conn-verdict tp-v-{_e(word)}">{_side_label(card, "Fuzzy")}'
+        f"{verdict_chip(card.get('verdict'))}"
         f'<span class="tp-vcap">{_e(card.get("verdict_caption"))}</span></div>'
+        f"{strict_html(card.get('strict'))}"
         '<span class="tp-chev" aria-hidden="true">›</span></div>'
+    )
+
+
+def _side_label(vm: dict, text: str) -> str:
+    """'Fuzzy' / 'Strict' in front of a chip, only when the strict view is shown (D-045)."""
+    return f'<span class="tp-side">{_e(text)}</span>' if vm.get("strict") else ""
+
+
+def strict_html(strict: dict | None, detail: bool = False) -> str:
+    """D-045: the strict (crisp official-minimum) verdict next to the fuzzy one: 'Strict'
+    label, its chip and its caption (card) or sentence (detail); '' without one."""
+    if not strict:
+        return ""
+    said = strict.get("text") if detail else strict.get("caption")
+    return (
+        f'<div class="tp-conn-verdict tp-strict"><span class="tp-side">Strict</span>'
+        f'{verdict_chip(strict)}<span class="tp-vcap">{_e(said)}</span></div>'
     )
 
 
@@ -635,7 +657,8 @@ def header_html(vm: dict) -> str:
         '<div class="tp-head-row"><div class="tp-head-text">'
         f'<div class="tp-h2" role="heading" aria-level="1">{_e(vm["title"])}</div>'
         f'<div class="tp-sub">{_e(vm.get("subtitle"))}</div></div>'
-        f"{verdict_chip(vm.get('verdict'), big=True)}</div>{said_html}{note}</section>"
+        f"{verdict_chip(vm.get('verdict'), big=True)}</div>{said_html}{note}"
+        f"{strict_html(vm.get('strict'), detail=True)}</section>"
     )
 
 
@@ -909,7 +932,7 @@ def q_caption(fp: dict) -> str:
     its truth (numbers of the view model's fuzzy_parts)."""
     q = fp["q"]
     return (
-        f"Share of the counted days on which you kept the planned change time: "
+        f"Share of the counted days on which you {q.get('what', 'kept the planned change time')}: "
         f"{q['share']:.2f} (recent days weigh more). The quantifier with the highest truth is "
         f"“{q['label'].lower()}” (truth {q['truth']:.2f}); a sentence is only said if its "
         f"truth reaches β."
@@ -937,7 +960,10 @@ def know_items(vm: dict) -> list[str]:
     labels = []
     vmath, fp = vm.get("verdict_math"), vm.get("fuzzy_parts")
     if vmath and vmath.get("cluster"):
-        labels.append("S · Each day at the change: kept or lost the planned time")
+        labels.append(
+            vmath["cluster"].get("title")
+            or "S · Each day at the change: kept or lost the planned time"
+        )
     if fp:
         labels.append(f"Q · How many days: “{fp['q']['label'].lower()}”")
         labels.append("R · Which days count")

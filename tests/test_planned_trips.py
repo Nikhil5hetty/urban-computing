@@ -235,7 +235,8 @@ def test_moved_check_keeps_each_days_delays():
     from urban_computing.fuzzy.vocabulary import load_vocabulary
 
     root = Path(__file__).resolve().parents[1]
-    config = yaml.safe_load((root / "config" / "study.yaml").read_text())
+    app = yaml.safe_load((root / "config" / "study.yaml").read_text())
+    config = {**app, "exact_trip": {**app["exact_trip"], "yardstick": "planned"}}  # D-039
     vocab = load_vocabulary(root / "config" / "vocabulary.yaml")
     old = _ir16_history("07:17", "07:24", "07:36", "08:54")  # 12 min planned
     new = _ir16_history("07:19", "07:26", "07:36", "08:54")  # 10 min planned
@@ -273,6 +274,16 @@ def test_moved_check_keeps_each_days_delays():
     assert moved.plan_b is None and moved.tracks is None
     assert moved.feeder is not None and moved.feeder.n_days == 12
     assert "planned 10 min" in " ".join(e.sentence for e in moved.answer.explanations)
+    # D-045 (the app's setting): the moved days are judged again on the new anchors (P 10,
+    # T 6), so p_miss may change; the moved answer is faithful and the strict count moves too.
+    from urban_computing.assistant.trip_answer import verify_trip_answer
+
+    found_c = found.model_copy(update={"answer": trip_answer(q, old, days, vocab, app),
+                                       "strict_verdict": "safe", "strict_share": 0.0})  # fmt: skip
+    moved_c = planner._moved(found_c, new, arrivals, connections, vocab, app)
+    assert moved_c.answer is not None and verify_trip_answer(moved_c.answer, vocab, app) == []
+    assert moved_c.strict_missed == 0  # worst day: 12 - 4 - 2 = 6 min real change, not < T 6
+    assert moved_c.p_miss > found_c.answer.p_miss  # less spare above T: lost minutes weigh more
 
 
 def test_moved_check_without_a_verdict_stays_without_one():

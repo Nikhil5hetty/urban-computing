@@ -6,12 +6,15 @@ tables/h11_intervals.tex
 tables/h11_ablations.tex
 tables/h21_flips.tex
 tables/h21_buffers.tex
+tables/h21c_flips.tex
+tables/h21c_spare.tex
 tables/srq2_pairs.tex
 tables/baseline_pincay.tex
 figures/h21_buffer_flips.pdf
 # UC-095 slack grace (scripts/export_paper_numbers.py, plot_slack_grace.py)
 tables/slack_grace.tex
 figures/slack_grace.pdf
+# UC-110 report figures (scripts/plot_report_figures.py; *.pdf below covers them)
 # LaTeX build outputs
 *.aux
 *.bbl

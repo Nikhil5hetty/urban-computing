@@ -1,22 +1,18 @@
-% UC-072: Conclusion. Verdicts via macros only (I6, results.json).
+% Conclusion and future work. Verdicts via macros only (I6).
 \section{Conclusion}
 \label{sec:conclusion}
 
-We built a Swiss public-transport assistant whose answers are fuzzy linguistic summaries of
-open operational data. Its decision word and its explanation come from the same truth
-computation, so every sentence it shows can be recomputed, and the evaluation checks this
-for every answer (I4: \IfourStatus). On thirteen weeks of measured train arrivals across the
-Swiss network, with connections at three hubs, we tested whether
-such summaries still hold for a passenger's own trip (SRQ1: H1a \HoneaVerdict, H1b
-\HonebVerdict, H1c \HonecVerdict), whether the official crisp view and a view based on the
-passenger's margin give the same advice (SRQ2: H2a \HtwoaVerdict, H2b \HtwobVerdict), and
-whether a language model that phrases such answers stays truthful (SRQ3: H3a
-\HthreeaVerdict, H3b \HthreebVerdict, H3c \HthreecVerdict).
+We built a journey-planner feature that tells passengers whether their connection is
+reliable, and why, from fuzzy linguistic summaries of open Swiss train data. A network
+sentence hides some lines (H1.1 \HoneoneVerdict), the sentences about a passenger's own line are
+mostly backed by their data, except those with \emph{about half} (H1.2 \HonetwoVerdict), and
+judging the change instead of the train
+changes \TrainViewFlipPct{} of the verdicts. Explainability and verifiability are here the same property:
+the passenger does not have to trust a description of how the verdict was made, because the
+sentence they read is the computation.
 
-The broader lesson is that explainability and verifiability can be the same property. When
-the explanation is the model, the citizen does not have to trust a description of how a
-decision was made: they can see the sentence, how true it is and how many trains it rests
-on. Three directions follow from the limitations: planned connections published as open
-data would replace our reconstruction, a user study would test whether citizens read
-graded truth as intended, and a richer vocabulary would close the gaps where the assistant
-currently falls back to a measured share.
+Future work follows from the limitations and the user feedback: published planned
+connections and more stations, measured walking times between platforms in place of the
+soft edge, passenger counts as weights, and showing the evidence behind each word. A further
+direction, left out of this report, is to let a language model phrase the answers and to
+check its quantified claims with the same truth computation.

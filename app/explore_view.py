@@ -5,7 +5,7 @@ Official punctuality is published for the whole network, regions and months. Her
 passenger chooses any of line, station, time band and days, alone or combined (16 patterns;
 the line and station lists narrow each other). For each step of the narrowing trail the view
 shows the official-style crisp share (arrivals under 3 min late) next to our fuzzy sentence
-for *on time*, shown only if it passes the H1.1 evidence check; for the full choice all four
+for *on time*, shown only if it passes the H1.2 evidence check; for the full choice all four
 arrival-delay words. A map (Hudec et al. 2022 put quantified sentences on maps) colours
 every station by the *on time* word that holds there for the rest of the choice; clicking a
 station sets it. A chosen line, and every line between two stations, is drawn as a route
@@ -626,7 +626,7 @@ def _footer(data) -> None:
         f"{period.get('start', '')} – {period.get('end', '')}; station coordinates from the "
         f"service-point list. Crisp share: under "
         f"{data.config['crisp_baseline']['punctual_threshold_minutes']:g} min late, as the "
-        f"official rule. Words and checks as in the study (H1.1). How the words work: "
+        f"official rule. Words and evidence check as in the study. How the words work: "
         f"[Fuzzy words](?view=words)."
     )
 

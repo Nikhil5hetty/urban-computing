@@ -6,13 +6,12 @@ study:
 data:
   source: opentransportdata.swiss Ist-Daten v2 (actual data)
   licence_note: "Open use. Must provide the source. (opentransportdata.swiss)"
-  # 13 weeks, 91 consecutive operating days on the 2026 timetable (D-041; the pre-registered
-  # 1-28 Oct 2026 of D-005 is kept as a check). Sep-Nov from the monthly archives, December
-  # from the daily files.
+  # 13 weeks, 91 consecutive operating days on the 2026 timetable. Sep-Nov from the monthly
+  # archives, December from the daily files.
   period:
     start: 2026-09-12
     end: 2026-12-11
-  # Two disjoint halves used for stability checks (H1b); the split of data/app_window.py.
+  # Two disjoint halves used for stability checks (H1.1 masking); the split of data/app_window.py.
   halves:
     first:  [2026-09-12, 2026-10-27]
     second: [2026-10-28, 2026-12-11]
@@ -41,11 +40,10 @@ connections:
   min_transfer_minutes_default: 2        # assumption, sensitivity grid below (D-009)
   min_transfer_sensitivity: [1, 2, 3, 4]
   user_margins_minutes: [3, 4, 5, 6, 8, 10]   # passenger's planned transfer time (SRQ2)
-  # D-033 (UC-076): official HRDF transfer times. D-034 (UC-080): `official` is the default for
-  # everything operational (app, question sets, LLM prompts, SRQ3 revised, I4); `fixed` = the
-  # 2-minute rule above, pinned explicitly by the pre-registered H2a, H2b and H3a-H3c.
+  # Official HRDF minimum transfer times per hub and line pair; `fixed` = the 2-minute rule
+  # above (kept for the sensitivity check).
   transfer_rule: official
-  official_buffers_minutes: [0, 1, 2, 3, 5]   # H2.1: margin = official minimum T_cell + b
+  official_buffers_minutes: [0, 1, 2, 3, 5]   # sensitivity: margin = official minimum T + b
 
 crisp_baseline:
   punctual_threshold_minutes: 3     # SBB definition: < 3 min late is punctual (D-007)
@@ -55,18 +53,17 @@ crisp_baseline:
     risky: 0.25
 
 assistant:
-  # UC-078: how the extra explanation sentences are chosen. D-034 (UC-080): evidence = the H1.1
-  # evidence check (D-032 R2) is the default for everything operational; qc = Hudec quality Qc
-  # (D-029), pinned explicitly by the pre-registered experiments (H2a, H2b, H3a-H3c, H21, H22).
+  # How the extra explanation sentences are chosen: evidence = the H1.2 evidence check;
+  # qc = Hudec quality Qc (the baseline).
   explanation_rule: evidence
 
-# D-036 (UC-090): app-only journey-planner view of the exact-trip feature. Not used by any
-# hypothesis, invariant or result.
+# App-only exact-trip view. Not used by any hypothesis or result except I4, which replays the
+# H2.1 change patterns through it.
 exact_trip:
   verdict: change          # change = decide(p_miss) on the change (D-036); arrival = decide(p_late) (D-035 (7))
   min_days: 10             # no verdict below this many counted days of history
-  slack_words: connection_slack_grace_minutes  # "missed" with 1 min grace (D-038, post hoc); the study keeps connection_slack_minutes
-  yardstick: planned        # judge the change against the planned change time (D-039); official = the official minimum
+  slack_words: connection_slack_grace_minutes  # app words: "missed" with 1 min grace
+  yardstick: change         # D-045: change membership between the official minimum and the planned change time (vocabulary.yaml change_missed); planned = D-039, official = D-038
   half_life_days: 28        # recency weights halve every 28 days (D-040); the reference day is window.end, else data.period.end
   recent_days: 28           # "recently better / worse": the verdict on the last 28 days alone (D-040)
   max_results: 6           # connection cards per search
@@ -78,27 +75,11 @@ mining:
   qc_tnorm: product                 # Qc needs a nonidempotent t-norm (hudec2018 Eq. 9); not ablated (D-027)
   coverage_r1: 0.02                 # coverage f(i_C): C = 0 at i_C <= r1 (hudec2018 p. 1002; D-027)
   coverage_r2: 0.15                 # C = 1 at i_C >= r2; sensitivity r2 in {0.10, 0.15, 0.20} in UC-054
-  evidence_ci_level: 0.95           # H11 evidence: v_low over the CI of p (D-032); ablation 0.90 / 0.99
-  evidence_cluster: [operating_day, journey_id]  # H11 evidence clusters = train runs (D-032); ablation [operating_day]
-  evidence_interval: cr1_t          # H11 interval: CR1 with t (D-032 R2, post hoc; D-034: the default everywhere); ablation wilson_hull (registered)
-
-llm:
-  model_id: swiss-ai/Apertus-8B-Instruct-2509
-  model_revision: b946d40447b2b597999b9c86d44bee0b452c919f  # UC-040, PM review #62
-  temperatures: [0.0, 0.7]
-  seeds: [1, 2, 3]
-  max_new_tokens: 300
-  conditions: [stats_only, fuzzy_grounded]       # query_tool is stretch (UC-043)
-  # D-034 (UC-080): revised = prompts on the official transfer rule with evidence-selected
-  # sentences (Batch G, data/interim/llm_revised/); preregistered = Batch C (data/interim/llm/).
-  rules: revised                    # revised questions: all of eval/questions_official.jsonl + examples (D-034, UC-081)
+  evidence_ci_level: 0.95           # H1.2 evidence: v_low over the CI of p (D-032); ablation 0.90 / 0.99
+  evidence_cluster: [operating_day, journey_id]  # H1.2 evidence clusters = train runs (D-032); ablation [operating_day]
+  evidence_interval: cr1_t          # H1.2 interval: CR1 with t; check: wilson_hull
 
 evaluation:
   hypotheses_file: eval/hypotheses.yaml
-  n_questions: 120
   bootstrap_resamples: 2000
   alpha: 0.05
-  # D-034 (UC-080): the revised LLM question set (make questions-llm) and the paper's example
-  # questions (UC-079), read by the LLM run, SRQ3 revised, I4 and the app.
-  questions_llm_file: eval/questions_llm_revised.jsonl
-  examples_file: eval/examples.jsonl

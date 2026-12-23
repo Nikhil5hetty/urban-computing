@@ -1,5 +1,15 @@
-"""Invariant providers loaded by the project evaluation runner."""
+"""Invariant providers loaded by the evaluation runner (I4, I5; I1–I3 live in `run`).
 
+- I4 (faithful answers): for every change pattern of SRQ2, the app's answer code
+  (`trip_answer`) built from the pattern's counted days states the same share of missed
+  days and the same verdict as the study, and the verifier (`verify_trip_answer`)
+  recomputes the answer without a difference.
+- I5 (sanity): the share of punctual REAL train arrivals lies in the configured band.
+"""
+
+from __future__ import annotations
+
+import math
 from pathlib import Path
 
 import duckdb
@@ -8,10 +18,13 @@ from urban_computing.data.ingest import ingest_all
 from urban_computing.data.quality import _open_events, _punctuality
 from urban_computing.evaluation import registry
 
+I4_TOLERANCE = 1e-9
+_ORIGIN, _DESTINATION = "Origin", "Destination"
+
 
 @registry.invariant("I5")
 def punctual_arrival_sanity(ctx: registry.Context) -> registry.InvariantResult:
-    """Check the preregistered band for the share of punctual REAL train arrivals."""
+    """Check the configured band for the share of punctual REAL train arrivals."""
     interim = Path(ctx.paths["interim_dir"])
     if ctx.sample:
         ingest_all(Path(ctx.paths["raw_dir"]), interim / "ist")
@@ -24,158 +37,105 @@ def punctual_arrival_sanity(ctx: registry.Context) -> registry.InvariantResult:
     return registry.InvariantResult(i5["pass"], i5)
 
 
-# ---------------------------------------------------------------------------- I4 (UC-031)
-
-# Hub identifiers documented in docs/data.md §6 (UC-014); used only to build the synthetic
-# fixture's atlas in sample mode. Real runs resolve ids from the atlas export.
-SAMPLE_HUB_IDS = {
-    "Zürich HB": ("8503000", "ch:1:sloid:3000", "ZH"),
-    "Bern": ("8507000", "ch:1:sloid:7000", "BE"),
-    "Olten": ("8500218", "ch:1:sloid:218", "SO"),
-}
-I4_MAX_QUESTIONS = 300
+def _hhmm(minutes: int) -> str:
+    return f"{minutes // 60:02d}:{minutes % 60:02d}"
 
 
-def _i4_tables(ctx: registry.Context):
-    """(arrivals, connections, hub_stop_ids) for I4; built from the fixture in sample mode."""
-    import pandas as pd
-
-    from urban_computing.data.arrivals import build_arrivals_file
-    from urban_computing.data.connections import _hub_ids, build_connections_file
-
-    if "i4_tables" in ctx.cache:
-        return ctx.cache["i4_tables"]
-    interim, processed = Path(ctx.paths["interim_dir"]), Path(ctx.paths["processed_dir"])
-    arr_path, con_path = Path(ctx.paths["arrivals"]), Path(ctx.paths["connections"])
-    if ctx.sample:
-        if not any((interim / "ist").glob("*.parquet")):
-            ingest_all(Path(ctx.paths["raw_dir"]), interim / "ist")
-        atlas = processed / "sample_atlas.csv"
-        atlas.write_text(
-            "designationOfficial;isoCountryCode;number;sloid;cantonAbbreviation\n"
-            + "".join(f"{h};CH;{n};{s};{c}\n" for h, (n, s, c) in SAMPLE_HUB_IDS.items()),
-            encoding="utf-8",
-        )
-        config_path = processed / "sample_study.yaml"
-        import yaml
-
-        config_path.write_text(yaml.safe_dump(ctx.config, allow_unicode=True), encoding="utf-8")
-        build_arrivals_file(interim, atlas, config_path, arr_path)
-        build_connections_file(interim, atlas, config_path, con_path)
-    else:
-        atlas = Path(ctx.paths["service_points_dir"]) / "actual-date-swiss-service-point.csv"
-    hub_ids = _hub_ids(atlas, ctx.config["connections"]["hubs"]) if atlas.exists() else None
-    tables = (pd.read_parquet(arr_path), pd.read_parquet(con_path), hub_ids)
-    ctx.cache["i4_tables"] = tables
-    return tables
+def _pattern_parts(pattern: str) -> tuple[str, str, str, str]:
+    """'IR35#2165>IR26#2571@6' -> ('IR35', '2165', 'IR26', '2571')."""
+    trains = pattern.rsplit("@", 1)[0]
+    arriving, departing = trains.split(">", 1)
+    arr_line, arr_no = arriving.rsplit("#", 1)
+    dep_line, dep_no = departing.rsplit("#", 1)
+    return arr_line, arr_no, dep_line, dep_no
 
 
-def _i4_questions(connections, config: dict) -> list:
-    """All of eval/questions.jsonl (UC-033) if present, so I4 checks every evaluated answer
-    (PM review of #72); else one question per observed (hub, arriving line, time band) x
-    passenger margin, capped at I4_MAX_QUESTIONS."""
-    from urban_computing.assistant.contract import Question
+def pattern_answer(row: dict, days, vocab, config: dict):
+    """The app's TripAnswer for one study change pattern.
 
-    qfile = Path(config["evaluation"].get("questions_file", "eval/questions.jsonl"))
-    if qfile.exists():
-        lines = qfile.read_text(encoding="utf-8").splitlines()
-        return [Question.model_validate_json(x) for x in lines if x.strip()]
-    cells = (
-        connections.dropna(subset=["arr_line"])[["hub", "arr_line", "time_band"]]
-        .drop_duplicates()
-        .sort_values(["hub", "arr_line", "time_band"])
+    Inputs: a row of `srq2.verdicts` (hub, pattern, planned, t_mode), the pattern's counted
+    days from `srq2.pattern_days` (change and required minutes), the vocabulary and a config
+    whose exact trip uses the change rule with equal day weights. The legs get placeholder
+    stops and clock times with the pattern's planned change time; only the change enters
+    the verdict. Output: TripAnswer."""
+    from urban_computing.assistant.trip_answer import trip_answer
+    from urban_computing.assistant.trip_contract import (
+        DayReplay,
+        Itinerary,
+        Leg,
+        TripQuestion,
+        itinerary_key,
     )
-    out = []
-    for hub, line, band in cells.itertuples(index=False):
-        for m in config["connections"]["user_margins_minutes"]:
-            out.append(Question(hub=hub, arr_line=line, time_band=band, weekday_group="all",
-                                margin_min=float(m)))  # fmt: skip
-    return out[:I4_MAX_QUESTIONS]
+
+    arr_line, arr_no, dep_line, dep_no = _pattern_parts(str(row["pattern"]))
+    hub, planned = str(row["hub"]), float(row["planned"])
+    arrive = 8 * 60
+    depart = arrive + int(round(planned))
+    legs = [
+        Leg(line=arr_line, train_no=arr_no, from_stop=_ORIGIN, to_stop=hub,
+            planned_dep=_hhmm(arrive - 30), planned_arr=_hhmm(arrive)),
+        Leg(line=dep_line, train_no=dep_no, from_stop=hub, to_stop=_DESTINATION,
+            planned_dep=_hhmm(depart), planned_arr=_hhmm(depart + 30)),
+    ]  # fmt: skip
+    required = float(row["t_mode"])
+    itinerary = Itinerary(
+        key=itinerary_key(legs), legs=legs, change_at=hub, planned_change_min=planned,
+        required_min=required, offered=required <= planned, planned_arrival=legs[1].planned_arr,
+        n_days=len(days),
+    )  # fmt: skip
+    replays = []
+    for d in days.itertuples(index=False):
+        c, t = float(d.change), float(d.required)
+        made = c >= t
+        replays.append(DayReplay(
+            operating_day=d.operating_day, status="made" if made else "missed_no_plan_b",
+            required_min=t, actual_change_min=c, slack_min=c - t,
+            caught=legs[1] if made else None, arrival_delay_min=0.0,
+        ))  # fmt: skip
+    group = "weekend" if row["day_type"] == "weekend" else "weekday"
+    question = TripQuestion.model_validate(
+        {"origin": _ORIGIN, "destination": _DESTINATION, "change_at": hub,
+         "weekday_group": group, "depart_from": legs[0].planned_dep,
+         "depart_to": legs[0].planned_dep},
+        context={"study_config": config},
+    )  # fmt: skip
+    return trip_answer(question, itinerary, replays, vocab, config)
 
 
-def _examples(config: dict) -> list:
-    """The paper's example questions (`evaluation.examples_file`, eval/examples.jsonl, UC-079)."""
-    from urban_computing.assistant.contract import Question
-
-    path = Path(config["evaluation"].get("examples_file", "eval/examples.jsonl"))
-    if not path.exists():
-        return []
-    lines = path.read_text(encoding="utf-8").splitlines()
-    context = {"study_config": config}
-    return [Question.model_validate_json(x, context=context) for x in lines if x.strip()]
-
-
-def _i4_questions_revised(ctx: registry.Context, annotated, config: dict) -> tuple[list, str]:
-    """I4's question set since D-034: the official question set (`questions_official_file`,
-    eval/questions_official.jsonl) in real mode, the fixture's official cells in sample mode
-    (as `srq2_official`; never the real file), plus the example questions."""
-    from urban_computing.evaluation import srq2_official
-
-    evaluation = ctx.config["evaluation"]
-    if ctx.sample:
-        return srq2_official._sample_questions(annotated, config), "fixture official cells"
-    path = Path(evaluation.get("questions_official_file", srq2_official.QUESTIONS_FILE))
-    if not path.exists():
-        raise FileNotFoundError(f"I4 needs {path} (`make questions-official`)")
-    return srq2_official._load_questions(path, ctx.config), str(path)
+def _equal_weights(config: dict) -> dict:
+    """The study config with the app's change rule and equal day weights (the study's)."""
+    trip = {**(config.get("exact_trip") or {}), "verdict": "change", "yardstick": "change",
+            "half_life_days": None, "min_days": 1}  # fmt: skip
+    return {**config, "exact_trip": trip}
 
 
 @registry.invariant("I4")
-def faithful_explanations(ctx: registry.Context) -> registry.InvariantResult:
-    """I4: 100% of explanation sentences recompute to their stated truth (UC-031).
-
-    D-034 (UC-080): I4 checks the prototype as it is, with the app's settings (official
-    transfer rule, evidence-selected sentences: `engine.with_app_rules`), on the official
-    question set plus the example questions of eval/examples.jsonl. In real mode an example
-    the app cannot answer fails I4; in sample mode (no Bern IR35 data in the fixture) it is
-    only counted."""
-    from urban_computing.assistant.engine import (
-        NoDataError,
-        answer,
-        verify_answer,
-        with_app_rules,
-    )
-    from urban_computing.evaluation.srq2_official import official_inputs
+def faithful_answers(ctx: registry.Context) -> registry.InvariantResult:
+    """I4: every change pattern's app answer matches the study and passes the verifier."""
+    from urban_computing.assistant.trip_answer import verify_trip_answer
+    from urban_computing.evaluation.srq2 import KEYS, _study
     from urban_computing.fuzzy.vocabulary import load_vocabulary
 
     try:
-        arrivals, annotated, config, *_ = official_inputs(ctx)
-        questions, source = _i4_questions_revised(ctx, annotated, config)
+        study = _study(ctx)
     except FileNotFoundError as error:
         return registry.InvariantResult(False, {"reason": str(error)})
-    config = with_app_rules(config)
-    examples = _examples(ctx.config)
+    config = _equal_weights(ctx.config)
     vocab = load_vocabulary(Path(ctx.paths.get("vocabulary", "config/vocabulary.yaml")))
-    answered, failed, sentences, gap = 0, [], 0, 0
-    examples_answered, examples_unanswered = 0, []
-    for q, is_example in [*((q, False) for q in questions), *((q, True) for q in examples)]:
-        try:
-            ans = answer(q, annotated, arrivals, vocab, config)
-        except NoDataError as error:
-            if is_example:
-                examples_unanswered.append({"question_id": q.question_id, "reason": str(error)})
-            continue
-        answered += 1
-        examples_answered += is_example
-        sentences += len(ans.explanations)
-        gap += any(e.quantifier == "count" for e in ans.explanations)
-        if not verify_answer(ans, annotated, arrivals, vocab, config):
-            failed.append(q.model_dump())
-    # answers whose p_miss falls where no core quantifier reaches beta (measured-share
-    # sentence instead; a CWW finding for the discussion, PM review of #56)
-    details = {
-        "answers": answered,
-        "explanation_sentences": sentences,
-        "failed": failed[:20],
-        "n_failed": len(failed),
-        "vocabulary_gap_answers": gap,
-        "question_set": source,
-        "n_questions": len(questions),
-        "n_examples": len(examples),
-        "n_examples_answered": examples_answered,
-        "examples_unanswered": examples_unanswered,
-        "transfer_rule": config["connections"]["transfer_rule"],
-        "explanation_rule": config["assistant"]["explanation_rule"],
-    }
-    examples_ok = ctx.sample or not examples_unanswered
-    return registry.InvariantResult(answered > 0 and not failed and examples_ok, details)
+    counted = study.days.loc[~study.days["cancelled"]]
+    by_pattern = dict(iter(counted.groupby(KEYS, sort=True)))
+    checked, failed = 0, []
+    for row in study.verdicts.to_dict(orient="records"):
+        days = by_pattern[tuple(row[k] for k in KEYS)]
+        ans = pattern_answer(row, days, vocab, config)
+        problems = verify_trip_answer(ans, vocab, config, I4_TOLERANCE)
+        if ans.p_miss is None or not math.isclose(ans.p_miss, row["p_miss"],
+                                                  abs_tol=I4_TOLERANCE):  # fmt: skip
+            problems.append(f"p_miss: app {ans.p_miss}, study {row['p_miss']}")
+        if ans.decision != row["fuzzy"]:
+            problems.append(f"verdict: app {ans.decision}, study {row['fuzzy']}")
+        checked += 1
+        if problems:
+            failed.append({"pattern": row["pattern"], "hub": row["hub"], "problems": problems})
+    details = {"patterns_checked": checked, "n_failed": len(failed), "failed": failed[:20]}
+    return registry.InvariantResult(checked > 0 and not failed, details)

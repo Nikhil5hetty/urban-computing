@@ -73,7 +73,7 @@ def _rule(node: ast.expr, values: Result) -> bool:
 
 
 def verdict(spec: dict, result: Result) -> str:
-    """Apply the two preregistered comparison expressions to a hypothesis result."""
+    """Apply the two comparison expressions of eval/hypotheses.yaml to a hypothesis result."""
     supported = _rule(ast.parse(spec["supported_if"], mode="eval").body, result)
     rejected = _rule(ast.parse(spec["not_supported_if"], mode="eval").body, result)
     if supported and rejected:

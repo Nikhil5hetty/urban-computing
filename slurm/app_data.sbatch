@@ -1,5 +1,5 @@
 #!/bin/bash
-# Real-data batch J1 (docs/REALDATA_RUNS.md; UC-099, D-040): the Exact trip's 13-week data
+# Prototype only (docs/INSTALL.md): the Exact trip's 13-week data
 # window under data/app/ (download, ingest, arrivals, connections, HRDF hub trips and tracks).
 # One fat node: days are ingested and turned into arrivals in parallel processes
 # (WORKERS = SLURM_CPUS_PER_TASK); connections run in DuckDB on all cores; the download

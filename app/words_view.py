@@ -44,6 +44,8 @@ WORD_TEXT = {"about_half": "about half", "on_time": "on time", "slightly_late": 
              "very_late": "very late", "at_risk": "at risk", "late_for_my_transfer":
              "late for my transfer"}  # fmt: skip
 EXAMPLE_MARGIN_MIN = 4.0  # the margin of the "late for my transfer" example chart (minutes)
+# (planned P, official T): Olten, Bern, Zürich HB
+CHANGE_EXAMPLES = ((6.0, 5.0), (12.0, 6.0), (9.0, 7.0))
 POINTS = 601
 
 INTRO = (
@@ -60,7 +62,7 @@ TRUTH_RULE = (
 )
 VERDICT_RULE = (
     "**How the verdict is picked.** p_miss is the fuzzy share of the counted days that count "
-    "as missed (μ_missed of the change slack, with the grace shown under S). The verdict is "
+    "as missed (μ_missed at the change, the word shown under S). The verdict is "
     "the word below "
     "with the highest membership at p_miss; a tie goes to the more cautious word. The "
     "crossovers (membership 0.5) lie at 7.5 % and 25 %."
@@ -156,12 +158,14 @@ def panels(vocab: Vocabulary, config: dict) -> list[dict]:
         "minimum transfer time",
         "x": slack, "x_label": "slack (minutes)", "unit": "min",
         "curves": _curves(vocab.summarizers["connection_slack_minutes"], slack, "min"),
-        "note": "The study's pre-registered words: fully missed from 0.5 min short of the "
+        "note": "Slack words without grace: fully missed from 0.5 min short of the "
         "official minimum, partly between 0.5 and 0 min short.", "extra": False,
     })  # fmt: skip
+    if yardstick(config) == "change":
+        out.append(change_panel(vocab))
     if GRACE_SLACK in vocab.summarizers:
         grace, full = grace_of(vocab.summarizers[GRACE_SLACK]["missed"])
-        used = slack_words(config) == GRACE_SLACK
+        used = slack_words(config) == GRACE_SLACK and yardstick(config) != "change"
         wide = np.linspace(-5.0, 5.0, 1001)  # the full "missed" shoulder (fully true from -3)
         out.append({
             "group": "S", "key": "s_slack_grace",
@@ -222,6 +226,37 @@ def panels(vocab: Vocabulary, config: dict) -> list[dict]:
         "curves": verdict, "note": VERDICT_RULE, "extra": False,
     })  # fmt: skip
     return out
+
+
+def change_panel(vocab: Vocabulary) -> dict:
+    """D-045: the Exact trip's 'missed' at a change, over the actual change time c, for the
+    official minimums of the example connections CHANGE_EXAMPLES (planned P, official
+    minimum T; P is not part of the rule). One curve per distinct T:
+    `Vocabulary.change_missed(c, T)`; breaks = [T - w, T, T + w]."""
+    cm = vocab.change_missed
+    w = float(cm.width_min)
+    x = np.linspace(0.0, 14.0, 1401)
+    curves = []
+    for official in sorted({float(t) for _, t in CHANGE_EXAMPLES}):
+        curves.append({
+            "word": "missed", "label": f"official minimum {official:g}",
+            "y": np.asarray(cm(x, official)),
+            "breaks": [official - w, official, official + w],
+            "text": (f"1 up to {official - w:g} min, 0.5 at {official:g} min, 0 from "
+                     f"{official + w:g} min"),
+        })  # fmt: skip
+    return {
+        "group": "S", "key": "s_change",
+        "title": "S · Missed at a change (used by the Exact trip)",
+        "question": "the real change time c (actual departure − actual arrival) judged "
+        "against the official minimum T, with a soft edge (D-045)",
+        "x": x, "x_label": "real change time c (minutes)", "unit": "min", "curves": curves,
+        "note": f"The official rule says missed iff c < T. Here the edge is soft: fully missed "
+        f"from {w:g} min under the official minimum, half at exactly T, not missed from {w:g} "
+        f"min above it, linear in between. The planned change time is not part of the rule. "
+        "The strict view counts a day as missed iff c < T.",
+        "extra": False,
+    }  # fmt: skip
 
 
 def verdict_at(config: dict, p_miss: float) -> list[tuple[str, float]]:

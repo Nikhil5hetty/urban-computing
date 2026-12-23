@@ -89,22 +89,6 @@ INTERFACE = {
         "truth_badge": ["truth"],
         "answer_view_model": ["ans"],
     },
-    "urban_computing.llm.prompts": {"render_prompt": ["condition", "question", "stats", "answer"]},
-    "urban_computing.llm.runner": {
-        # `rules` (preregistered | revised) added by UC-080 under decision D-034
-        "run": [
-            "questions_path",
-            "condition",
-            "model_id",
-            "temperature",
-            "seed",
-            "out_dir",
-            "mock",
-            "rules",
-        ]
-    },  # fmt: skip
-    "urban_computing.llm.parser": {"parse_output": ["question_id", "raw", "lexicon"]},
-    "urban_computing.llm.checkers": {"check": ["claim", "values", "vocab", "config"]},
     "urban_computing.evaluation.stats": {
         "wilson_ci": ["successes", "n", "alpha"],
         "mcnemar": ["b", "c"],
@@ -114,10 +98,6 @@ INTERFACE = {
         "bootstrap_ci": ["values", "stat", "n_resamples", "seed", "alpha"],
     },
     "urban_computing.evaluation.segments": {"restriction_masks": ["arrivals", "families", "min_n"]},
-    "urban_computing.evaluation.questions": {
-        "make_questions": ["connections", "config", "seed"],
-        "write_questions": ["questions", "path"],
-    },
     "urban_computing.evaluation.registry": {
         "experiment": ["hypothesis_id"],
         "invariant": ["invariant_id"],
@@ -139,7 +119,6 @@ def test_module_exposes_frozen_signatures(module_name):
 def test_contract_models_fields():
     from urban_computing.assistant.contract import Answer, Explanation, Question
     from urban_computing.fuzzy.miner import SummaryRecord
-    from urban_computing.llm.parser import Claim
 
     assert {"hub", "time_band", "weekday_group", "margin_min"} <= set(Question.model_fields)
     assert {"sentence", "quantifier", "summarizer", "truth", "n"} <= set(Explanation.model_fields)
@@ -150,13 +129,12 @@ def test_contract_models_fields():
     official = {"below_official_minimum", "official_min_transfer_min", "official_min_label"}
     assert official <= set(Answer.model_fields)
     assert {Answer.model_fields[k].default for k in official} == {False, None}
-    # UC-078 (D-032 R2): explanation rule and per-sentence H1.1 evidence; defaults = qc / None.
+    # UC-078 (D-032 R2): explanation rule and per-sentence H1.2 evidence; defaults = qc / None.
     assert Answer.model_fields["explanation_rule"].default == "qc"
     assert Explanation.model_fields["evidence"].default is None
     from urban_computing.assistant.contract import Evidence
 
     assert {"interval", "level", "lo", "hi", "v_low", "n_clusters"} <= set(Evidence.model_fields)
-    assert {"question_id", "slot", "quantifier", "summarizer", "status"} <= set(Claim.model_fields)
     assert {"truth", "coverage", "quality", "sentence", "n"} <= set(
         SummaryRecord.__dataclass_fields__
     )
