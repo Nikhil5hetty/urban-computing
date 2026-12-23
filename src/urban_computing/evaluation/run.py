@@ -3,12 +3,10 @@
 from __future__ import annotations
 
 import argparse
-import ast
 import csv
 import hashlib
 import json
 import math
-import operator
 import platform
 import subprocess
 from dataclasses import asdict
@@ -24,63 +22,10 @@ import yaml
 from urban_computing.evaluation import registry
 from urban_computing.evaluation.registry import Context, InvariantResult, Result
 
-_COMPARISONS = {
-    ast.Lt: operator.lt,
-    ast.LtE: operator.le,
-    ast.Gt: operator.gt,
-    ast.GtE: operator.ge,
-    ast.Eq: operator.eq,
-    ast.NotEq: operator.ne,
-}
 _FIELDS = ("point", "ci_low", "ci_high", "p", "value")
 _INVARIANT_MODULE = "urban_computing.evaluation.invariants"
 _SAMPLE_INVARIANTS = ("I1", "I2", "I4", "I5")
 _REAL_INVARIANTS = ("I1", "I2", "I3", "I4", "I5")
-
-
-def _operand(node: ast.expr, values: Result) -> float | None:
-    if isinstance(node, ast.Name) and node.id in _FIELDS:
-        return getattr(values, node.id)
-    sign = 1
-    if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.USub, ast.UAdd)):
-        sign = -1 if isinstance(node.op, ast.USub) else 1
-        node = node.operand
-    if isinstance(node, ast.Constant) and type(node.value) in (int, float):
-        return sign * node.value
-    raise ValueError(f"Unsupported verdict operand {ast.unparse(node)!r}")
-
-
-def _rule(node: ast.expr, values: Result) -> bool:
-    if isinstance(node, ast.BoolOp):
-        matches = [_rule(child, values) for child in node.values]
-        return all(matches) if isinstance(node.op, ast.And) else any(matches)
-    if isinstance(node, ast.Compare):
-        operands = [_operand(child, values) for child in (node.left, *node.comparators)]
-        matches = []
-        for op, left, right in zip(node.ops, operands[:-1], operands[1:], strict=True):
-            compare = _COMPARISONS.get(type(op))
-            if compare is None:
-                raise ValueError(f"Unsupported verdict comparison {type(op).__name__}")
-            matches.append(
-                left is not None
-                and right is not None
-                and math.isfinite(left)
-                and math.isfinite(right)
-                and compare(left, right)
-            )
-        return all(matches)
-    raise ValueError(f"Unsupported verdict expression {ast.unparse(node)!r}")
-
-
-def verdict(spec: dict, result: Result) -> str:
-    """Apply the two comparison expressions of eval/hypotheses.yaml to a hypothesis result."""
-    supported = _rule(ast.parse(spec["supported_if"], mode="eval").body, result)
-    rejected = _rule(ast.parse(spec["not_supported_if"], mode="eval").body, result)
-    if supported and rejected:
-        raise ValueError(f"Conflicting verdict rules for {spec['id']}")
-    if supported:
-        return "supported"
-    return "not_supported" if rejected else "inconclusive"
 
 
 def _modules(only: str | None) -> set[str]:
@@ -235,8 +180,8 @@ def _evaluate(ctx: Context, specs: dict, only: str | None, out: Path) -> tuple[d
             outcome = "not_run"
             result = Result()
         else:
-            outcome = "blocked_by_invariant" if failures or missing else verdict(spec, result)
-        hypotheses[key] = {**asdict(result), "verdict": outcome}
+            outcome = "blocked_by_invariant" if failures or missing else "reported"
+        hypotheses[key] = {**asdict(result), "status": outcome}
 
     tables = {}
     for _, fn in sorted(registry.TABLES.items()):
@@ -255,7 +200,7 @@ def _evaluate(ctx: Context, specs: dict, only: str | None, out: Path) -> tuple[d
     if missing:
         lines.extend(["", f"## Required invariants not run: {', '.join(missing)}"])
     if failures or missing:
-        lines.append("\nHypothesis verdicts are blocked.")
+        lines.append("\nHypothesis results are withheld.")
     lines.extend(["", "## Invariants", ""])
     lines.extend(f"- {key} {status}" for key, status in invariants.items())
     if ctx.sample:
@@ -271,7 +216,7 @@ def _evaluate(ctx: Context, specs: dict, only: str | None, out: Path) -> tuple[d
             if result[field] is not None and math.isfinite(result[field])
         )
         suffix = f" ({metrics})" if metrics else ""
-        lines.append(f"- {key} {result['verdict']}{suffix}")
+        lines.append(f"- {key} {result['status']}{suffix}")
     results = {
         "hypotheses": hypotheses,
         "invariants": invariants,

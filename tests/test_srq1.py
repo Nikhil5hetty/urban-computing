@@ -10,12 +10,8 @@ import yaml
 from tests import factories
 from urban_computing.evaluation import srq1
 from urban_computing.evaluation.registry import Context
-from urban_computing.evaluation.run import verdict
 
 ROOT = Path(__file__).resolve().parents[1]
-SPECS = {
-    h["id"]: h for h in yaml.safe_load((ROOT / "eval/hypotheses.yaml").read_text())["hypotheses"]
-}
 
 
 def _config():
@@ -64,7 +60,6 @@ def test_h11_counts_cases_stable_in_both_halves_with_sentence_pairs(masking_ctx)
     # same rows form operator=BLS, line=S23 and canton=BE: 3 restrictions x 2 summarizers.
     result = srq1.h11(masking_ctx)
     assert result.value == 6
-    assert verdict(SPECS["H11"], result) == "supported"
     assert result.details["n_compared"] >= result.value  # denominator: all compared pairs
     assert result.details["by_family"] == {"operator": 2, "line": 2, "canton": 2}
     cases = {(c["restriction"], c["summarizer"]): c for c in result.details["examples"]}
@@ -92,7 +87,6 @@ def test_h11_needs_the_case_in_both_halves(monkeypatch):
     monkeypatch.setattr(srq1, "study_tables", lambda ctx: (arrivals, None, None))
     result = srq1.h11(_ctx())
     assert result.value == 0
-    assert verdict(SPECS["H11"], result) == "not_supported"
 
 
 def test_masking_table_lists_every_case(masking_ctx):

@@ -6,9 +6,10 @@ We followed design science research \citep{hevner2004}: the artifact, a journey-
 feature, is built to address the problem of Section~\ref{sec:intro} and is then evaluated.
 Its development follows the three stages of \citet{pincay2021}, data selection and
 aggregation, linguistic summaries mining, and visualisation of results, with one stage added
-for the decision (Figure~\ref{fig:stages}). Read as a Perceptual Computer
-\citep{mendel2010}, the term sets are the encoder, the truth computation is the CWW engine,
-and the verdict with its reason is the decoder.
+for the decision (Figure~\ref{fig:stages}). The design is structured after the Perceptual
+Computer \citep{mendel2010}: the term sets play the encoder, the truth computation the CWW
+engine, and the verdict with its reason the decoder. Unlike there, our words are type-1 sets
+chosen by us, not elicited from users, and the decoder picks the word of highest membership.
 
 \begin{figure}[t]
   \centering
@@ -54,8 +55,9 @@ train whose planned change time $P$ lies between the official minimum transfer t
 the pair and fifteen minutes. $T$ is taken from the official timetable (HRDF), by train pair
 where the timetable defines one and by station otherwise, so only changes the timetable
 offers are kept. A \emph{change pattern} is the same arriving and departing train at the same
-planned times, on weekdays or at weekends, observed on at least ten counted days. Each
-counted day gives the actual change time $c$, the actual departure minus the actual
+planned times, with weekdays and weekends kept apart (all weekdays pooled), observed on at
+least ten \emph{counted days}, the days on which both trains ran and have measured times.
+Each counted day gives the actual change time $c$, the actual departure minus the actual
 arrival.
 
 \subsection{Linguistic Summaries Mining}
@@ -88,14 +90,14 @@ trains, and one train run contributes many arrivals that are not independent. We
 keep a sentence only if it is valid over the whole \CILevel{} confidence interval of $p$:
 with the arrivals clustered by train run (operating day and journey), a cluster-robust
 standard error with the small-sample factor $G/(G-1)$ and a Student $t$ quantile with $G-1$
-degrees of freedom give the interval $[p_{\text{lo}}, p_{\text{hi}}]$, and the sentence holds
+degrees of freedom, where $G$ is the number of train runs, give the interval $[p_{\text{lo}}, p_{\text{hi}}]$, and the sentence holds
 if
 \begin{equation}
   \min\big(\mu_Q(p_{\text{lo}}), \mu_Q(p_{\text{hi}})\big) \ge \beta.
 \end{equation}
 Since every trapezoid has its
-minimum over an interval at one of the ends, checking the two ends is exact. This check
-replaces Hudec's coverage for our purpose. Coverage asks whether a sentence is relevant to
+minimum over an interval at one of the ends, checking the two ends is exact. This check is
+used instead of Hudec's coverage because the two measure different things. Coverage asks whether a sentence is relevant to
 the whole data set, and a sentence about part of it covers little by construction: even
 measured within one line, only \HonetwoCoverageOkPct{} of the valid sentences reach Hudec's
 coverage threshold. A passenger instead needs to know whether a sentence about their own line
@@ -111,9 +113,12 @@ minute on either side of $T$ (Figure~\ref{fig:termsets}b):
   \quad w = 1~\text{min},
 \end{equation}
 so a day one minute or more short of $T$ is missed, a day one minute or more above it is not,
-and a day exactly at $T$ is half missed. The crisp rule is the cut of this word at one half.
+and a day exactly at $T$ is half missed. The crisp rule $c < T$ is the strong cut of this
+word at one half (membership strictly above one half), so the two rules disagree only within one
+minute of $T$.
 The edge is symmetric, so the rule itself leans neither way; whether the verdicts lean
-depends on where the change times lie around $T$ (Section~\ref{sec:res-srq2}). The planned change time plays no part in the rule. Days on which a train was
+depends on where the change times lie around $T$ (Section~\ref{sec:res-srq2}). The rule uses only $c$ and $T$; the planned change time $P$ only selects the
+patterns and defines the spare $P - T$ used to group them in H2.2. Days on which a train was
 cancelled are left out and reported separately.
 
 The share of days missed of a change pattern is the sigma-count of
@@ -128,7 +133,7 @@ the same figure: the \emph{crisp change rule}, on the share of days with $c < T$
 three or more minutes late. The latter is what official statistics report for a train; it
 does not look at the change at all.
 
-\subsubsection*{Faithful explanation}
+\subsubsection*{Consistent, verifiable explanation}
 The answer sentence is computed from the same $p_{\text{miss}}$ as the verdict, for example
 ``At Olten you often have too little time to change'', followed by the counted days behind
 it. Its frequency word is the verdict read as text: \emph{sometimes} for \emph{at risk} and
@@ -136,7 +141,9 @@ it. Its frequency word is the verdict read as text: \emph{sometimes} for \emph{a
 verifier recomputes the share, the verdict and every sentence of an answer from its counted
 days and reports any number that differs. In the evaluation, the app's answer code is run
 on each of the \cnt{\IfourPatternsChecked} change patterns of SRQ2: it states the study's
-share and verdict, and the verifier finds no difference (\IfourStatus).
+share and verdict, and the verifier finds no difference (\IfourStatus). This shows that the
+answer is consistent with the data and can be recomputed; it does not show that passengers
+read it as intended, which only a user study can show (Section~\ref{sec:res-users}).
 
 \subsection{Prototype}
 \label{sec:prototype}
@@ -152,31 +159,38 @@ shows the verdict, the answer sentence, the crisp official view next to it and a
 least ten counted days; the study uses equal weights. No language model is called at run
 time, so the app cannot state anything the engine did not compute.
 
-\subsection{Hypotheses}
+\subsection{Hypotheses and Analysis}
 \label{sec:hypotheses}
-Table~\ref{tab:hypotheses} lists the four hypotheses with their decision rules. As design
-science research is iterative, the hypotheses and their tests were refined over the design
-cycles of the project, for example from an assumed passenger margin to the official minimum
-transfer time; the earlier versions and their results are kept in the repository's archive. Shares are tested with Wilson
-intervals, the difference of H2.2 with Fisher's exact test, and a verdict is computed only if
-the checks that guard data and engine pass.
+Table~\ref{tab:hypotheses} lists the four hypotheses with what we measured. We report each as
+an estimate with its uncertainty and interpret its size; we do not reduce it to a
+supported-or-not verdict. As design science research is iterative, the hypotheses were refined
+over the design cycles of the project, for example from an assumed passenger margin to the
+official minimum transfer time; the earlier versions and their results are kept in the
+repository's archive. All analyses are therefore exploratory. The share of H1.2 has a
+bootstrap interval that resamples lines; the shares of SRQ2 have Wilson intervals and the
+difference of H2.2 Fisher's exact test. These treat change patterns as independent, although
+patterns that share a train or a day are correlated, so their intervals are too narrow and
+their $p$-value too small. No result is reported unless the checks that guard data and engine
+pass.
 
 \begin{table}[t]
-  \caption{Hypotheses, estimates and verdicts.}
+  \caption{Hypotheses and what we measured (\CILevel{} intervals).}
   \label{tab:hypotheses}
   \small
-  \begin{tabular}{@{}>{\raggedright\arraybackslash}p{38mm}l>{\raggedright\arraybackslash}p{15mm}@{}}
+  \begin{tabular}{@{}>{\raggedright\arraybackslash}p{36mm}>{\raggedright\arraybackslash}p{40mm}@{}}
     \toprule
-    Hypothesis & Estimate & Verdict \\
+    Hypothesis & Finding \\
     \midrule
     \textbf{H1.1}: a network sentence hides a different word for some line or operator, in
-    both halves & \HoneoneValue{} of \cnt{\HoneoneNCompared} & \HoneoneVerdict \\
-    \textbf{H1.2}: on a line, valid sentences stay valid over their \CILevel{} interval
-    ($\geq$ half) & \HonetwoPointPct{} & \HonetwoVerdict \\
-    \textbf{H2.1}: crisp and fuzzy change rule differ for $\geq$ a tenth of the patterns &
-    \HtwoonePointPct{} & \HtwooneVerdict \\
+    both halves & \HoneoneValue{} cases among \cnt{\HoneoneNCompared} local sentences
+    compared \\
+    \textbf{H1.2}: on a line, valid sentences stay valid over their interval &
+    \HonetwoPointPct{} of \cnt{\HonetwoNValid} \HonetwoCIPct; \emph{about half}:
+    \HonetwoAboutHalfPct \\
+    \textbf{H2.1}: crisp and fuzzy change rule give different words &
+    \HtwoonePointPct{} of \cnt{\HtwooneNPatterns} patterns \HtwooneCIPct \\
     \textbf{H2.2}: they differ more for tight changes (spare $\leq 1$ vs $\geq 3$~min) &
-    \HtwotwoPointPp{} pts & \HtwotwoVerdict \\
+    \HtwotwoSmallPct{} vs \HtwotwoLargePct{}, Fisher $p$ \HtwotwoP \\
     \bottomrule
   \end{tabular}
 \end{table}

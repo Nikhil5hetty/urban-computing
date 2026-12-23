@@ -1,6 +1,8 @@
 # Research questions, hypotheses and invariants of the study. The runner
-# (src/urban_computing/evaluation/run.py) writes one verdict per hypothesis:
-# supported | not_supported | inconclusive (neither rule holds).
+# (src/urban_computing/evaluation/run.py) reports each hypothesis's estimate (point, 95 %
+# interval or p, counts); there are no decision thresholds and no supported / not supported
+# labels (D-048): the paper states what the data show. Hypothesis results are withheld only
+# when an invariant (a correctness gate) fails.
 # The hypotheses were refined over the design cycles of the project (docs/DESIGN.md); the
 # earlier versions are kept in the git tag `archive/before-cleanup`. Ids have no dot because
 # they become LaTeX macro names; the paper writes H1.1, H1.2, H2.1, H2.2.
@@ -26,8 +28,6 @@ hypotheses:
       for the same summarizer, in both halves of the study period.
     metric: n_stable_masking_cases
     test: count + listed examples (denominator n_compared)
-    supported_if: "value >= 1"
-    not_supported_if: "value == 0"
 
   - id: H12
     rq: SRQ1
@@ -35,9 +35,10 @@ hypotheses:
       Judged on the passenger's own line, a majority of valid summaries stay valid over the
       95 % confidence interval of their fuzzy proportion (clusters = train runs).
     metric: share_valid_local_that_hold
-    test: proportion with 95 % cluster-bootstrap CI over lines
-    supported_if: "point >= 0.5 and ci_low >= 0.4"
-    not_supported_if: "point < 0.25"
+    test: >
+      share with a 95 % percentile cluster-bootstrap CI over line keys; each sentence holds
+      if it stays valid over the CR1 Student-t interval of its fuzzy proportion (clusters =
+      train runs)
 
   - id: H21
     rq: SRQ2
@@ -45,12 +46,10 @@ hypotheses:
       For the changes the official timetable offers at the hubs, judged per change pattern,
       the crisp official verdict (missed iff the actual change time is below the official
       minimum transfer time) and the fuzzy verdict (the same rule with a soft edge of 1 min
-      on either side of the official minimum) give a different decision word for a
-      non-trivial share of patterns.
+      on either side of the official minimum) give a different decision word; the metric is
+      the share of patterns whose word differs.
     metric: verdict_flip_rate_change
     test: proportion with Wilson 95 % CI
-    supported_if: "point >= 0.10 and ci_low > 0.02"
-    not_supported_if: "point < 0.02"
 
   - id: H22
     rq: SRQ2
@@ -59,8 +58,6 @@ hypotheses:
       the official minimum) than for changes with spare (b >= 3 min).
     metric: flip_rate_small_minus_large_spare
     test: Fisher exact test, two-sided
-    supported_if: "point > 0 and p < 0.05"
-    not_supported_if: "point <= 0 or p >= 0.05"
 
 # Invariants: correctness gates, not hypotheses. Any failure blocks the paper numbers.
 invariants:

@@ -356,19 +356,6 @@ def _metric(ctx: Context, family: str, interval: str | None = None) -> dict[str,
             "n_segments": summ["n_segments"], "n_keys": summ["n_keys"]}  # fmt: skip
 
 
-def _rule_verdict(ctx: Context, point: float | None, ci_low: float | None) -> str:
-    """H1.2's decision rule (eval/hypotheses.yaml) applied to a point and CI. The runner's
-    invariant gate is not applied here; it governs the headline verdict only."""
-    import yaml
-
-    from urban_computing.evaluation.run import verdict
-
-    path = Path(ctx.config.get("evaluation", {}).get("hypotheses_file", "eval/hypotheses.yaml"))
-    specs = yaml.safe_load(path.read_text(encoding="utf-8"))["hypotheses"]
-    spec = next(h for h in specs if h["id"] == "H12")
-    return verdict(spec, Result(point=point, ci_low=ci_low))
-
-
 def _wilson_hull_check(ctx: Context) -> dict[str, Any]:
     """The robustness check (wilson_hull interval) in the same run."""
     m = _metric(ctx, PRIMARY, HULL_INTERVAL)
@@ -377,7 +364,6 @@ def _wilson_hull_check(ctx: Context) -> dict[str, Any]:
         "point": m["point"],
         "ci_low": m["ci_low"],
         "ci_high": m["ci_high"],
-        "verdict": _rule_verdict(ctx, m["point"], m["ci_low"]),
         "n_valid": m["n_valid"],
         "n_hold": m["n_hold"],
     }

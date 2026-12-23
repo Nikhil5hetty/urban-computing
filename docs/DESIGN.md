@@ -39,7 +39,9 @@ decision log.
 
 ## What this means for a reader
 
-- The decision rules in `eval/hypotheses.yaml` were set in the design cycles above, not all
-  before the first run. The paper says so (Method, "Hypotheses").
+- The hypotheses in `eval/hypotheses.yaml` were sharpened in the design cycles above, not all
+  before the first run, so they are reported as exploratory findings (estimate, interval, n)
+  without supported / not supported thresholds (D-048). The paper says so (Method,
+  "Hypotheses").
 - The October results of cycle 1 are not part of the study; they are in the archive tag.
 - Every number in the paper comes from one run of `make reproduce` (docs/REPRODUCE.md).

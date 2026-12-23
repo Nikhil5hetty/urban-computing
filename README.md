@@ -16,19 +16,21 @@ assistant that answers questions about the reliability of Swiss public-transport
 
 | RQ | Question | Hypotheses |
 |---|---|---|
-| SRQ1 | *Is the answer about my trip?* | **H1.1** masking: network-wide sentences hide local differences. **H1.2** evidence check: most valid sentences about a passenger's own line hold over the confidence interval of their proportion. |
-| SRQ2 | *At risk for whom?* | **H2.1** crisp vs fuzzy change rule: the official crisp rule and the fuzzy rule give a different verdict for a non-trivial share of changes. **H2.2** tight changes: they differ more often when the planned spare is small. |
+| SRQ1 | *Is the answer about my trip?* | **H1.1** masking: network-wide sentences hide local differences. **H1.2** evidence check: the share of valid sentences about a passenger's own line that hold over the confidence interval of their proportion. |
+| SRQ2 | *At risk for whom?* | **H2.1** crisp vs fuzzy change rule: the official crisp rule and the fuzzy rule give a different verdict for some changes; we measure the share. **H2.2** tight changes: whether they differ more often when the planned spare is small. |
 
-Exact definitions and decision rules: [eval/hypotheses.yaml](eval/hypotheses.yaml).
+Exact definitions and measures: [eval/hypotheses.yaml](eval/hypotheses.yaml). The study reports
+each hypothesis as an estimate with its interval and n, not as a supported / not supported
+verdict (docs/decisions.md D-048).
 Formulas and sources: [docs/methods.md](docs/methods.md). How the study took this shape:
 [docs/DESIGN.md](docs/DESIGN.md).
 
 ## Reproduce
 
 ```bash
-make install             # needs uv and Python >= 3.11
+make install             # needs uv, Python >= 3.11 and Tectonic (for the PDF)
 make check               # lint + tests, offline
-make reproduce-sample    # whole pipeline on the synthetic fixture -> paper/main.pdf (red banner)
+make reproduce-sample    # synthetic fixture, in build/sample/ -> build/sample/paper/main.pdf
 make reproduce           # real data: download -> tables -> evaluation -> paper (about 57 GB raw)
 ```
 

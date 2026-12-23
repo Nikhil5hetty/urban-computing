@@ -41,20 +41,18 @@ Swiss Public-Transport Assistant}
 
 \begin{abstract}
 Official punctuality figures answer a question about the railway: what share of trains
-arrived less than three minutes late across the whole network. A passenger asks about one
-change on one line: will I make it? We present a Swiss public-transport assistant, a
-journey-planner feature whose answers are fuzzy linguistic summaries computed from
-open measured arrival and departure times. Its verdict (\emph{safe}, \emph{at risk},
-\emph{risky}) and the sentence that explains it come from one truth computation, so the
-explanation can be recomputed from the data. On \StudyDays{} days of Swiss
-train data we ask whether an answer is about the passenger's own trip and how often it
-differs from the official view. A network-wide sentence hides a different word in
+arrived less than three minutes late across the network. A passenger asks about one change on
+one line: will I make it? We present a Swiss public-transport assistant, a journey-planner
+feature whose answers are fuzzy linguistic summaries of open measured arrival and departure
+times. Its verdict (\emph{safe}, \emph{at risk}, \emph{risky}) and the sentence that explains
+it are read off one share, so the explanation can be recomputed from the data. On
+\StudyDays{} days of Swiss train data, a network-wide sentence hides a different word in
 \HoneoneValue{} cases on single lines and operators. Of the valid sentences about a line,
 \HonetwoPointPct{} stay valid over their confidence interval, but \emph{about half} only
-\HonetwoAboutHalfPct. Judged on the change, not
-the arriving train, the verdict differs from the official punctuality view for
-\TrainViewFlipPct{} of \cnt{\TrainViewN} change patterns at three hubs, and for
-\TrainViewSmallFlipPct{} of the tight ones.
+\HonetwoAboutHalfPct. Judged on the change rather than the arriving train, the verdict
+differs from the official view for \TrainViewFlipPct{} of \cnt{\TrainViewN} change
+patterns at three hubs; the fuzzy soft edge itself changes the word for
+\HtwoonePointPct{}, mostly on tight changes.
 \end{abstract}
 
 \keywords{computing with words, fuzzy linguistic summaries, explainability, public

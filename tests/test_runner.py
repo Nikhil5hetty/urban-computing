@@ -10,7 +10,7 @@ import yaml
 
 from tests.factories import arrivals
 from urban_computing.evaluation import registry
-from urban_computing.evaluation.run import run, verdict
+from urban_computing.evaluation.run import run
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG = Path("config/study.yaml")
@@ -66,16 +66,16 @@ def test_schema_and_reproducibility(workspace):
         "p": None,
         "value": None,
         "details": {},
-        "verdict": "supported",
+        "status": "reported",
     }
-    assert first["hypotheses"]["H11"]["verdict"] == "not_run"
+    assert first["hypotheses"]["H11"]["status"] == "not_run"
     assert set(first["meta"]) >= {"git_sha", "config_hash", "versions"}
     assert first["tables"] == {"example": "tables/example.csv"}
     assert (workspace / "results/tables/example.csv").read_text() == ("count,note\n3,\n1,example\n")
     assert (workspace / "results/REPORT.md").is_file()
 
 
-def test_failed_invariant_runs_first_and_blocks_verdict(workspace, monkeypatch):
+def test_failed_invariant_runs_first_and_withholds_results(workspace, monkeypatch):
     from urban_computing.fuzzy import truth
 
     monkeypatch.setattr(truth, "truth_simple", lambda memberships, quantifier: 0.0)
@@ -95,17 +95,17 @@ def test_failed_invariant_runs_first_and_blocks_verdict(workspace, monkeypatch):
     result = run(CONFIG, sample=True)
     assert events == ["invariant", "experiment"]
     assert result["invariants"]["I1"] == "fail"
-    assert result["hypotheses"]["H11"]["verdict"] == "blocked_by_invariant"
+    assert result["hypotheses"]["H11"]["status"] == "blocked_by_invariant"
     assert result["hypotheses"]["H11"]["value"] == 3
     assert result["hypotheses"]["H11"]["p"] is None
-    assert result["hypotheses"]["H21"]["verdict"] == "not_run"
+    assert result["hypotheses"]["H21"]["status"] == "not_run"
     report = (workspace / "results/REPORT.md").read_text()
     assert report.splitlines()[2] == "## Invariant failures"
     assert "fixture mismatch" in report
 
 
 @pytest.mark.parametrize("only", [None, "srq1"])
-def test_missing_required_invariant_blocks_verdict(workspace, monkeypatch, only):
+def test_missing_required_invariant_withholds_results(workspace, monkeypatch, only):
     from urban_computing.evaluation import run as runner
 
     invariant_module = "urban_computing.evaluation.invariants"
@@ -133,7 +133,7 @@ def test_missing_required_invariant_blocks_verdict(workspace, monkeypatch, only)
     result = run(CONFIG, sample=True, only=only)
     assert events == ["I5", "H11"]
     assert result["invariants"] == {"I1": "pass", "I2": "pass", "I5": "pass"}
-    assert result["hypotheses"]["H11"]["verdict"] == "blocked_by_invariant"
+    assert result["hypotheses"]["H11"]["status"] == "blocked_by_invariant"
     report = (workspace / "results/REPORT.md").read_text()
     assert report.splitlines()[2] == "## Required invariants not run: I4"
     assert "I6 is checked by the paper export (UC-070)." in report
@@ -173,38 +173,7 @@ def test_only_imports_and_runs_selected_module(workspace, monkeypatch):
     result = run(CONFIG, sample=True, only="srq2")
     assert imported == [srq2]
     assert result["tables"] == {"srq2": "tables/srq2.csv"}
-    assert result["hypotheses"]["H21"]["verdict"] == "not_run"
-
-
-@pytest.mark.parametrize(
-    ("result", "expected"),
-    [
-        (registry.Result(point=0.2, ci_low=0.03), "supported"),
-        (registry.Result(point=0.01), "not_supported"),
-        (registry.Result(point=0.10, ci_low=0.02), "inconclusive"),
-        (registry.Result(point=0.2), "inconclusive"),
-    ],
-)
-def test_verdict_rules(result, expected):
-    assert (
-        verdict(
-            {
-                "id": "H21",
-                "supported_if": "point >= 0.10 and ci_low > 0.02",
-                "not_supported_if": "point < 0.02",
-            },
-            result,
-        )
-        == expected
-    )
-
-
-@pytest.mark.parametrize(
-    "rule", ["point > 0 or __import__('os')", "point.real > 0", "unknown >= 0", "point + 1 > 0"]
-)
-def test_verdict_rejects_unknown_syntax(rule):
-    with pytest.raises(ValueError, match="Unsupported verdict"):
-        verdict({"supported_if": rule, "not_supported_if": "point < 0"}, registry.Result(point=1))
+    assert result["hypotheses"]["H21"]["status"] == "not_run"
 
 
 def test_registry_rejects_duplicate_ids(workspace):
@@ -249,4 +218,4 @@ def test_real_mode_checks_the_manifest_without_accessing_raw_data(workspace, mon
     result = run(CONFIG)
     assert seen == [Path("data/MANIFEST.json")]
     assert result["invariants"]["I3"] == "fail"
-    assert result["hypotheses"]["H11"]["verdict"] == "blocked_by_invariant"
+    assert result["hypotheses"]["H11"]["status"] == "blocked_by_invariant"

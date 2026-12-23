@@ -28,9 +28,9 @@ validity with quality measures in the sense of Hudec, and checking validity by r
 whether the data distribution skews the summaries \citep[§5]{pincay2021}. When the same
 summaries were later shown to users next to maps, most found them helpful but not detailed
 enough \citep[\citednum{§4.2.6}, pp.~83--84]{pincay2022}. We take up both extensions for public
-transport, in a form that fits a passenger. Hudec's coverage rejects nearly every sentence
-about a single line, so we replace it with a check of whether a sentence is backed by enough
-trains, and we mine sentences per line and operator and compare them with the
+transport, in a form that fits a passenger. Hudec's coverage measures how much of the whole data
+set a sentence concerns, which is small for a single line by construction, so we use instead
+a check of whether a sentence is backed by enough trains, and we mine sentences per line and operator and compare them with the
 network-wide ones. We also go one step further: the summary is not a description shown next
 to the data but the decision itself.
 
@@ -38,7 +38,7 @@ This paper presents a \textbf{Swiss public-transport assistant} designed as a fe
 the journey planner a passenger already uses. For a connection with one change, it answers
 \emph{will I make my change?} with a verdict (\emph{safe}, \emph{at risk} or \emph{risky})
 and a reason, both computed from the measured history of the same two trains. Because the
-verdict and the reason come from one truth computation, the reason cannot contradict the
+verdict and the reason are read off the same share, the reason cannot contradict the
 verdict, and every number in it can be checked against the data.
 
 \subsection{Research Questions}
@@ -63,7 +63,8 @@ verdict, and every number in it can be checked against the data.
   minute, whose explanation is computed from the same share as the verdict.
   \item An evaluation on \StudyDays{} days of Swiss train data: of the sentences about a
   passenger's own line (SRQ1) and of how often the verdict for a change differs from the
-  official crisp view (SRQ2). A user survey complements it.
+  official crisp view (SRQ2), reported as estimates with their uncertainty, and a small round of
+user feedback.
 \end{enumerate}
 
 Section~\ref{sec:background} introduces linguistic summaries and related work.

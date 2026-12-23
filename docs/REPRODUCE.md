@@ -5,7 +5,7 @@ the open data. There are two ways to run the pipeline.
 
 | Command | Input | Output | Time |
 |---|---|---|---|
-| `make reproduce-sample` | synthetic fixture in `tests/fixtures/ist_sample/` | `paper/main.pdf` with a red "sample" banner | about 1 min |
+| `make reproduce-sample` | synthetic fixture in `tests/fixtures/ist_sample/` | `build/sample/paper/main.pdf` with a red "sample" banner; your `results/` and `paper/numbers.tex` are not touched | about 1 min |
 | `make reproduce` | Ist-Daten 12 Sep – 11 Dec 2026, downloaded and checksummed | `paper/main.pdf` with the study's numbers | about 25 min after the download (see below) |
 
 ## 1. Install
@@ -16,18 +16,20 @@ make install      # uv sync --locked --extra dev (Python >= 3.11)
 make check        # lint + tests, offline, about 1 min
 ```
 
-The paper is built with [Tectonic](https://tectonic-typesetting.github.io/) (`make paper`);
-any TeX distribution with `acmart` works too (`cd paper && latexmk -pdf main.tex`).
+Prerequisites: [uv](https://docs.astral.sh/uv/), Python ≥ 3.11 and, for the PDF,
+[Tectonic](https://tectonic-typesetting.github.io/) (`brew install tectonic`; `make install`
+does not install it). Any TeX distribution with `acmart` works too (`cd paper && latexmk -pdf main.tex`).
 
 ## 2. Sample run (no data needed)
 
 ```bash
-make reproduce-sample   # eval-sample -> paper-numbers -> paper
+make reproduce-sample   # copy to build/sample/, then eval-sample -> paper-numbers -> paper
 ```
 
 This runs the same code as the real run on a small synthetic fixture and is what CI runs.
 Invariant I5 (the punctuality share of real arrivals lies in [0.80, 0.99]) fails on the
-fixture by design, so the hypotheses show "blocked by invariant"; the PDF carries a red
+fixture by design, so the hypothesis results are withheld (status `blocked_by_invariant`
+in `build/sample/results/results.json`); this is expected, not an error. The PDF carries a red
 banner. `tests/test_regression_snapshot.py` checks that the sample results equal the
 committed snapshot `tests/fixtures/regression/sample_results.json`.
 

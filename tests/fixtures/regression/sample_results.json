@@ -16,8 +16,8 @@
    },
    "p": null,
    "point": null,
-   "value": 0.0,
-   "verdict": "blocked_by_invariant"
+   "status": "blocked_by_invariant",
+   "value": 0.0
   },
   "H12": {
    "ci_high": 0.3,
@@ -414,14 +414,13 @@
      "interval": "wilson_hull",
      "n_hold": 6,
      "n_valid": 47,
-     "point": 0.1276595744680851,
-     "verdict": "not_supported"
+     "point": 0.1276595744680851
     }
    },
    "p": null,
    "point": 0.1276595744680851,
-   "value": null,
-   "verdict": "blocked_by_invariant"
+   "status": "blocked_by_invariant",
+   "value": null
   },
   "H21": {
    "ci_high": 0.13319225093904855,
@@ -651,8 +650,8 @@
    },
    "p": null,
    "point": 0.0,
-   "value": null,
-   "verdict": "blocked_by_invariant"
+   "status": "blocked_by_invariant",
+   "value": null
   },
   "H22": {
    "ci_high": null,
@@ -682,8 +681,8 @@
    },
    "p": 1.0,
    "point": 0.0,
-   "value": null,
-   "verdict": "blocked_by_invariant"
+   "status": "blocked_by_invariant",
+   "value": null
   }
  },
  "invariants": {
