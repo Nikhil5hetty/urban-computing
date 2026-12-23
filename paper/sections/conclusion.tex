@@ -1,13 +1,13 @@
-% UC-110: Conclusion and future work. Verdicts via macros only (I6).
+% Conclusion and future work. Verdicts via macros only (I6).
 \section{Conclusion}
 \label{sec:conclusion}
 
 We built a journey-planner feature that tells passengers whether their connection is
 reliable, and why, from fuzzy linguistic summaries of open Swiss train data. A network
-sentence hides some lines (H1b \HonebVerdict), the sentences about a passenger's own line are
-mostly backed by their data, except those with \emph{about half} (H1.1 \HoneoneVerdict), and
+sentence hides some lines (H1.1 \HoneoneVerdict), the sentences about a passenger's own line are
+mostly backed by their data, except those with \emph{about half} (H1.2 \HonetwoVerdict), and
 judging the change instead of the train
-changes \ChangeRuleTrainFlipPct{} of the verdicts. Explainability and verifiability are here the same property:
+changes \TrainViewFlipPct{} of the verdicts. Explainability and verifiability are here the same property:
 the passenger does not have to trust a description of how the verdict was made, because the
 sentence they read is the computation.
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Figures of the final report (UC-110): the term sets and the SRQ1 / SRQ2 results.
+"""Figures of the paper: the term sets and the SRQ1 / SRQ2 results.
 
     make paper-numbers        # runs this after scripts/export_paper_numbers.py
     python3 scripts/plot_report_figures.py --results results/results.json \
@@ -7,14 +7,14 @@
 
 report_termsets.pdf (from config/vocabulary.yaml and config/study.yaml only, no results):
 (a) the arrival-delay words S with the official 3-minute rule; (b) "missed" for one change
-over c - T (actual change time minus official minimum, D-045); (c) the quantifiers Q with
+over c - T (actual change time minus official minimum); (c) the quantifiers Q with
 the validity threshold beta; (d) the decision words over the share of days missed, with the
 crisp cut points of the official view.
 
-report_results.pdf (from results.json and results/tables/srq2_change_patterns.csv):
-(a) H1.1: share of valid sentences that stay valid over their whole interval, all and by
+report_results.pdf (from results.json and results/tables/srq2_patterns.csv):
+(a) H1.2: share of valid sentences that stay valid over their whole interval, all and by
 quantifier, with the number of valid sentences and the support rule's point threshold;
-(b) H2.1 on the change rule: verdicts that differ, ours (fuzzy change rule) against the
+(b) H2.1: verdicts that differ, ours (fuzzy change rule) against the
 official punctuality figure (3-minute rule on the arriving train) and against the crisp
 change rule, split into more cautious / less cautious; (c) H2.2: the same two shares by the
 timetable's spare b = P - T (0-1, 2, 3+ minutes).
@@ -50,7 +50,7 @@ QUANTIFIERS = (("all", "all valid"), ("few", "few"), ("most", "most"),
 SPARE_GROUPS = (("0–1", lambda b: b <= 1), ("2", lambda b: (b > 1) & (b < 3)),
                 ("3+", lambda b: b >= 3))  # fmt: skip
 RANK = {"safe": 0, "at_risk": 1, "risky": 2}
-H11_SUPPORT_POINT = 0.5  # eval/hypotheses.yaml H11 supported_if "point >= 0.5 and ..."
+H12_SUPPORT_POINT = 0.5  # eval/hypotheses.yaml H12 supported_if "point >= 0.5 and ..."
 
 
 def _style() -> Any:
@@ -144,8 +144,8 @@ def plot_termsets(vocab_path: Path, study_path: Path, out: Path) -> None:
 
 
 def h11_rows(results: dict[str, Any]) -> list[tuple[str, float, int]]:
-    """(label, share holding, n valid) for all valid sentences and per quantifier (H1.1)."""
-    h = (results.get("hypotheses") or {}).get("H11") or {}
+    """(label, share holding, n valid) for all valid sentences and per quantifier (H1.2)."""
+    h = (results.get("hypotheses") or {}).get("H12") or {}
     by_q = (h.get("details") or {}).get("by_quantifier") or {}
     rows = []
     for key, label in QUANTIFIERS:
@@ -174,7 +174,7 @@ def _differ(rows: list[dict[str, str]], base: str) -> tuple[int, int, int]:
 
 def srq2_series(patterns: list[dict[str, str]]) -> dict[str, Any]:
     """Shares that differ (fuzzy change rule vs the train view and vs the crisp change rule),
-    overall and by spare group, from srq2_change_patterns.csv."""
+    overall and by spare group, from srq2_patterns.csv."""
     out: dict[str, Any] = {"overall": {}, "by_spare": {}}
     for base in ("train", "crisp"):
         out["overall"][base] = _differ(patterns, base)
@@ -188,7 +188,7 @@ def srq2_series(patterns: list[dict[str, str]]) -> dict[str, Any]:
 
 
 def plot_results(results: dict[str, Any], patterns: list[dict[str, str]], out: Path) -> None:
-    """Write report_results.pdf (three panels: H1.1, H2.1, H2.2)."""
+    """Write report_results.pdf (three panels: H1.2, H2.1, H2.2)."""
     plt = _style()
     fig, ax = plt.subplots(
         1, 3, figsize=(7.0, 1.95), gridspec_kw={"wspace": 0.5, "width_ratios": [1.0, 1.1, 1.0]}
@@ -198,16 +198,16 @@ def plot_results(results: dict[str, Any], patterns: list[dict[str, str]], out: P
     rows = h11_rows(results)
     y = np.arange(len(rows))[::-1]
     shares = [s for _, s, _ in rows]
-    colors = ["#009E73" if s >= H11_SUPPORT_POINT else "#9A9A9A" for s in shares]
+    colors = ["#009E73" if s >= H12_SUPPORT_POINT else "#9A9A9A" for s in shares]
     a.barh(y, [100 * s for s in shares], color=colors, height=0.6)
     for yi, (_, s, _n) in zip(y, rows, strict=True):
         a.annotate(f"{100 * s:.0f}%", (100 * s + 2, yi), va="center", fontsize=6, color=INK)
-    a.axvline(100 * H11_SUPPORT_POINT, color=MUTED, ls="--", lw=0.8)
+    a.axvline(100 * H12_SUPPORT_POINT, color=MUTED, ls="--", lw=0.8)
     a.set_yticks(y, [f"{lab}\n(n = {n:,})" for lab, _, n in rows], fontsize=6)
     a.set_xlim(0, 112)
     a.set_xticks([0, 50, 100])
     a.set_xlabel("valid over the whole interval (%)")
-    a.set_title("(a) H1.1: sentences that hold", loc="left")
+    a.set_title("(a) H1.2: sentences that hold", loc="left")
 
     s = srq2_series(patterns)
     b = ax[1]
@@ -267,7 +267,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--out-dir", type=Path, default=OUT_DIR)
     args = ap.parse_args(argv)
     plot_termsets(args.vocab, args.study, args.out_dir / "report_termsets.pdf")
-    patterns_path = args.tables / "srq2_change_patterns.csv"
+    patterns_path = args.tables / "srq2_patterns.csv"
     missing = [str(p) for p in (args.results, patterns_path) if not p.exists()]
     if missing:
         print(f"{', '.join(missing)} missing: run `make eval` and `make srq2-change` first",
@@ -277,7 +277,7 @@ def main(argv: list[str] | None = None) -> int:
     with patterns_path.open(encoding="utf-8", newline="") as f:
         patterns = list(csv.DictReader(f))
     if not h11_rows(results) or not patterns:
-        print("H11 details or srq2_change_patterns are empty", file=sys.stderr)
+        print("H12 details or srq2_patterns are empty", file=sys.stderr)
         return 2
     plot_results(results, patterns, args.out_dir / "report_results.pdf")
     print(f"wrote {args.out_dir / 'report_termsets.pdf'}, {args.out_dir / 'report_results.pdf'}")

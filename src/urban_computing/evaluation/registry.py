@@ -1,20 +1,17 @@
-"""Experiment / invariant registry — the frozen INTERFACE between experiment tickets
-(UC-024, UC-050..UC-054, invariants in data/fuzzy/assistant tickets) and the project
-runner (UC-053).
+"""Experiment and invariant registry between the experiment modules and the runner.
 
 An experiment module registers functions at import time:
 
     from urban_computing.evaluation.registry import Context, Result, experiment
 
-    @experiment("H1a")
-    def h1a(ctx: Context) -> Result:
+    @experiment("H21")
+    def h21(ctx: Context) -> Result:
         ...
-        return Result(point=0.14, ci_low=0.11, ci_high=0.17)
+        return Result(point=0.04, ci_low=0.04, ci_high=0.04)
 
-The runner imports modules listed in EXPERIMENT_MODULES (missing modules are skipped,
-so hypotheses whose ticket is not merged get verdict "not_run"). The runner also
-loads evaluation.invariants with every --only selection.
-The runner supplies I1–I3 until an invariant provider registers those IDs.
+The runner imports the modules listed in EXPERIMENT_MODULES and evaluates every hypothesis
+of eval/hypotheses.yaml; it supplies I1–I3 itself and loads evaluation.invariants for I4
+and I5.
 """
 
 from __future__ import annotations
@@ -24,17 +21,11 @@ from dataclasses import dataclass, field
 from typing import Any
 
 EXPERIMENT_MODULES = (
-    "urban_computing.evaluation.invariants",  # I1..I5 wrappers
-    "urban_computing.evaluation.baseline",  # UC-024 (table only, no hypothesis)
-    "urban_computing.evaluation.srq1",  # UC-050: H1a H1b H1c
-    "urban_computing.evaluation.srq1_h11",  # UC-075: H11 (post hoc, D-032)
-    "urban_computing.evaluation.srq2",  # UC-051: H2a H2b
-    "urban_computing.evaluation.srq2_official",  # UC-076: H21 H22 (post hoc, D-033)
-    "urban_computing.evaluation.srq3",  # UC-052: H3a H3b H3c
-    "urban_computing.evaluation.srq3_revised",  # UC-080: H31 H32 H33 (post hoc, D-034)
-    "urban_computing.evaluation.slack_grace",  # UC-095: slack grace tables (post hoc, D-038)
-    "urban_computing.evaluation.srq2_change",  # UC-109: H21c H22c (post hoc, D-045)
-    "urban_computing.evaluation.ablations",  # UC-054 (tables only)
+    "urban_computing.evaluation.invariants",  # I4, I5
+    "urban_computing.evaluation.baseline",  # Pincay et al. configuration (table only)
+    "urban_computing.evaluation.srq1",  # H1.2 masking
+    "urban_computing.evaluation.srq1_evidence",  # H1.2 evidence check
+    "urban_computing.evaluation.srq2",  # H2.1, H2.2 change rule
 )
 
 

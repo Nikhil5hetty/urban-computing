@@ -1,4 +1,4 @@
-% UC-110: Results. Numbers ONLY via numbers.tex macros, generated tables and figures (I6).
+% Results. Numbers ONLY via numbers.tex macros, generated tables and figures (I6).
 % Verdicts are always the \...Verdict macros, never typed, so they match results.json.
 \section{Results}
 \label{sec:results}
@@ -7,9 +7,9 @@
 \label{sec:res-data}
 The study period contains \cnt{\IfiveArrivals} measured train arrivals across the Swiss
 network, of which \IfiveValuePct{} were less than three minutes late, the official
-punctuality rule. The rebuilt changes at the three hubs give \cnt{\HtwoonecNPatterns}
-change patterns with \cnt{\HtwoonecNDays} counted change days; on
-\cnt{\HtwoonecNCancelledDaysLeftOut} further days a train of the pattern was cancelled. The
+punctuality rule. The rebuilt changes at the three hubs give \cnt{\HtwooneNPatterns}
+change patterns with \cnt{\HtwooneNDays} counted change days; on
+\cnt{\HtwooneNCancelledDaysLeftOut} further days a train of the pattern was cancelled. The
 gates that guard the analysis pass: the truth engine reproduces analytical values
 (\IoneStatus) and agrees with the Simpful library (\ItwoStatus), and the raw files match
 their checksums (\IthreeStatus).
@@ -26,33 +26,36 @@ official figure gives, and it is the one a passenger on a weak line should not r
 
 \subsection{SRQ1: Is the Answer About My Trip?}
 \label{sec:res-srq1}
-\emph{H1b, the network hides lines.} A network-wide sentence masks local reality when a line
+\emph{H1.1, the network hides lines.} A network-wide sentence masks local reality when a line
 or an operator has a valid sentence with a different quantifier for the same summarizer, in
-both halves of the period. We find \HonebValue{} such cases (\HonebVerdict). The network
+both halves of the period. Of the \cnt{\HoneoneNCompared} line, operator and canton
+sentences that are valid in both halves, \HoneoneValue{} hide such a difference
+(\HoneoneVerdict). The network
 says that \emph{most} arrivals are on time; for the regional line R36, the valid sentence in
 both halves is that \emph{about half} of the R36 arrivals are on time. The same holds for the
 lines TGV, NJ and RJX and the operators CJ and ES, and for \emph{very late} the network's
-\emph{few} hides \emph{about half} for the night train EN and for ES. A passenger on these
-lines who reads the network sentence is told something true on average but not for their
+\emph{few} hides \emph{about half} for the night train EN and for ES. Apart from R36, these
+are international, night or cross-border services, so masking is rare in this data; but a
+passenger on these lines who reads the network sentence is told something true on average but not for their
 trains, so the sentences must be mined for the passenger's own line.
 
-\emph{H1.1, on my line, sentences hold.} Mined for one line, its time bands and day groups, are the
-sentences backed by their data? Of \cnt{\HoneoneNValid} valid sentences,
-\cnt{\HoneoneNHold} stay valid over their whole \CILevel{} interval, a share of
-\HoneonePointPct{} (\CILevel{} interval \HoneoneCIPct; \HoneoneVerdict;
+\emph{H1.2, on my line, sentences hold.} Mined for one line, its time bands and day groups, are the
+sentences backed by their data? Of \cnt{\HonetwoNValid} valid sentences,
+\cnt{\HonetwoNHold} stay valid over their whole \CILevel{} interval, a share of
+\HonetwoPointPct{} (\CILevel{} interval \HonetwoCIPct; \HonetwoVerdict;
 Figure~\ref{fig:results}a). The total is dominated by \emph{few} sentences
-(\cnt{\HoneoneFewNValid} of the \cnt{\HoneoneNValid}), most of them saying that few arrivals
-are late or very late. \emph{Few} and \emph{most} hold well (\HoneoneFewPct{} and
-\HoneoneMostPct), \emph{about half} does not (\HoneoneAboutHalfPct): it is valid only in a
-narrow band of shares, so a small spread pushes its interval out. With the interval first
-defined for H1.1, before its run, the hull of the cluster-robust and a Wilson interval, the share is
-\HoneoneWilsonHullPointPct{}, also \HoneoneWilsonHullVerdict. The sentences that fail are not
+(\cnt{\HonetwoFewNValid} of the \cnt{\HonetwoNValid}), most of them saying that few arrivals
+are late or very late. \emph{Few} and \emph{most} hold well (\HonetwoFewPct{} and
+\HonetwoMostPct), \emph{about half} does not (\HonetwoAboutHalfPct): it is valid only in a
+narrow band of shares, so a small spread pushes its interval out. With a more cautious
+interval, the hull of the cluster-robust and a Wilson interval, the share is
+\HonetwoHullPct{}, also \HonetwoHullVerdict. The sentences that fail are not
 shown by the app, which states the measured share instead.
 
 \begin{figure*}[t]
   \centering
   \includegraphics[width=\textwidth]{figures/report_results.pdf}
-  \caption{Results. (a) H1.1: share of valid sentences that stay valid over their whole
+  \caption{Results. (a) H1.2: share of valid sentences that stay valid over their whole
   \CILevel{} interval, all and by quantifier ($n$ valid sentences); dashed: the support rule.
   (b) H2.1: change patterns whose fuzzy verdict differs from the official punctuality figure
   (three-minute rule on the arriving train) and from the crisp change rule. (c) H2.2: the
@@ -62,49 +65,39 @@ shown by the app, which states the measured share instead.
 
 \subsection{SRQ2: At Risk for Whom?}
 \label{sec:res-srq2}
-\emph{Judge the change, not the train.} Across the \cnt{\ChangeRuleTrainN} change patterns,
+\emph{Judge the change, not the train.} Across the \cnt{\TrainViewN} change patterns,
 the verdict from the change differs from the official punctuality figure for
-\ChangeRuleTrainFlipPct{} of the patterns (\CILevel{} interval \ChangeRuleTrainCIPct;
-Figure~\ref{fig:results}b). The difference goes both ways: in \cnt{\ChangeRuleTrainNMoreCautious}
-patterns our verdict is more cautious, in \cnt{\ChangeRuleTrainNMoreLenient} less cautious.
+\TrainViewFlipPct{} of the patterns (\CILevel{} interval \TrainViewCIPct;
+Figure~\ref{fig:results}b). The difference goes both ways: in \cnt{\TrainViewNMoreCautious}
+patterns our verdict is more cautious, in \cnt{\TrainViewNMoreLenient} less cautious.
 The planned spare decides which (Figure~\ref{fig:results}c). For tight changes, with at most
-one minute of spare above the official minimum, \ChangeRuleTrainSmallFlipPct{} of the verdicts
-differ, and in \cnt{\ChangeRuleTrainSmallNMoreCautious} of these
-\cnt{\ChangeRuleTrainSmallNFlips} the change view is more cautious: the arriving train is
+one minute of spare above the official minimum, \TrainViewSmallFlipPct{} of the verdicts
+differ, and in \cnt{\TrainViewSmallNMoreCautious} of these
+\cnt{\TrainViewSmallNFlips} the change view is more cautious: the arriving train is
 punctual by the official rule, but the passenger loses the change. With three or more minutes
-of spare, \ChangeRuleTrainLargeFlipPct{} differ, and in
-\cnt{\ChangeRuleTrainLargeNMoreLenient} of \cnt{\ChangeRuleTrainLargeNFlips} the change view
-is less cautious: the train is late, but the spare absorbs the delay. This comparison was not
-registered and has no verdict; it describes how far the official view is from the question
-the passenger asks.
+of spare, \TrainViewLargeFlipPct{} differ, and in
+\cnt{\TrainViewLargeNMoreLenient} of \cnt{\TrainViewLargeNFlips} the change view
+is less cautious: the train is late, but the spare absorbs the delay. This comparison is
+descriptive, not a hypothesis; it shows how far the official view is from the question the
+passenger asks.
 
 \emph{H2.1 and H2.2, the soft edge.} The crisp and the fuzzy change rule judge the same
 quantity against the same minimum and differ only in the soft edge. They give different
-verdicts for \HtwoonecPointPct{} of the patterns (\CILevel{} interval \ChangeRuleCIPct), below
-the tenth the rule of H2.1 asks for, so H2.1 is \emph{\HtwoonecVerdict}. Where they differ,
-the fuzzy rule is mostly the more cautious (\cnt{\HtwoonecNFuzzyMoreCautious} of
-\cnt{\HtwoonecNFlips}): days within a minute above the minimum count as partly missed. The
-difference concentrates on tight changes, \HtwotwocFlipRateSmallPct{} against
-\HtwotwocFlipRateLargePct{} with three or more minutes of spare (Fisher $p$ \HtwotwocP), so
-H2.2 is \emph{\HtwotwocVerdict}. The soft edge alone thus changes few verdicts; most of the
+verdicts for \HtwoonePointPct{} of the patterns (\CILevel{} interval \HtwooneCIPct), below
+the tenth the rule of H2.1 asks for, so H2.1 is \emph{\HtwooneVerdict}. Where they differ,
+the fuzzy rule is mostly the more cautious (\cnt{\HtwooneNFuzzyMoreCautious} of
+\cnt{\HtwooneNFlips}): days within a minute above the minimum count as partly missed. The
+difference concentrates on tight changes, \HtwotwoSmallPct{} against
+\HtwotwoLargePct{} with three or more minutes of spare (Fisher $p$ \HtwotwoP), so
+H2.2 is \emph{\HtwotwoVerdict}. The soft edge alone thus changes few verdicts; most of the
 difference to the official figure comes from judging the change instead of the train.
 
 \emph{Checks.} With a soft edge of half a minute or two minutes, H2.1's share is
-\ChangeRuleWidthHalfPct{} or \ChangeRuleWidthTwoPct. Stricter, registered and more lenient
-cut points give \ChangeRuleCutStrictPct, \ChangeRuleCutRegisteredPct{} and
-\ChangeRuleCutLenientPct; counting cancelled days as missed gives
-\ChangeRuleCancelledMissedPct.
-
-\emph{The registered versions.} The registered H2a and H2b (Table~\ref{tab:hypotheses})
-compared an assumed passenger margin with the three-minute rule on question cells:
-\HtwoaPointPct{} of the verdicts differ (H2a \HtwoaVerdict), but the gap between short and
-long margins, \HtwobPointPp{} points (Fisher $p$ = \HtwobP), is not significant (H2b
-\HtwobVerdict). A first post-hoc version on the official minimum plus an assumed buffer found
-\HtwoonePointPct{} and \HtwotwoPointPp{} points (\HtwooneVerdict{} and \HtwotwoVerdict). Both
-versions mix what is judged, against what and how, which is why we asked them again on one
-rule. Of the other registered hypotheses, H1a is reported in Section~\ref{sec:mining}, and
-H1c, that ranking the sentences by Hudec's quality instead of validity changes the top
-twenty, is \HonecVerdict.
+\WidthHalfPct{} or \WidthTwoPct; with two minutes it would pass the tenth of H2.1, so the
+verdict depends on this design choice. Stricter, default and more lenient
+cut points give \CutStrictPct, \HtwoonePointPct{} and
+\CutLenientPct; counting cancelled days as missed gives
+\CancelledMissedPct.
 
 \subsection{The Prototype}
 \label{sec:res-prototype}

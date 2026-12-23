@@ -74,7 +74,7 @@ def _question_line(ans: Answer) -> str:
     )
 
 
-EVIDENCE_NOTE = "Sentences are shown only if the data backs them (H1.1 evidence check)."
+EVIDENCE_NOTE = "Sentences are shown only if the data backs them (H1.2 evidence check)."
 
 
 def percent_bound(share: float) -> str:

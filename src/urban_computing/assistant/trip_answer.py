@@ -8,7 +8,7 @@ Engine pieces reused (docs/methods.md §5, §5.4): mu_missed of the change-slack
 the pre-registered `connection_slack_minutes` without the key) on slack_min (cancelled leg =
 1), late / very_late of
 `arrival_delay_minutes` on arrival_delay_min, the fuzzy proportion (fuzzy/truth.py), the
-decision sets and `engine.decide`, the core quantifiers, and the H1.1 evidence check
+decision sets and `engine.decide`, the core quantifiers, and the H1.2 evidence check
 (`fuzzy/evidence.py`, clusters = operating days).
 
 Yardstick `exact_trip.yardstick` (what a change day is judged against): "official" (D-038:
@@ -693,7 +693,7 @@ def _quantified(
     weights: np.ndarray | None = None,
 ) -> Explanation | None:
     """Best core-quantifier sentence on share p, kept only if truth >= beta and it passes
-    the H1.1 evidence check (clusters = operating days, `mining.evidence_ci_level`,
+    the H1.2 evidence check (clusters = operating days, `mining.evidence_ci_level`,
     `mining.evidence_interval`); with day weights (D-040) the weighted check
     (`weighted_evidence`); else None."""
     mining = config["mining"]

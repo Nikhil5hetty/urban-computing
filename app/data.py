@@ -1,15 +1,11 @@
-"""Data loading for the prototype (UC-060): processed tables, or the fixture with --sample.
+"""Data loading for the prototype: processed tables, or the fixture with --sample.
 
-The "Exact trip" view (D-035, UC-089) also uses the HRDF hub trips and the planned tracks
-at the hubs when they are built (`load_trip_tables`).
-
-No LLM is called: the "Chatbot view" only reads the stored revised outputs in
-data/interim/llm_revised/ (Batch G, D-034) for questions of eval/questions_llm_revised.jsonl.
+The connection view also uses the HRDF hub trips and the planned tracks at the hubs when
+they are built (`load_trip_tables`).
 """
 
 from __future__ import annotations
 
-import json
 import os
 import tempfile
 from dataclasses import dataclass, field
@@ -19,16 +15,12 @@ from typing import Any
 import pandas as pd
 import yaml
 
-from urban_computing.assistant.contract import Question
 from urban_computing.evaluation import registry
-from urban_computing.evaluation.invariants import _i4_tables
+from urban_computing.evaluation.inputs import study_tables
 from urban_computing.fuzzy.vocabulary import Vocabulary, load_vocabulary
 
 ROOT = Path(__file__).resolve().parents[1]
-RAW_KEYS = ("raw_output", "raw", "output", "text")  # TODO(verify): UC-040 record field name
 # D-034 (UC-080): the chatbot view shows only the revised (Batch G) answers.
-LLM_QUESTIONS = Path("eval") / "questions_llm_revised.jsonl"
-LLM_ANSWERS = Path("data") / "interim" / "llm_revised" / "fuzzy_grounded"
 HUB_TRIPS_FILE = "hrdf_hub_trips.parquet"  # UC-076, D-035
 HUB_TRACKS_FILE = "hub_tracks.parquet"  # UC-086, D-035
 
@@ -97,7 +89,7 @@ def load(sample: bool, root: Path = ROOT) -> AppData:
                  "connections": str(processed / "connections.parquet"),
                  "vocabulary": str(vocab_path)}  # fmt: skip
     ctx = registry.Context(config=config, sample=sample, paths=paths, seed=config["study"]["seed"])
-    arrivals, connections, hub_ids = _i4_tables(ctx)
+    arrivals, connections, hub_ids = study_tables(ctx)
     if hub_ids:
         config = {**config, "connections": {**config["connections"], "hub_stop_ids": hub_ids}}
     data = AppData(config, load_vocabulary(vocab_path), arrivals, connections, sample, tmp)
@@ -185,8 +177,7 @@ def _load_official(data: AppData, processed: Path, interim: Path, hub_ids) -> No
 def app_config(data: AppData) -> tuple[pd.DataFrame, dict]:
     """The connections table and config the app answers with: the official transfer rule
     (D-033) when the official transfer times are loaded, else the fixed rule, and the
-    `evidence` explanation rule (H1.1, D-032 R2, UC-078). Shared by app/main.py and
-    scripts/example_answers.py, so the paper's example answers are the app's (UC-079)."""
+    `evidence` explanation rule (H1.2, D-032 R2, UC-078). """
     from urban_computing.assistant.engine import with_app_rules
     from urban_computing.assistant.transfer import pin_fixed
 
@@ -196,42 +187,3 @@ def app_config(data: AppData) -> tuple[pd.DataFrame, dict]:
     if data.official_config is not None:  # the app's default: official rule (D-033)
         connections, config = data.official_connections, data.official_config
     return connections, with_app_rules(config)
-
-
-def lines_at(data: AppData, hub: str, column: str = "arr_line") -> list[str]:
-    """Lines observed at the hub in the connections table (sorted), for the dropdowns."""
-    c = data.connections
-    values = c.loc[c["hub"] == hub, column].dropna().astype(str)
-    return sorted(v for v in values.unique() if v)
-
-
-def cached_llm_answer(question: Question, root: Path = ROOT) -> tuple[str, str] | None:
-    """(question_id, raw LLM output) stored for this question, or None.
-
-    D-034 (UC-080): only the revised (Batch G) answers. Looks the question up in
-    eval/questions_llm_revised.jsonl (same fields except the id) and then in
-    data/interim/llm_revised/fuzzy_grounded/**/*.jsonl (temperature 0 first). Never reads the
-    Batch C answers in data/interim/llm/ and never calls an LLM.
-    """
-    qfile = root / LLM_QUESTIONS
-    llm_dir = root / LLM_ANSWERS
-    if not qfile.exists() or not llm_dir.exists():
-        return None
-    want = question.model_dump(exclude={"question_id"})
-    qid = None
-    for line in qfile.read_text(encoding="utf-8").splitlines():
-        if line.strip():
-            q = Question.model_validate_json(line)
-            if q.model_dump(exclude={"question_id"}) == want:
-                qid = q.question_id
-                break
-    if qid is None:
-        return None
-    for path in sorted(llm_dir.rglob("*.jsonl"), key=lambda p: ("/0.0/" not in str(p), str(p))):
-        for line in path.read_text(encoding="utf-8").splitlines():
-            rec = json.loads(line) if line.strip() else {}
-            if rec.get("question_id") == qid and rec.get("rules") == "revised":
-                raw = next((rec[k] for k in RAW_KEYS if isinstance(rec.get(k), str)), None)
-                if raw:
-                    return qid, raw
-    return None

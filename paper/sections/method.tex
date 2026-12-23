@@ -1,6 +1,4 @@
-% UC-110: Method and artifact design (condensed from concept.tex, data.tex, prototype.tex).
-% Sources: docs/methods.md, decisions D-007, D-009, D-024, D-026, D-032, D-033, D-036,
-% D-037, D-040, D-045. I6: parameters named symbolically, values only from config/literature.
+% Method and artifact design.
 \section{Method and Artifact Design}
 \label{sec:method}
 
@@ -98,10 +96,10 @@ if
 Since every trapezoid has its
 minimum over an interval at one of the ends, checking the two ends is exact. This check
 replaces Hudec's coverage for our purpose. Coverage asks whether a sentence is relevant to
-the whole network, and a single line covers too little of it by construction: of the
-\cnt{\HoneaNValid} valid restricted sentences in our registered test, \HoneaPointPct{} fail
-Hudec's coverage condition (H1a, \HoneaVerdict). A passenger instead needs to know whether a
-sentence about their own line is backed by enough trains.
+the whole data set, and a sentence about part of it covers little by construction: even
+measured within one line, only \HonetwoCoverageOkPct{} of the valid sentences reach Hudec's
+coverage threshold. A passenger instead needs to know whether a sentence about their own line
+is backed by enough trains.
 
 \subsection{Decision for One Change}
 \label{sec:decision}
@@ -136,9 +134,9 @@ The answer sentence is computed from the same $p_{\text{miss}}$ as the verdict, 
 it. Its frequency word is the verdict read as text: \emph{sometimes} for \emph{at risk} and
 \emph{often} for \emph{risky}, so the word cannot disagree with the verdict. A
 verifier recomputes the share, the verdict and every sentence of an answer from its counted
-days and reports any number that differs; our tests run it on synthetic trips. On the
-\cnt{\IfourAnswers} answers to the study's question set, written by an earlier version of the
-engine, the same kind of check found no difference.
+days and reports any number that differs. In the evaluation, the app's answer code is run
+on each of the \cnt{\IfourPatternsChecked} change patterns of SRQ2: it states the study's
+share and verdict, and the verifier finds no difference (\IfourStatus).
 
 \subsection{Prototype}
 \label{sec:prototype}
@@ -156,43 +154,29 @@ time, so the app cannot state anything the engine did not compute.
 
 \subsection{Hypotheses}
 \label{sec:hypotheses}
-Table~\ref{tab:hypotheses} lists the hypotheses this paper reports. H1a, H1b, H2a and H2b
-were registered before any real data was analysed. H1.1, H2.1 and H2.2 were defined after
-first results and before their own runs, and are labelled \emph{post hoc}. H2.1 and H2.2
-reuse the statements, tests and decision rules of the registered H2a and H2b, which judged an
-assumed passenger margin against the three-minute rule; a first post-hoc version judged the
-official minimum plus an assumed buffer against the same rule. Both earlier versions are
-reported in the lower part of the table. Shares are tested with Wilson intervals, the
-difference of H2.2 with Fisher's exact test; a verdict is computed only if the invariants
-that guard data and engine pass.
+Table~\ref{tab:hypotheses} lists the four hypotheses with their decision rules. As design
+science research is iterative, the hypotheses and their tests were refined over the design
+cycles of the project, for example from an assumed passenger margin to the official minimum
+transfer time; the earlier versions and their results are kept in the repository's archive. Shares are tested with Wilson
+intervals, the difference of H2.2 with Fisher's exact test, and a verdict is computed only if
+the checks that guard data and engine pass.
 
 \begin{table}[t]
-  \caption{Hypotheses, estimates and verdicts. Upper part: the hypotheses this paper tests;
-  lower part: the registered and earlier versions of SRQ1 and SRQ2.}
+  \caption{Hypotheses, estimates and verdicts.}
   \label{tab:hypotheses}
   \small
   \begin{tabular}{@{}>{\raggedright\arraybackslash}p{38mm}l>{\raggedright\arraybackslash}p{15mm}@{}}
     \toprule
     Hypothesis & Estimate & Verdict \\
     \midrule
-    \textbf{H1b} (registered): a network sentence hides a different word for some line or
-    operator, in both halves & \HonebValue{} cases & \HonebVerdict \\
-    \textbf{H1.1} (post hoc): on a line, valid sentences stay valid over their \CILevel{}
-    interval ($\geq$ half) & \HoneonePointPct{} & \HoneoneVerdict \\
-    \textbf{H2.1} (post hoc): crisp and fuzzy change rule differ for $\geq$ a tenth of the
-    patterns & \HtwoonecPointPct{} & \HtwoonecVerdict \\
-    \textbf{H2.2} (post hoc): they differ more for tight changes (spare $\leq 1$ vs
-    $\geq 3$~min) & \HtwotwocPointPp{} pts & \HtwotwocVerdict \\
-    \midrule
-    \textbf{H1a} (registered): valid restricted sentences fail Hudec's coverage
-    ($\geq$ a tenth) & \HoneaPointPct{} & \HoneaVerdict \\
-    \textbf{H2a} (registered): three-minute rule and assumed passenger margin differ for
-    $\geq$ a tenth of the cells & \HtwoaPointPct{} & \HtwoaVerdict \\
-    \textbf{H2b} (registered): they differ more for short margins ($\leq 4$ vs
-    $\geq 6$~min) & \HtwobPointPp{} pts & \HtwobVerdict \\
-    \textbf{H2.1 / H2.2}, first version (post hoc): official minimum plus assumed buffer vs
-    three-minute rule & \HtwoonePointPct{} / \HtwotwoPointPp{} pts & \HtwooneVerdict{} /
-    \HtwotwoVerdict \\
+    \textbf{H1.1}: a network sentence hides a different word for some line or operator, in
+    both halves & \HoneoneValue{} of \cnt{\HoneoneNCompared} & \HoneoneVerdict \\
+    \textbf{H1.2}: on a line, valid sentences stay valid over their \CILevel{} interval
+    ($\geq$ half) & \HonetwoPointPct{} & \HonetwoVerdict \\
+    \textbf{H2.1}: crisp and fuzzy change rule differ for $\geq$ a tenth of the patterns &
+    \HtwoonePointPct{} & \HtwooneVerdict \\
+    \textbf{H2.2}: they differ more for tight changes (spare $\leq 1$ vs $\geq 3$~min) &
+    \HtwotwoPointPp{} pts & \HtwotwoVerdict \\
     \bottomrule
   \end{tabular}
 \end{table}

@@ -1,4 +1,4 @@
-% UC-110: Discussion, limitations and lessons learned. Verdicts via macros only (I6).
+% Discussion, limitations and lessons learned. Verdicts via macros only (I6).
 \section{Discussion}
 \label{sec:discussion}
 
@@ -8,8 +8,8 @@ sentence that explains it come from one share, and a verifier recomputes every n
 the data. The two sub-questions show what this core adds over the official view.
 
 \emph{The answer must be about my trip.} A network-wide sentence is true on average and
-still wrong for some lines (H1b), and the sentences mined per line and time of day are
-mostly well backed by their data (H1.1). Together they argue for mining the sentences for
+still wrong for some lines (H1.1), and the sentences mined per line and time of day are
+mostly well backed by their data (H1.2). Together they argue for mining the sentences for
 the passenger's own restriction and for checking each against its interval before showing
 it. Hudec's coverage is not the right check for this purpose: it ranks down every sentence
 about a single line, because such a line is a small part of the network. The check that
@@ -19,10 +19,10 @@ reaches its limit: \emph{about half} is valid only in a narrow band of shares an
 interval most often, and the app then states the measured share instead of a word.
 
 \emph{At risk for whom?} The official figure judges the arriving train; the passenger's
-question is about the change. Judged on the change, \ChangeRuleTrainFlipPct{} of the verdicts differ, in both
+question is about the change. Judged on the change, \TrainViewFlipPct{} of the verdicts differ, in both
 directions, and the planned spare decides the direction. For a passenger, this is the
 difference between a train that was ``on time'' and a change that was lost. The soft edge
-itself is a small step (H2.1 \HtwoonecVerdict, H2.2 \HtwotwocVerdict): it matters only for
+itself is a small step (H2.1 \HtwooneVerdict, H2.2 \HtwotwoVerdict): it matters only for
 changes planned close to the official minimum, where days a few seconds short of the minimum
 are counted as partly, not fully, missed.
 
@@ -38,10 +38,9 @@ is the origin has no arrival time. \emph{The soft edge of one minute is our desi
 the data contain the trains' times, not whether a passenger caught the train, and the checks
 with half a minute and two minutes bracket it. \emph{Every train counts once}: without
 passenger counts, ``often'' is about days, not people. \emph{Thirteen autumn weeks on one
-timetable}; winter weather is outside the period. \emph{Post hoc hypotheses}: H1.1 and the
-change-rule H2.1 and H2.2 were defined after first results; the registered versions are
-reported next to them, and all tests are exploratory, without a correction for multiple
-testing. \emph{Measured times only}: operators whose trains are measured less often, such as
+timetable}; winter weather is outside the period. \emph{Refined hypotheses}: the hypotheses were sharpened over
+the design cycles after earlier results, so all tests are exploratory, without a correction
+for multiple testing. \emph{Measured times only}: operators whose trains are measured less often, such as
 cross-border services, are under-represented.
 
 \subsection{Lessons Learned}

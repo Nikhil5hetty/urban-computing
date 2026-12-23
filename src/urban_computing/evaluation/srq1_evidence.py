@@ -1,9 +1,8 @@
-"""SRQ1 revision H1.1 (id `H11`; UC-075, D-032, docs/methods.md §4.1): citizen-relative quality.
+"""SRQ1 "Is the answer about my trip?", H1.2: sentences about my line are backed by data.
 
-Post-hoc hypothesis, added next to the pre-registered H1a–H1c (unchanged). H1a measures
-Hudec coverage against the whole network, so every restriction below (r1 + r2)/2 of all
-network arrivals fails C ≥ 0.5 whatever the data. H11 asks SRQ1's question for the
-passenger's own line:
+Hudec's coverage judges a sentence against the whole network, so every sentence about a
+single line fails it by construction. H1.2 asks instead whether a sentence about the
+passenger's own line is backed by enough trains:
 
 - Segments: one per line and study half; line key (operator_abbr, product, line), because a
   bare label such as "S1" is reused by different networks. Rows: measured arrivals of the
@@ -13,12 +12,12 @@ passenger's own line:
   combinations); attribute `arrival_delay_minutes`, `core` quantifiers.
 - Evidence: interval of the fuzzy proportion over train-run clusters
   (`mining.evidence_cluster`, default operating_day × journey_id), CR1 with Student t
-  (`mining.evidence_interval: cr1_t`, D-032 revision R2, with the Clopper–Pearson
+  (`mining.evidence_interval: cr1_t`, with the Clopper–Pearson
   zero-variation guard); passes if G ≥ 2 and v_low ≥ β (`fuzzy.evidence`).
-- A valid summary (v ≥ β) holds if evidence passes (D-032 revision of 9 Dec 2026).
-- The registered Batch E rule (hull of CR1 and Wilson with G trials, `wilson_hull`) is
-  computed in the same pass and reported as `details.registered_wilson_hull` (R2).
-- Table `srq1_h11_interval_diagnostic` (descriptive, no verdict): share holding for train-run
+- A valid summary (v ≥ β) holds if evidence passes.
+- Robustness check: the hull of CR1 and a Wilson interval with G trials (`wilson_hull`),
+  computed in the same pass and reported as `details.wilson_hull_check`.
+- Table `srq1_evidence_interval_diagnostic` (descriptive, no verdict): share holding for train-run
   and day clusters under four intervals (wilson_hull, cr1_z, cr1_t, wilson), by quantifier,
   the G distribution, the binding side of the hull and the zero-variation guard count.
 - Hudec coverage within the segment, i_C = |{i ∈ R : μ_S > 0}| / n_segment, C = f(i_C) with
@@ -33,7 +32,7 @@ pooled, simple and restricted together, with a percentile cluster bootstrap CI o
 keys (a resampled line brings both halves). Truth, coverage and evidence are computed in
 O(rows) per restriction with `np.bincount` (as `fuzzy.miner.mine_categorical` does) and
 are cross-checked against `truth_restricted`, `quality.coverage` and `evidence_interval`
-in tests/test_srq1_h11.py. The runtime goes to `srq1_h11_runtime.csv`, not results.json,
+in tests/test_srq1_evidence.py. The runtime goes to `srq1_evidence_runtime.csv`, not results.json,
 so results.json stays byte-identical across runs (AGENTS §4.6).
 """
 
@@ -49,7 +48,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from urban_computing.evaluation.invariants import _i4_tables
+from urban_computing.evaluation.inputs import study_tables
 from urban_computing.evaluation.registry import Context, Result, Table, experiment, table
 from urban_computing.evaluation.segments import weekday_group_masks
 from urban_computing.fuzzy.evidence import (
@@ -67,8 +66,8 @@ LOG = logging.getLogger(__name__)
 
 ATTRIBUTE = "arrival_delay_minutes"
 HALVES = ("first", "second")
-DEFAULT_CLUSTER = ("operating_day", "journey_id")  # one train run (D-032)
-REGISTERED_INTERVAL = "wilson_hull"  # the Batch E rule, reported next to cr1_t (D-032 R2)
+DEFAULT_CLUSTER = ("operating_day", "journey_id")  # one train run
+HULL_INTERVAL = "wilson_hull"  # robustness check next to cr1_t
 DIAGNOSTIC_CLUSTERINGS = {"train_runs": DEFAULT_CLUSTER, "days": ("operating_day",)}
 DIAGNOSTIC_INTERVALS = ("wilson_hull", "cr1_z", "cr1_t", "wilson")  # variants (a)-(d)
 BINDING = ("wilson", "cr1", "tie", "g_lt_2")  # binding side of a failing wilson_hull summary
@@ -164,7 +163,7 @@ def _summaries(ctx: Context, family: str, cluster: tuple[str, ...] | None = None
     """
     st = _settings(ctx)
     cluster = tuple(cluster or st.cluster)
-    cache_key = f"srq1_h11:{family}:{'+'.join(cluster)}"
+    cache_key = f"srq1_evidence:{family}:{'+'.join(cluster)}"
     if cache_key in ctx.cache:
         return ctx.cache[cache_key]
     started = time.perf_counter()
@@ -173,7 +172,7 @@ def _summaries(ctx: Context, family: str, cluster: tuple[str, ...] | None = None
     quants = {q: vocab.quantifiers["core"][q] for q in vocab.quantifiers["core"]}
     key_cols = SEGMENT_FAMILIES[family]
 
-    arrivals, _, _ = _i4_tables(ctx)
+    arrivals, _, _ = study_tables(ctx)
     rows = arrivals.loc[arrivals["half"].isin(HALVES)].reset_index(drop=True)
     keys = pd.DataFrame({c: _clean(rows[c]) for c in key_cols})
     has_key = keys.notna().all(axis=1).to_numpy()
@@ -303,7 +302,7 @@ def _summaries(ctx: Context, family: str, cluster: tuple[str, ...] | None = None
         "n_gap_by_word": gap_by_word,
         "runtime_s": time.perf_counter() - started,
     }
-    LOG.info("H11 %s: %d valid summaries in %.1f s", family, len(out_rows), result["runtime_s"])
+    LOG.info("H1.2 %s: %d valid summaries in %.1f s", family, len(out_rows), result["runtime_s"])
     ctx.cache[cache_key] = result
     return result
 
@@ -358,7 +357,7 @@ def _metric(ctx: Context, family: str, interval: str | None = None) -> dict[str,
 
 
 def _rule_verdict(ctx: Context, point: float | None, ci_low: float | None) -> str:
-    """H11's decision rule (eval/hypotheses.yaml) applied to a point and CI. The runner's
+    """H1.2's decision rule (eval/hypotheses.yaml) applied to a point and CI. The runner's
     invariant gate is not applied here; it governs the headline verdict only."""
     import yaml
 
@@ -366,15 +365,15 @@ def _rule_verdict(ctx: Context, point: float | None, ci_low: float | None) -> st
 
     path = Path(ctx.config.get("evaluation", {}).get("hypotheses_file", "eval/hypotheses.yaml"))
     specs = yaml.safe_load(path.read_text(encoding="utf-8"))["hypotheses"]
-    spec = next(h for h in specs if h["id"] == "H11")
+    spec = next(h for h in specs if h["id"] == "H12")
     return verdict(spec, Result(point=point, ci_low=ci_low))
 
 
-def _registered(ctx: Context) -> dict[str, Any]:
-    """The registered Batch E rule (wilson_hull) in the same run (D-032 R2)."""
-    m = _metric(ctx, PRIMARY, REGISTERED_INTERVAL)
+def _wilson_hull_check(ctx: Context) -> dict[str, Any]:
+    """The robustness check (wilson_hull interval) in the same run."""
+    m = _metric(ctx, PRIMARY, HULL_INTERVAL)
     return {
-        "interval": REGISTERED_INTERVAL,
+        "interval": HULL_INTERVAL,
         "point": m["point"],
         "ci_low": m["ci_low"],
         "ci_high": m["ci_high"],
@@ -405,22 +404,22 @@ def multi_operator_labels(arrivals: pd.DataFrame) -> list[str]:
     return sorted(n_owners[n_owners > 1].index.astype(str))
 
 
-@experiment("H11")
-def h11(ctx: Context) -> Result:
+@experiment("H12")
+def h12(ctx: Context) -> Result:
     """Share of valid local summaries (line segments, halves pooled) that hold, i.e. stay
     valid over the confidence interval of their fuzzy proportion (train-run clusters).
 
     Returns the share (unitless) with a cluster-bootstrap CI over line keys; details give
     counts, Hudec coverage within the line (reported, not a gate), the structural bound,
     breakdowns, the vocabulary gap, secondary segment families (operator, canton) and
-    example sentences. D-032 (revised 9 Dec 2026), docs/methods.md §4.1.
+    example sentences (docs/methods.md).
     """
     st = _settings(ctx)
     main = _metric(ctx, PRIMARY)
     summ = _summaries(ctx, PRIMARY)
     rows = summ["rows"]
     structural = [r for r in rows if r["structural"]]
-    arrivals, _, _ = _i4_tables(ctx)
+    arrivals, _, _ = study_tables(ctx)
 
     def by(field: str, values: tuple) -> dict[str, dict]:
         return {v: _share([r for r in rows if r[field] == v]) for v in values}
@@ -457,7 +456,7 @@ def h11(ctx: Context) -> Result:
         "n_valid": main["n_valid"],
         "n_hold": main["n_hold"],
         "n_fail_evidence": main["n_valid"] - main["n_hold"],
-        # Hudec coverage within the line: descriptive only (D-032 revision).
+        # Hudec coverage within the line: descriptive only.
         "n_valid_coverage_ok": coverage["n_valid_coverage_ok"],
         "n_hold_coverage_ok": coverage["n_hold_coverage_ok"],
         "share_hold_coverage_ok": coverage["share_hold_coverage_ok"],
@@ -483,34 +482,34 @@ def h11(ctx: Context) -> Result:
         "n_rows_without_line_key": summ["n_rows_without_key"],
         "examples_hold": _examples(rows, True),
         "examples_fail": _examples(rows, False),
-        # The registered Batch E rule, computed in the same run (D-032 revision R2).
-        "registered_wilson_hull": _registered(ctx),
+        # Robustness check: the wilson_hull interval, computed in the same run.
+        "wilson_hull_check": _wilson_hull_check(ctx),
     }
     return Result(
         point=main["point"], ci_low=main["ci_low"], ci_high=main["ci_high"], details=details
     )
 
 
-@table("srq1_h11_summaries")
+@table("srq1_evidence_summaries")
 def summaries_table(ctx: Context) -> Table:
-    """One row per valid summary of the line segments (H11): key, half, protoform, R, S, Q,
+    """One row per valid summary of the line segments (H1.2): key, half, protoform, R, S, Q,
     n, G, truth, p̂, CI, v_low, coverage and coverage_ok (descriptive), |R|/n_segment,
     structural, holds and fail reason ("evidence" or empty)."""
     rows = [{k: v for k, v in r.items() if not k.startswith("_")}
             for r in _summaries(ctx, PRIMARY)["rows"]]  # fmt: skip
-    return Table("srq1_h11_summaries", rows)
+    return Table("srq1_evidence_summaries", rows)
 
 
-@table("srq1_h11_interval_diagnostic")
+@table("srq1_evidence_interval_diagnostic")
 def interval_diagnostic_table(ctx: Context) -> Table:
-    """Descriptive, no verdict (D-032 R2): line segments, clusters in {train_runs, days},
+    """Descriptive, no verdict: line segments, clusters in {train_runs, days},
     intervals (a) wilson_hull, (b) cr1_z, (c) cr1_t, (d) wilson. Columns: clustering,
     cluster_columns, interval, measure, subset, n, k, value. Measures:
     share_hold (subset all / quantifier; n valid, k holding, value k/n),
     clusters_per_summary (interval ""; subset min / median / max; value G),
     binding_side (wilson_hull; subset in BINDING; n failing, k with that side, value k/n),
     zero_variation_guard (cr1_t; n valid, k using the guard, value k/n; subsets all,
-    p_hat_0_or_1 and p_hat_other, UC-078)."""
+    p_hat_0_or_1 and p_hat_other)."""
     out: list[dict[str, Any]] = []
 
     def add(clustering, cols, interval, measure, subset, n, k, value):
@@ -538,20 +537,20 @@ def interval_diagnostic_table(ctx: Context) -> Table:
         k = sum(r["zero_variation"] for r in rows)
         add(name, cols, "cr1_t", "zero_variation_guard", "all", len(rows), k,
             k / len(rows) if rows else None)  # fmt: skip
-        # UC-078: the zero-SE fallback split by p̂ ∈ {0, 1} vs any other p̂ (sums to "all").
+        # the zero-SE fallback split by p̂ ∈ {0, 1} vs any other p̂ (sums to "all").
         edge = [r["p_hat"] in (0.0, 1.0) for r in rows]
         for subset, want in (("p_hat_0_or_1", True), ("p_hat_other", False)):
             k = sum(r["zero_variation"] and e == want for r, e in zip(rows, edge, strict=True))
             add(name, cols, "cr1_t", "zero_variation_guard", subset, len(rows), k,
                 k / len(rows) if rows else None)  # fmt: skip
-    return Table("srq1_h11_interval_diagnostic", out)
+    return Table("srq1_evidence_interval_diagnostic", out)
 
 
-@table("srq1_h11_runtime")
+@table("srq1_evidence_runtime")
 def runtime_table(ctx: Context) -> Table:
     """Seconds per segment family (kept out of results.json so it stays deterministic)."""
     return Table(
-        "srq1_h11_runtime",
+        "srq1_evidence_runtime",
         [{"segment_family": f, "runtime_s": round(_summaries(ctx, f)["runtime_s"], 2)}
          for f in SEGMENT_FAMILIES],
     )  # fmt: skip
