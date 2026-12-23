@@ -12,14 +12,14 @@ import pytest
 import yaml
 
 from tests.answer_data import questions, tables
-from tests.factories import preregistered_period
+from tests.factories import october_period
 from urban_computing.assistant import engine
 from urban_computing.assistant.engine import (
     OWN_ARRIVALS,
     OWN_CONNECTIONS,
     answer,
     hub_arrivals,
-    pin_preregistered,
+    pin_baseline,
     verify_answer,
 )
 from urban_computing.assistant.render import EVIDENCE_NOTE, answer_view_model, evidence_text
@@ -29,7 +29,7 @@ from urban_computing.fuzzy.vocabulary import load_vocabulary
 ROOT = Path(__file__).resolve().parents[1]
 # The qc golden and the rule tests run on the fixed 2-min rule with Qc as the base (D-034),
 # on the October period the golden texts were recorded on (D-041).
-CONFIG = pin_preregistered(preregistered_period(
+CONFIG = pin_baseline(october_period(
     yaml.safe_load((ROOT / "config" / "study.yaml").read_text(encoding="utf-8"))
 ))  # fmt: skip
 VOCAB = load_vocabulary(ROOT / "config" / "vocabulary.yaml")

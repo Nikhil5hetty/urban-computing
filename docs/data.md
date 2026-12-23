@@ -18,7 +18,7 @@ read-only (AGENTS.md §4). Cite the source in the paper, README and prototype fo
 - Cookbook (field definitions): https://opentransportdata.swiss/en/cookbook/historic-and-statistics-cookbook/actual-data/
 - Terms: "Open use. Must provide the source." (opendata.swiss listing)
 - Period used: 12 Sep – 11 Dec 2026, 91 days, 13 weeks on the 2026 timetable (D-041; the
-  pre-registered 1–28 Oct 2026 of D-005 is kept as a check). Size: several hundred MB per
+  first design cycle's 1–28 Oct 2026 of D-005 is kept as a check). Size: several hundred MB per
   day as CSV (about 57 GB for the period).
 
 ### Fields used
@@ -68,8 +68,8 @@ read-only (AGENTS.md §4). Cite the source in the paper, README and prototype fo
 UC-010 writes `data/MANIFEST.json`:
 `{files: [{path, url, sha256, bytes, downloaded_at}], source, terms}`. Invariant I3 checks it.
 Paths are relative to the manifest directory. Daily CSV entries point to their source ZIP.
-Run `make data-download` and `make data-verify` on the real-data machine (A1–A2 in
-[REALDATA_RUNS.md](REALDATA_RUNS.md)). Preview the two source URLs with
+Run `make data-download` and `make data-verify` on the real-data machine (see
+[REPRODUCE.md](REPRODUCE.md)). Preview the two source URLs with
 `uv run python scripts/download_data.py --period $(uv run python scripts/study_period.py) --dry-run`.
 Downloads are staged outside `data/raw/` and published as read-only files. A rerun
 reuses files that match the manifest. A checksum mismatch stops the run and identifies

@@ -56,7 +56,7 @@ ROOT = Path(__file__).resolve().parents[1]
 APP = yaml.safe_load((ROOT / "config" / "study.yaml").read_text(encoding="utf-8"))  # the app
 # The synthetic tests run unweighted (half_life_days None, D-040 weights tested separately).
 CONFIG = {**APP, "exact_trip": {**APP["exact_trip"], "half_life_days": None}}
-# The synthetic scenario tests the UC-090 / UC-094 mechanics with the pre-registered slack
+# The synthetic scenario tests the UC-090 / UC-094 mechanics with the plain slack
 # words; the app's D-038 grace words (CONFIG) are tested in test_grace_words_* and on the
 # real data (UC-095).
 OFFICIAL = {
@@ -927,7 +927,7 @@ def test_design_board_on_october_data():
     tracks = pd.read_parquet(p / "hub_tracks.parquet")
     q = PlannerQuery(origin="Bumpliz Nord", destination="Zürich HB", travel_date=FRIDAY,
                      depart_after="07:15")  # fmt: skip
-    october = f.preregistered_period(APP)  # the board shows the October data (D-041)
+    october = f.october_period(APP)  # the board shows the October data (D-041)
     checks = search(q, arrivals, connections, VOCAB, october, hub_trips, tracks)
     cards = {c["key"]: c for c in list_view_model(q, checks)["cards"]}
     ir16 = "S52#16223 07:19>07:26 | IR16#2163 07:36>08:54"

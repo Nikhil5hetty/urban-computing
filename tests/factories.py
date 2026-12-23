@@ -48,18 +48,18 @@ def _coerce(df: pd.DataFrame, schema: dict[str, str]) -> pd.DataFrame:
     return out
 
 
-PREREGISTERED_PERIOD = {"start": date(2026, 10, 1), "end": date(2026, 10, 28)}  # D-005
-PREREGISTERED_HALVES = {"first": [date(2026, 10, 1), date(2026, 10, 14)],
+OCTOBER_PERIOD = {"start": date(2026, 10, 1), "end": date(2026, 10, 28)}  # D-005
+OCTOBER_HALVES = {"first": [date(2026, 10, 1), date(2026, 10, 14)],
                         "second": [date(2026, 10, 15), date(2026, 10, 28)]}  # fmt: skip
 
 
-def preregistered_period(config: dict) -> dict:
-    """A copy of `config` on the pre-registered 1-28 Oct 2026 (D-005) instead of the study's
+def october_period(config: dict) -> dict:
+    """A copy of `config` on the first design cycle's 1-28 Oct 2026 instead of the study's
     13 weeks (D-041): for tests whose rows sit just outside October to test the period
     filter, or that compare with texts recorded on October."""
     out = copy.deepcopy(config)
-    out["data"]["period"] = dict(PREREGISTERED_PERIOD)
-    out["data"]["halves"] = {k: list(v) for k, v in PREREGISTERED_HALVES.items()}
+    out["data"]["period"] = dict(OCTOBER_PERIOD)
+    out["data"]["halves"] = {k: list(v) for k, v in OCTOBER_HALVES.items()}
     return out
 
 
@@ -184,7 +184,7 @@ def sample_question(**overrides):
 
 
 def sample_answer(decision: str = "at_risk", **overrides):
-    """A plausible Answer for UI / LLM / evaluation tests (numbers are made up)."""
+    """A plausible Answer for UI and evaluation tests (numbers are made up)."""
     from urban_computing.assistant.contract import Answer, Explanation, Provenance
 
     base = {

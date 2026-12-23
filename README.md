@@ -5,30 +5,50 @@ linguistic summaries (Computing with Words).
 Seminar Urban Computing, Human-IST, University of Fribourg, AS-2026.
 
 A commuter asks whether their connection is reliable. The assistant answers with a decision
-word (*safe / at risk / risky*) and an explanation in quantified sentences whose truth is
-computed from open Swiss transport data. We also test whether an LLM that phrases such
-answers stays truthful, using a crisp and a fuzzy checker.
+word (*safe / at risk / risky*) and explains it with quantified sentences ("On about half of
+the days the change was missed") whose truth is computed from the open Swiss Ist-Daten. The
+decision and the sentences come from the same truth computation.
 
-- Project spec: [docs/PROJECT.md](docs/PROJECT.md)
-- For coding agents: [AGENTS.md](AGENTS.md)
-- Tickets: [tickets/](tickets/) (mirrored on the GitHub Project board)
-- Decisions: [docs/decisions.md](docs/decisions.md)
-- Evaluation: [docs/evaluation.md](docs/evaluation.md), [eval/hypotheses.yaml](eval/hypotheses.yaml)
+## Research questions and hypotheses
 
-## Quick start
+**Main RQ.** Can fuzzy linguistic summaries be the explainable core of a citizen-facing
+assistant that answers questions about the reliability of Swiss public-transport trips?
+
+| RQ | Question | Hypotheses |
+|---|---|---|
+| SRQ1 | *Is the answer about my trip?* | **H1.1** masking: network-wide sentences hide local differences. **H1.2** evidence check: most valid sentences about a passenger's own line hold over the confidence interval of their proportion. |
+| SRQ2 | *At risk for whom?* | **H2.1** crisp vs fuzzy change rule: the official crisp rule and the fuzzy rule give a different verdict for a non-trivial share of changes. **H2.2** tight changes: they differ more often when the planned spare is small. |
+
+Exact definitions and decision rules: [eval/hypotheses.yaml](eval/hypotheses.yaml).
+Formulas and sources: [docs/methods.md](docs/methods.md). How the study took this shape:
+[docs/DESIGN.md](docs/DESIGN.md).
+
+## Reproduce
 
 ```bash
-make install       # needs uv
-make check         # lint + tests
-make eval-sample   # full pipeline on synthetic data
+make install             # needs uv and Python >= 3.11
+make check               # lint + tests, offline
+make reproduce-sample    # whole pipeline on the synthetic fixture -> paper/main.pdf (red banner)
+make reproduce           # real data: download -> tables -> evaluation -> paper (about 57 GB raw)
 ```
 
-Real data: see [docs/data.md](docs/data.md) and ticket UC-010.
+Details, hardware and expected outputs: [docs/REPRODUCE.md](docs/REPRODUCE.md). On the
+UBELIX cluster: `sbatch slurm/reproduce.sbatch`.
 
-Prototype: installation in [docs/INSTALL.md](docs/INSTALL.md), user manual in
-[docs/USER_MANUAL.md](docs/USER_MANUAL.md). Final report: [paper/](paper/) (UC-110).
+## Repository
+
+```
+eval/hypotheses.yaml     the two research questions, four hypotheses and six invariants
+config/                  study parameters (study.yaml) and fuzzy words (vocabulary.yaml)
+src/urban_computing/     data pipeline, fuzzy core, assistant, evaluation
+scripts/                 command-line entry points used by the Makefile
+app/                     Streamlit prototype (docs/INSTALL.md, docs/USER_MANUAL.md)
+paper/                   final report (ACM acmart); every number comes from results.json
+tests/                   pytest; tests/fixtures holds small synthetic data only
+docs/                    methods, data, design history, reproduction
+```
 
 ## Data source
 
-Ist-Daten and service-point data: opentransportdata.swiss (open use, must provide the
-source). No data is stored in this repository.
+Ist-Daten, HRDF timetable and service-point data: opentransportdata.swiss (open use, must
+provide the source). No data is stored in this repository.

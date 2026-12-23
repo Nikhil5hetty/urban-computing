@@ -5,11 +5,11 @@
 
 Contents:
 - paper.pdf        paper/main.pdf (build it first, see paper/README.md)
-- slides.pdf       slides/main.pdf, if built (see slides/README.md)
+- slides.pdf       slides/main.pdf, if present
 - REPORT.md        results/REPORT.md of the real-data run (`make eval`)
 - INSTALL.md, USER_MANUAL.md   from docs/
-- source.zip       `git archive HEAD`: tracked files only, so no data, results or LLM
-                   outputs (all gitignored); checked to contain nothing under data/ except
+- source.zip       `git archive HEAD`: tracked files only, so no data or results
+                   (all gitignored); checked to contain nothing under data/ except
                    the placeholder files
 - MANIFEST.txt     commit, and SHA-256 and size of every file above
 

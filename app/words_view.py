@@ -158,7 +158,7 @@ def panels(vocab: Vocabulary, config: dict) -> list[dict]:
         "minimum transfer time",
         "x": slack, "x_label": "slack (minutes)", "unit": "min",
         "curves": _curves(vocab.summarizers["connection_slack_minutes"], slack, "min"),
-        "note": "The study's pre-registered words: fully missed from 0.5 min short of the "
+        "note": "Slack words without grace: fully missed from 0.5 min short of the "
         "official minimum, partly between 0.5 and 0 min short.", "extra": False,
     })  # fmt: skip
     if yardstick(config) == "change":

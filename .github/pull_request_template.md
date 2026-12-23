@@ -1,22 +1,14 @@
-## Ticket
-UC-XXX — Closes #<issue> (number in `tickets/ISSUE_MAP.json`)
-
 ## What changed
 <!-- 3–6 bullets -->
 
 ## How it was tested
 <!-- commands you ran and a short summary of their output -->
 - [ ] `make check` green
-- [ ] `make test-realdata` (only if the ticket has `realdata: true`) — output summary:
+- [ ] `make reproduce-sample` builds the paper on the synthetic sample
 
-## Acceptance criteria
-<!-- copy the checklist from the ticket and tick each item; name the test that covers it -->
-
-## Definition of Done (AGENTS.md §6)
-- [ ] Changes stay inside the ticket's `touches:` paths (or reasons given below)
-- [ ] No files under `data/raw/` written; no data / weights / LLM outputs committed
+## Checklist
+- [ ] No files under `data/raw/` written; no data or results committed
 - [ ] `eval/hypotheses.yaml` thresholds unchanged
-- [ ] Docs updated as the ticket requires
-- [ ] Ticket file set to `status: done`
+- [ ] Docs updated (`docs/methods.md`, `docs/REPRODUCE.md`, ...) where the change needs it
 
-## Deviations, decision proposals, `TODO(verify)` items
+## Deviations and open `TODO(verify)` items

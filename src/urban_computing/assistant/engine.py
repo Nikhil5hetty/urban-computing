@@ -353,25 +353,20 @@ def explanation_rule(config: dict) -> str:
 
 
 def pin_qc(config: dict) -> dict:
-    """Copy of `config` with `assistant.explanation_rule: qc`. SRQ3, the language-model
-    prompts, I4 and every experiment use it: the Batch C fuzzy_grounded prompts contained the
-    Qc-selected sentences (D-032 R2, UC-078)."""
+    """Copy of `config` with `assistant.explanation_rule: qc` (Hudec quality, the baseline)."""
     return {**config, "assistant": {**(config.get("assistant") or {}), "explanation_rule": QC}}
 
 
 def with_app_rules(config: dict) -> dict:
     """Copy of an official-rule `config` (`assistant.transfer.with_official`) with the
-    explanation rule the app uses: `evidence` (D-032 R2, UC-078). The app (`app_config`) and
-    invariant I4 both use it, so I4 checks exactly what the app shows (D-034)."""
+    explanation rule the app uses: `evidence` (the H1.2 evidence check)."""
     assistant = {**(config.get("assistant") or {}), "explanation_rule": EVIDENCE}
     return {**config, "assistant": assistant}
 
 
-def pin_preregistered(config: dict) -> dict:
-    """Copy of `config` on the pre-registered rules (D-034): the fixed 2-minute transfer rule
-    (D-009) and the Qc-selected explanation sentences (D-029). H2a, H2b, H3a-H3c, their
-    ablation rows, the Batch C prompts and the old question set (eval/questions.jsonl) use
-    it, so they stay reproducible while the defaults are the revised rules."""
+def pin_baseline(config: dict) -> dict:
+    """Copy of `config` on the baseline rules: the fixed 2-minute transfer rule and the
+    Qc-selected explanation sentences. Tests use it for answers on a fixed rule."""
     return pin_qc(pin_fixed(config))
 
 

@@ -1,4 +1,4 @@
-"""Reproduce paper/figures/app_*.png (UC-060) with headless Chrome over the DevTools protocol.
+"""Reproduce paper/figures/app_{explore,trip,about}.png with headless Chrome (DevTools).
 
     uv run streamlit run app/main.py --server.headless true --server.port 8599 \\
         --theme.base light --client.toolbarMode minimal -- --sample &
@@ -24,18 +24,10 @@ from pathlib import Path
 import websockets
 
 ROOT = Path(__file__).resolve().parents[1]
-QUESTION = {
-    "hub": "Bern",
-    "arr_line": "IR35",
-    "time_band": "evening_peak",
-    "day": "all",
-    "margin": "4",
-}  # eval question q0003 (has a cached chatbot answer; the paper's SRQ2 example)
 VIEWS = {
-    "app_form.png": {"view": "answer"},  # the question form (sidebar) next to the answer
-    "app_answer.png": {**QUESTION, "view": "answer"},
-    "app_official.png": {**QUESTION, "view": "official"},
-    "app_chatbot.png": {**QUESTION, "view": "chatbot"},
+    "app_explore.png": {"view": "explore"},  # strict vs fuzzy punctuality (SRQ1)
+    "app_trip.png": {"view": "trip"},  # strict vs fuzzy connection (SRQ2)
+    "app_about.png": {"view": "about"},
 }
 DONE_MARKER = "Data: opentransportdata.swiss"
 

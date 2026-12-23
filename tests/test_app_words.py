@@ -150,7 +150,7 @@ def test_words_view_marks_the_connections_p_miss(monkeypatch):
 
 
 def test_grace_panel_is_shown_and_the_change_panel_is_the_exact_trip_word():
-    """UC-095 (D-038): the grace words are shown next to the pre-registered ones; under the
+    """UC-095 (D-038): the grace words are shown next to the plain ones; under the
     D-045 change rule the Exact trip's word is the change membership (`s_change`): the
     official rule c < T with a soft edge of 1 min, one curve per official minimum."""
     panels = _by_key()
@@ -159,7 +159,7 @@ def test_grace_panel_is_shown_and_the_change_panel_is_the_exact_trip_word():
     missed = next(c for c in grace["curves"] if c["word"] == "missed")
     assert missed["breaks"] == [None, None, -3, -1]
     assert "fully missed from 3 min short" in grace["note"]
-    assert "pre-registered" in panels["s_slack"]["note"]
+    assert "without grace" in panels["s_slack"]["note"]
     change = panels["s_change"]
     assert change["title"] == "S · Missed at a change (used by the Exact trip)"
     assert [c["breaks"] for c in change["curves"]] == [[4, 5, 6], [5, 6, 7], [6, 7, 8]]

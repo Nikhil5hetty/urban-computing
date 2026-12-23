@@ -2,7 +2,7 @@
 
 **I5 PASS** · 93.36% (11,737,921 of 12,572,673 arrivals)
 
-Operating days 2026-09-12 through 2026-12-11 (inclusive). Punctual means strictly less than 3 minutes late. I5 uses the preregistered interval [80%, 99%]. It counts regular, stopping train arrivals with REAL status and both planned and actual arrival times. It excludes cancellations and arrivals whose planned or actual arrival falls in the ambiguous DST hour. A cancellation has no observed delay for I5. In SRQ3 it counts as a missed connection under D-023.
+Operating days 2026-09-12 through 2026-12-11 (inclusive). Punctual means strictly less than 3 minutes late. I5 uses the fixed interval [80%, 99%]. It counts regular, stopping train arrivals with REAL status and both planned and actual arrival times. It excludes cancellations and arrivals whose planned or actual arrival falls in the ambiguous DST hour. A cancellation has no observed delay for I5.
 
 Product, anomaly and DST counts cover all stop-event rows in the study period. Timestamp anomaly counts compare available timestamps, including forecasts.
 

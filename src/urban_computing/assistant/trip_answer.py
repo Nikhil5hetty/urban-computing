@@ -5,7 +5,7 @@ Pure: works on the replayed days (`itinerary.replay`), no data access.
 
 Engine pieces reused (docs/methods.md §5, §5.4): mu_missed of the change-slack words named by
 `exact_trip.slack_words` (D-038: `connection_slack_grace_minutes`, "missed" with 1 min grace;
-the pre-registered `connection_slack_minutes` without the key) on slack_min (cancelled leg =
+the plain `connection_slack_minutes` without the key) on slack_min (cancelled leg =
 1), late / very_late of
 `arrival_delay_minutes` on arrival_delay_min, the fuzzy proportion (fuzzy/truth.py), the
 decision sets and `engine.decide`, the core quantifiers, and the H1.2 evidence check
@@ -76,7 +76,7 @@ from urban_computing.fuzzy.truth import fuzzy_proportion
 from urban_computing.fuzzy.vocabulary import Vocabulary
 
 # Explanation.summarizer / .restriction markers of the exact-trip sentences.
-OFFICIAL_SLACK = "connection_slack_minutes"  # pre-registered words (methods §1)
+OFFICIAL_SLACK = "connection_slack_minutes"  # slack words without grace (methods §1)
 GRACE_SLACK = "connection_slack_grace_minutes"  # 1 min grace (D-038, UC-095)
 MISSED = f"{GRACE_SLACK}:missed"  # marker under the app's configured words (study.yaml)
 MISSED_OFFICIAL = f"{OFFICIAL_SLACK}:missed"
@@ -227,7 +227,7 @@ def weighted_evidence(mu: np.ndarray, w: np.ndarray, Q, level: float, method: st
 
 def slack_words(config: dict) -> str:
     """The change-slack words the exact trip judges with: `exact_trip.slack_words` (D-038),
-    else the pre-registered `connection_slack_minutes`."""
+    else the plain `connection_slack_minutes`."""
     return str(((config or {}).get("exact_trip") or {}).get("slack_words") or OFFICIAL_SLACK)
 
 

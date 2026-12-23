@@ -19,13 +19,6 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-# Only needed on UBELIX for UC-040 / UC-043. Never import these at module top level
-# outside src/urban_computing/llm/.
-llm = [
-    "transformers>=4.56",
-    "torch>=2.4",
-    "accelerate>=0.34",
-]
 dev = [
     "pytest>=8.0",
     "pytest-cov>=5.0",

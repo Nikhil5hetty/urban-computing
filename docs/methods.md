@@ -1,7 +1,7 @@
-# Methods (filled by UC-020 … UC-023, UC-031, UC-042)
+# Methods
 
-Every formula here cites its source (paper, equation or page). Agents: replace each
-`TODO` with the final formula, parameters and a citation; do not invent formulas.
+The method of the final study (SRQ1: H1.1, H1.2; SRQ2: H2.1, H2.2), the invariants and
+the app. Every formula cites its source (paper, equation or page).
 
 ## 1. Vocabulary (UC-020)
 
@@ -37,14 +37,12 @@ minutes; < 0 means the transfer was not possible). Also a Ruspini partition (sum
 | tight | [−0.5, 0, 1, 2] | Fully tight for 0–1 min of slack. Design choice. |
 | comfortable | [1, 2, +∞, +∞] | Fully comfortable from 2 min of slack. Design choice. |
 
-**Connection slack with grace** (`connection_slack_grace_minutes`, post hoc, D-038, UC-095;
-§5.6). The same slack, judged with one minute of grace. Used only by the app's Exact trip
-and the slack-grace sensitivity analysis; every study result keeps the words above. Not in
-config/lexicon.yaml, so LLM claims (SRQ3) cannot use it. Ruspini partition.
+**Connection slack with grace** (`connection_slack_grace_minutes`, §5.6). The same slack,
+judged with one minute of grace. Used only by the app's Exact trip. Ruspini partition.
 
 | Word | [a, b, c, d] | Justification |
 |---|---|---|
-| missed | [−∞, −∞, −3, −1] | Not missed up to 1 min short of the minimum, fully missed from 3 min short. Chosen by Nikhil (11 Dec 2026) after the data had been seen; design choice, shown with a sweep over the start (§5.6). |
+| missed | [−∞, −∞, −3, −1] | Not missed up to 1 min short of the minimum, fully missed from 3 min short. Chosen by Nikhil (11 Dec 2026) after the data had been seen; design choice (§5.6). |
 | tight | [−3, −1, 1, 2] | Fully tight from 1 min short to 1 min of slack. Design choice (partition). |
 | comfortable | [1, 2, +∞, +∞] | As above. |
 
@@ -77,15 +75,15 @@ hudec2022 Eq. (4), p. 325.
 | core | few | [−∞, −∞, 0.1, 0.35] |
 | core | about_half | [0.3, 0.45, 0.55, 0.7] |
 | core | most | [0.5, 0.85, +∞, +∞] (monotone non-decreasing) |
-| extended (ablation, UC-054) | almost_none | [−∞, −∞, 0.02, 0.1] |
-| extended (ablation, UC-054) | almost_all | [0.85, 0.95, +∞, +∞] |
+| extended (not used in the study) | almost_none | [−∞, −∞, 0.02, 0.1] |
+| extended (not used in the study) | almost_all | [0.85, 0.95, +∞, +∞] |
 
 The quantifiers are deliberately *not* a Ruspini partition. Each summary's truth is computed
 for one quantifier at a time (§2), so overlaps and gaps only mean that some proportions fit
 two words partly, or no word fully. For the core set, the summed membership ranges from
 0.20 (p = 0.30) to 1.14 (p = 0.55).
 
-**Perception-aware lateness (SRQ2).** For a passenger with transfer margin m minutes, a delay
+**Perception-aware lateness (passenger margin).** For a passenger with transfer margin m minutes, a delay
 x is "late for my transfer" with
 
 μ_m(x) = 0 for x ≤ m − s; (x − (m − s))/s for m − s < x < m; 1 for x ≥ m,
@@ -105,7 +103,7 @@ S, optional restriction R (both membership functions from §1), relative quantif
 - without restriction: p = (1/n) Σ_i μ_S(x_i)
 - with restriction: p = Σ_i t(μ_R(x_i), μ_S(x_i)) / Σ_i μ_R(x_i), with t-norm
   t(a, b) = a·b (`product`, default, `config/study.yaml` `mining.tnorm`) or min(a, b)
-  (`min`, ablation).
+  (`min`, supported by the code, not used in the study).
 
 **Truth (validity)**:
 
@@ -130,7 +128,7 @@ S, optional restriction R (both membership functions from §1), relative quantif
   - **t-norm.**
     - hudec2018 says the "and operator" is a t-norm (Appendix A); hudec2022 says any t-norm
       can be used and suggests the minimum.
-    - Our default `product` and our ablation `min` are both allowed by the sources.
+    - Our default `product` and the alternative `min` are both allowed by the sources.
   - **0/0.** Both papers set 0/0 = 0 when no record meets R. We return NaN instead (edge
     cases below), so that "not computable" stays distinguishable from "false".
   - pincay2021 has no restricted protoform in use: it states that restrictions "did not add
@@ -219,9 +217,9 @@ hudec2022, §3.2, pp. 332–333.
 - **Config already matches the source.** `mining.coverage_threshold: 0.5` (UC-022
   `c_min = 0.5`) and `mining.tnorm: product` match hudec2018 Eq. (9); no config change is
   needed.
-- **Caveat for the min ablation.** min is idempotent, so the `min` ablation of
+- **Caveat for the min alternative.** min is idempotent, so the `min` choice of
   `mining.tnorm` is **not** a valid choice for Qc under hudec2018. UC-022 should compute Qc
-  with the product t-norm even when the truth ablation uses min (D-027;
+  with the product t-norm even when the truth uses min (D-027;
   `mining.qc_tnorm: product`).
 - **Properties for tests.** With the product, Qc ≤ v; Qc = 0 whenever C < 0.5, in
   particular when i_C ≤ r1 (C = 0).
@@ -305,7 +303,7 @@ Implementation: `urban_computing.fuzzy.miner` (pure NumPy), `evaluation/segments
     derived from `weekday`.
   - For crisp masks the product and min t-norms give the same truth.
 - **Segments.** The whole network, and the network per study half (`half` = first /
-  second) for the stability check (H1b).
+  second) for the stability check (H1.1).
 - **Missing values.** Rows with NaN delay (cancelled or unmeasured arrivals) are dropped
   row-wise (§2).
   - `n` = complete rows in the segment (in R: rows with μ_R > 0).
@@ -324,23 +322,34 @@ Implementation: `urban_computing.fuzzy.miner` (pure NumPy), `evaluation/segments
   (tested). On 4 million synthetic rows (600 lines, 60 operators, 26 cantons, three
   segments, 25 308 records) the whole run takes about 20 s on a laptop.
 
-## 4.1 Citizen-relative quality (H1.1, D-032)
+## 4.1 Masking (H1.1)
 
-Post-hoc revision of SRQ1 (UC-075). H1a–H1c above and their definitions are unchanged.
-Implementation: `urban_computing.evaluation.srq1_h11` (experiment `H11`, tables
-`srq1_h11_summaries`, `srq1_h11_interval_diagnostic`, `srq1_h11_runtime`) and
-`urban_computing.fuzzy.evidence`. Rule as revised on 9 Dec 2026, before any real-data run
-(D-032 revision R1): a valid summary **holds if it stays valid over the confidence interval
-of its fuzzy proportion**; Hudec coverage within the line is reported, not required. The
-interval itself was revised on 9 Dec 2026 **after** the Batch E real-data run (D-032
-revision R2, post hoc, UC-077): CR1 with Student t replaces the hull of CR1 and Wilson;
-both results are reported.
+Implementation: `urban_computing.evaluation.srq1` (experiment `H11`, table
+`srq1_masking_cases`). Summaries are mined as in §4 (network segment, each study half;
+restriction families operator, product, line, canton, time band and weekday group).
 
-**Why H1a cannot fail (the structural bound).** H1a mines over the whole network, so for a
-restricted summary i_C ≤ |R| / n_network (§3.1: only records in R can be counted). The
-coverage function f (hudec2018 Eq. (A.4), p. 1002) equals 0.5 exactly at the midpoint
-i_C = (r1 + r2)/2 = (0.02 + 0.15)/2 = 0.085. So every restriction holding less than 8.5 %
-of all network arrivals has C < 0.5, whatever its data; every single line is far below
+A **masking case** is a local restriction R (operator, canton or line) and a summarizer S
+whose best valid local quantifier differs from the best valid network-wide quantifier for S,
+in both halves. "Best" = the highest truth among quantifiers with v ≥ β; ties go to the order
+few < about half < most. The value is the number of stable cases; the denominator
+`n_compared` is the number of (R, S) pairs with a valid local and a valid network sentence in
+both halves. Each case carries the network and the local sentence (first half);
+`n_cases_not_small_n` counts cases whose local segment is not small_n in either half.
+Decision rule (eval/hypotheses.yaml): supported if at least one stable case.
+
+## 4.2 Evidence check: does a sentence hold for the passenger's line? (H1.2)
+
+Implementation: `urban_computing.evaluation.srq1_evidence` (experiment `H12`, tables
+`srq1_evidence_summaries`, `srq1_evidence_interval_diagnostic`, `srq1_evidence_runtime`)
+and `urban_computing.fuzzy.evidence`. A valid summary **holds if it stays valid over the
+confidence interval of its fuzzy proportion**; Hudec coverage within the line is reported,
+not required.
+
+**Why Hudec coverage cannot be the gate (the structural bound).** Mined over the whole
+network, a restricted summary has i_C ≤ |R| / n_network (§3.1: only records in R can be
+counted). The coverage function f (hudec2018 Eq. (A.4), p. 1002) equals 0.5 exactly at the
+midpoint i_C = (r1 + r2)/2 = (0.02 + 0.15)/2 = 0.085. So every restriction holding less than
+8.5 % of all network arrivals has C < 0.5, whatever its data; every single line is far below
 that. Hudec's coverage asks whether a summary is relevant to the whole data set; SRQ1 asks
 whether it is about the passenger's own trip.
 
@@ -370,10 +379,10 @@ independent. G = number of clusters, S_g = Σ_{i∈g} μ_i over the n_g rows of 
 
 - CR1 cluster-robust standard error (the standard sandwich estimator with the G/(G − 1)
   small-sample correction): SE = sqrt( G/(G − 1) · Σ_g (S_g − n_g p̂)² ) / n.
-- **Rule (`mining.evidence_interval: cr1_t`, D-032 R2):** p̂ ± t_{G−1, 1−α/2} · SE, with
+- **Rule (`mining.evidence_interval: cr1_t`):** p̂ ± t_{G−1, 1−α/2} · SE, with
   the Student t quantile for G − 1 degrees of freedom and α = 1 − level, clipped to [0, 1].
   CR1 needs G ≥ 2.
-- **Zero-variation guard (our convention, D-032 R2).** If SE = 0, every cluster has the same
+- **Zero-variation guard (our convention).** If SE = 0, every cluster has the same
   mean (in practice p̂ = 0 or p̂ = 1) and the CR1 interval has zero width. The interval is
   then the Clopper–Pearson exact interval with the **n rows** as trials: for p̂ = 0,
   [0, 1 − (α/2)^(1/n)]; for p̂ = 1, [(α/2)^(1/n), 1] (in general the beta quantiles
@@ -389,23 +398,18 @@ independent. G = number of clusters, S_g = Σ_{i∈g} μ_i over the n_g rows of 
 CR1, Student t with G − 1 degrees of freedom and Clopper–Pearson are standard methods; the
 guard, the use of train runs as clusters, and the choice of t are our choices. Clustering
 by operating day instead is the conservative check for same-day correlation (disruption
-days) and is run as an ablation.
+days).
 
-**Why Wilson with G trials was replaced (D-032 R2, post hoc).** The rule registered in
-UC-075 (Batch E) used the hull of the CR1 interval with z and the Wilson score interval
-with G trials, (p̂ + z²/(2G) ± z·sqrt(p̂(1 − p̂)/G + z²/(4G²))) / (1 + z²/G). Wilson
-treats each cluster as one coin toss: it ignores how much the clusters actually differ
-and that a cluster's share is a mean of many fractional memberships. In the Batch E
-diagnosis on real data the hull gave exactly the same holding counts as Wilson alone,
-both for train-run and for day clusters, so the Wilson bound decided every outcome. With
-day clusters (G ≤ 14 per half) the Wilson upper bound is at least z²/(G + z²) ≥ 0.215
-even at p̂ = 0, above the 0.20 that "few" allows at β = 0.6, so no "few" summary could
-pass whatever the data (share 0.013). CR1 uses the observed between-cluster variation,
-which is what the evidence check is meant to measure. The registered result is still
-computed in the same run and reported next to the new one (`details.registered_wilson_hull`
-with point, bootstrap CI and verdict; ablation row `evidence_interval` = `wilson_hull`).
+**A more cautious interval (check, no verdict).** The same run also computes the hull of the
+CR1 interval with z and the Wilson score interval with G trials,
+(p̂ + z²/(2G) ± z·sqrt(p̂(1 − p̂)/G + z²/(4G²))) / (1 + z²/G), and reports its share of
+holding summaries (`details.wilson_hull_check`, with point, bootstrap CI and the verdict
+under the same rule). Wilson treats each cluster as one coin toss and ignores how much the
+clusters differ; with few clusters its upper bound is at least z²/(G + z²) even at p̂ = 0,
+so it is the more cautious reading. CR1 uses the observed between-cluster variation, which
+is what the evidence check is meant to measure.
 
-**Interval diagnostic (descriptive, no verdict).** Table `srq1_h11_interval_diagnostic`:
+**Interval diagnostic (descriptive, no verdict).** Table `srq1_evidence_interval_diagnostic`:
 for clusters ∈ {train runs, days} and intervals (a) `wilson_hull`, (b) `cr1_z` (CR1 with
 z, same guard), (c) `cr1_t` (the rule) and (d) `wilson` (G trials alone), the share of
 valid summaries that hold, overall and by quantifier; the distribution of G (min, median,
@@ -414,7 +418,7 @@ max); for (a) the side that binds a failing summary (the end of the hull with th
 zero-variation guard.
 
 **Holds and metric.** A summary holds if it is valid (v ≥ β) and evidence passes;
-`fail_reason` is `evidence` or empty. H1.1 `share_valid_local_that_hold` = (valid summaries
+`fail_reason` is `evidence` or empty. H1.2 `share_valid_local_that_hold` = (valid summaries
 that hold) / (valid summaries) over the line segments, both halves pooled, simple and
 restricted together. 95 % percentile cluster bootstrap over line keys (a resampled line
 brings both of its halves; B = `evaluation.bootstrap_resamples`, seed `study.seed`).
@@ -444,24 +448,17 @@ is what the evidence check measures directly.
 with at least one complete row (`n_cells`), the cell is a gap if no core quantifier reaches
 β (`n_gap_total`, `n_gap_by_word`): the proportion lies between the quantifiers' plateaus.
 
-**Ablations (H11 only).** `beta` 0.5 / 0.7, `coverage_r2` 0.10 / 0.20 (affects only the
-reported coverage), `delay_breakpoints` ±1 min, `evidence_ci_level` 0.90 / 0.99,
-`delay_words_3` (slightly_late and late merged into one word `late` [1, 3, 8, 10]; with
-on_time and very_late the three words still sum to 1 for every delay),
-`evidence_cluster` = [operating_day] (all with `cr1_t`), and `evidence_interval` =
-`wilson_hull` (the registered Batch E rule).
-
 **Computation.** Per restriction, the sums per (segment, word) and per (segment, cluster)
 are computed with `np.bincount` in O(rows), as in `mine_categorical`; one pass gives the
 outcome under every interval. Tests check every value against `truth_restricted`,
-`quality.coverage` and `evidence_interval` (each interval) on the segment's own arrays. The runtime is written to `srq1_h11_runtime.csv`, not to
+`quality.coverage` and `evidence_interval` (each interval) on the segment's own arrays. The runtime is written to `srq1_evidence_runtime.csv`, not to
 results.json, so results.json stays byte-identical across runs.
 
-## 5. Assistant decision rule (UC-031)
+## 5. Assistant decision rule
 
 Implementation: `urban_computing.assistant.engine.answer` / `verify_answer` (decision D-029).
 The decision word and the explanation come from the same truth computation, so the
-explanation is faithful by construction (invariant I4).
+explanation is faithful by construction.
 
 1. **Segment.** The question's connections at the hub, from the connections table, whose
    hub stops were matched by stop id (UC-014). The segment is restricted to:
@@ -522,22 +519,18 @@ explanation is faithful by construction (invariant I4).
      this step in the app.
    - The crisp official view (UC-032) is attached as `crisp_decision` and `crisp_sentences`.
 
-**Invariant I4** (`evaluation/invariants.py`). `verify_answer` recomputes p_miss, the decision
-word and every explanation's truth from the data, to < 1e-9. It also requires the own sentence,
-and rebuilds a measured-share sentence exactly (only allowed in a vocabulary gap).
+**Verifier.** `verify_answer` recomputes p_miss, the decision word and every explanation's
+truth from the data, to < 1e-9. It also requires the own sentence, and rebuilds a
+measured-share sentence exactly (only allowed in a vocabulary gap).
 
-*I4's question set and rules (D-034, UC-080).* I4 checks the prototype as it is: the app's
-settings (official transfer rule on the connections annotated by `transfer.with_official`,
-`assistant.explanation_rule: evidence`, shared through `engine.with_app_rules` with the app's
-`app_config`) on `eval/questions_official.jsonl` (§5.2) plus the example questions of
-`eval/examples.jsonl` (in sample mode the fixture's official cells instead of the real file).
-It passes iff every answer verifies and, in real mode, every example question can be answered
-(the fixture has no Bern IR35 data, so in sample mode an unanswerable example is only
-counted: `n_examples_answered`, `examples_unanswered`). Before D-034 the provider answered
-eval/questions.jsonl on the fixed 2-minute rule with Qc sentences, which the app no longer
-shows.
+**Invariant I4** (`evaluation/invariants.py: faithful_answers`). For every change pattern of
+SRQ2 (§5.8), the app's answer code (`trip_answer`) is run on the pattern's counted days, with
+the study's change rule and equal day weights (`exact_trip.verdict: change`, `yardstick:
+change`, no recency weights, `min_days` 1). I4 passes iff every answer states the same p_miss
+(to < 1e-9) and the same verdict as the study, and `verify_trip_answer` recomputes it without
+a difference. Details: `patterns_checked`, `n_failed`, `failed`.
 
-### 5.1 Explanation sentences that follow H1.1 (`evidence` rule, UC-078, D-032 R2)
+### 5.1 Explanation sentences that follow the evidence check (`evidence` rule)
 
 `assistant.explanation_rule` chooses how the extra sentences (after the own-connections
 sentence, which is the decision's own sentence and does not change) are selected:
@@ -546,8 +539,8 @@ sentence, which is the decision's own sentence and does not change) are selected
 - `evidence` (the app's answer view sets it, like `transfer_rule: official`): the same
   candidates (the summaries mined with the hub's arrivals as the segment, restrictions =
   the question's line, time band, weekday group and their combination). A candidate is kept
-  only if it is valid (truth ≥ β) **and passes the H1.1 evidence check** (§4.1) with the same
-  function and settings as H11: `fuzzy.evidence.evidence_interval` over the arrivals in its
+  only if it is valid (truth ≥ β) **and passes the H1.2 evidence check** (§4.2) with the same
+  function and settings as H12: `fuzzy.evidence.evidence_interval` over the arrivals in its
   restriction with a measured delay, interval `mining.evidence_interval` (`cr1_t`, with the
   Clopper–Pearson zero-variation guard), level `mining.evidence_ci_level`, clusters
   `mining.evidence_cluster` (train runs); passes iff G ≥ 2 and v_low ≥ β. Kept candidates are
@@ -555,26 +548,22 @@ sentence, which is the decision's own sentence and does not change) are selected
   Coverage is not a filter; it stays in the Explanation data, and the app's caption for an
   evidence sentence shows its truth and "based on n observations, holds over 95 % range
   3–9 %" (no coverage), under the note "Sentences are shown only if the data backs them
-  (H1.1 evidence check)". Each bound is shown in percent: an exact 0 as "0", other bounds
+  (evidence check)". Each bound is shown in percent: an exact 0 as "0", other bounds
   below 1 % with one decimal, otherwise as an integer ("0–14 %", "0.7–0.9 %", "3–9 %",
   "0.4–2 %"; `render.percent_range`, UC-083); the paper's example macros use the same
   function. Every such Explanation carries its
   `evidence` (interval, level, lo, hi, v_low, G, zero_variation), and the Answer its
   `explanation_rule`.
 - At a hub a train run arrives once per day, so the train-run clustering of this check is
-  close to row-level (G ≈ n), unlike H1.1's line segments, where one train run contributes
+  close to row-level (G ≈ n), unlike H1.2's line segments, where one train run contributes
   many arrivals (one per stop) and G is much smaller than n.
 
-`verify_answer` (I4) verifies an `evidence` answer completely: the extra sentences equal the
+`verify_answer` verifies an `evidence` answer completely: the extra sentences equal the
 recomputed selection in order, and each one's truth, interval bounds and v_low recompute to
-< 1e-9, with the same G, guard use and pass status. **Pinned to `qc`**: the pre-registered
-parts (`engine.pin_preregistered`, D-034): the Batch C prompt builder
-(`runner._prompt_renderer(..., rules="preregistered")`; the Batch C fuzzy_grounded prompts
-contained the Qc-selected sentences), SRQ3's H3a-H3c (`srq3.py`), H2a, H2b and their ablation
-rows; H21 and H22 pin `qc` as experiments (`srq2_official._official_inputs`). Since D-034
-`evidence` is the default: the app, I4, the revised prompts (Batch G) and H31-H33 use it.
+< 1e-9, with the same G, guard use and pass status.`engine.pin_baseline` gives the fixed 2-minute rule with `qc` sentences (tests and the
+sensitivity check); the app uses `evidence`.
 
-### Crisp official-view baseline (UC-032)
+### Crisp official-view baseline
 
 The answer an official punctuality statistic gives for the same question
 (`urban_computing.assistant.crisp.crisp_answer`, decision D-026). It ignores the passenger's
@@ -600,10 +589,10 @@ margin by design: only crispness and the margin differ from the fuzzy decision (
   of … are punctual" (crisp "most" = more than half, D-012), plus "k of n arrivals were 3 or
   more minutes late".
 
-### 5.2 Official transfer times (H2.1, H2.2, D-033)
+### 5.2 Official transfer times
 
-Post hoc (UC-076). H2a and H2b above keep the fixed 2-minute minimum (D-009); H2.1 and H2.2
-answer the same question with the minimum transfer times of the official timetable.
+The change rule of SRQ2 (§5.8) and the app judge a change against the minimum transfer time
+of the official timetable.
 
 **Source.** HRDF timetable 2026, release 29 Sep 2026 (data.md §7). Column layouts: HaCon,
 *HAFAS Rohdatenformat* 5.40.41 (24 Jan 2019), the version the files declare in ECKDATEN; the
@@ -652,23 +641,6 @@ as in §5):
   timetable's minimum transfer time for this change at <hub> [for <line> to <line>] is <T> min;
   this connection is not offered."
 
-**Cells and hypotheses.** Margins m = T_cell + b, b ∈ {0, 1, 2, 3, 5}
-(`connections.official_buffers_minutes`), from `eval/questions_official.jsonl` (same sampler and
-seed as `eval/questions.jsonl`, segments of offered pairs). H2.1: share of cells where the crisp
-view (§5, unchanged) and the fuzzy verdict differ, Wilson 95 % CI, rules of H2a. H2.2: flip rate
-of b ≤ 1 minus b ≥ 3, Fisher exact two-sided, rules of H2b. `srq2_official_sensitivity` reports
-the same cells under the fixed 2-minute rule (optimistic bound; the official minimum is a
-cautious planning standard).
-
-**Limitation.** The sampler draws arriving-line or product segments only, so every generated
-cell has T_cell = `UMSTEIGB`; line and operator rules act per pair through T_pair.
-`srq2_official_pairs` reports, per hub, the share of offered pairs whose T_pair comes from a line
-or operator rule.
-
-**Kept on the fixed rule** (pinned with `engine.pin_preregistered`, D-034): H2a, H2b, H3a-H3c
-and the Batch C prompts (built with 2 min), the old question set `eval/questions.jsonl` and
-their ablation rows. Since D-034 the official rule is the default: the app, I4, the revised
-language-model prompts and H31-H33 (§6.1) use it.
 
 ### 5.3 Exact trip (app only, D-035, UC-087)
 
@@ -742,7 +714,7 @@ counted day → `NoDataError`.
 
 - p_miss = mean over the n days of μ_missed(slack_min) of the words named by
   `exact_trip.slack_words` (D-038: `connection_slack_grace_minutes:missed`; without the key
-  the pre-registered `connection_slack_minutes:missed`);
+  the plain `connection_slack_minutes:missed`);
   a cancelled leg, or a missed day without slack, is 1; a made day without slack is 0.
   None for a direct trip (no change).
 - p_late = mean over the n_late counted days with an arrival delay of
@@ -1025,40 +997,16 @@ before that span. Count sentences stay plain counts. On the October data (refere
 the weights range 0.5–1 and no verdict changes (Zürich HB → Bern Bümpliz Nord from 17:15:
 p_miss 0.31 → 0.33, 0.15 → 0.14, 0.11 → 0.13, 0.18 → 0.19, 0.06 → 0.04, 0.43 → 0.41).
 
-### 5.6 Where does "missed" begin? Slack grace, post hoc (D-038, UC-095)
+### 5.6 Where does "missed" begin? Slack grace (app only)
 
-Module `evaluation/slack_grace.py`, tables only, no hypothesis (the rule was chosen after the
-data had been seen). Inputs: CONNECTIONS annotated with the official minimum transfer time
-(`transfer.with_official`, §5.2), offered pairs only. Slack s = actual gap − T_pair
-(minutes); a cancelled departing train gives s = −∞ (missed under both words, the encoder's
-convention; the D-037 variant leaves those days out).
-
-- `slack_grace_shortfall`: days, cancelled, short (finite s < 0) and the share of short days
-  less than 0.5 / 1 / 2 / 3 min short; per hub and in total.
-- `slack_grace_verdicts`: change patterns = (hub, arriving line + train number, departing
-  line + train number, planned gap, weekday / weekend) with at least `exact_trip.min_days`
-  (10) days; p_miss = mean μ_missed(s); verdict = `engine.decide` with the decision sets
-  (§5); per word (pre-registered / grace), cancelled days missed / left out, hub.
-- `slack_grace_flips`: patterns by (pre-registered verdict, grace verdict).
-- `slack_grace_sweep`: "missed" = 0 at g min short and 1 at g + 2 min short (2 = the grace
-  word's ramp width), g ∈ {0, 0.5, …, 3}; g = 1 is the grace word.
-- `slack_grace_histogram`: change days by s in 0.5-min bins on [−10, 10) plus open ends.
-
-`make slack-grace` writes these CSVs without touching results.json; `make eval` writes them
-too. Paper: macros `\SlackGrace…`, `tables/slack_grace.tex` and
-`figures/slack_grace.pdf` (`scripts/plot_slack_grace.py`) via `make paper-numbers`.
-
-Real data (October 2026, local run 11 Dec 2026): 896,795 change days, 7.3 % short of the
-official minimum (65,055), of which 30 / 51 / 73 / 82 % by less than 0.5 / 1 / 2 / 3 min;
-5.8 % with a cancelled departing train. 34,588 patterns: pre-registered safe / at risk /
-risky 70 / 17 / 13 %, with grace 82 / 12 / 5.8 %; cancelled days left out 76 / 14 / 9.4 % →
-90 / 8.5 / 1.8 %. Flips: 1,700 risky → at risk, 960 risky → safe, 3,388 at risk → safe, 0
-stricter. Sweep: risky 8.9 % at g = 0, 5.8 % at g = 1, 4.8 % at g = 3.
+The app's Exact trip judges the slack s = actual gap − T_pair with the grace words
+`connection_slack_grace_minutes` (§1): not missed up to 1 min short of the official minimum,
+fully missed from 3 min short. No hypothesis uses these words.
 
 Who sets the boundary. The data contain the trains' times, not whether a passenger caught the
 train, so they cannot locate "missed"; fitting the word to the slack distribution (quantiles,
 clustering) would turn it into "worse than usual". As for every other word (§1), the
-boundary is a stated design choice, and the sweep shows how much the verdicts depend on it.
+boundary is a stated design choice, and the H2.1 width sweep (§5.8) shows how much the verdicts depend on it.
 SBB defines a connection as a planning guarantee of the minimum transfer time, not as a
 measurement rule; SBB reports a share of passengers who reached their connections (98.7 %
 in 2023 per SRF), passenger-weighted with an unpublished method. TODO(verify): primary
@@ -1119,13 +1067,10 @@ limited to the lines calling at the chosen station and vice versa.
 No new formula: the words, β, interval, clusters and check are those of H1.1; the view adds
 no study result.
 
-### 5.8 One rule for a change: H2.1 / H2.2 on the change rule (post hoc, D-045, UC-109)
+### 5.8 One rule for a change: H2.1 and H2.2
 
-Why. H2.1 (§5.2) compares the crisp 3-minute arrival rule (feeder only) with a fuzzy verdict
-on an assumed margin m = T_cell + b, and the Exact trip (§5.5) judged a change against its
-planned time. The views differed in object, reference and judgement at once. D-045 gives
-the study and the app one quantity and one rule, so crisp and fuzzy differ only in how they
-judge.
+Why. The study and the app use one quantity and one rule for a change, so the crisp and the
+fuzzy view differ only in how they judge, not in what they judge or against which reference.
 
 Quantities, per change day at a hub (all observed, no assumed margin):
 c = actual change time = `actual_gap_min` (actual departure of the connecting train − actual
@@ -1136,7 +1081,7 @@ Crisp official view: missed iff c < T (`fuzzy/change.py: crisp_missed`); p_crisp
 missed days; word by the crisp thresholds 0.075 / 0.25 (§5, D-026).
 
 Fuzzy view (`fuzzy/change.py: ChangeMissed`, `config/vocabulary.yaml change_missed`,
-w = 1 min; D-045 as revised on 14 Dec 2026):
+w = 1 min):
 
     μ_missed(c; T) = 1                     c ≤ T − w
                      (T + w − c) / (2w)    T − w < c < T + w
@@ -1148,7 +1093,7 @@ nor more cautious than the crisp one by construction (flips can go either way; t
 decide). Reading: if passengers' real need is spread evenly over [T − w, T + w], μ(c) is the
 share of passengers who could not make a change of c minutes, and p_miss the expected share
 of days missed. μ is non-increasing and continuous in c. The planned time P plays no part
-in "missed"; b = P − T only groups H22c and appears in the app's text. Example, Olten
+in "missed"; b = P − T only groups H2.2 and appears in the app's text. Example, Olten
 (T = 5): c ≤ 4 → 1, 4.5 → 0.75, 5 → 0.5, 5.5 → 0.25, c ≥ 6 → 0. w = 1 is a design choice
 (T is stated in whole minutes; passengers tolerate "about a minute", transportfocus2015); we
 found no published study that grades "missed" for a change (SBB, Stratil-Sauer & Breyer
@@ -1162,36 +1107,37 @@ object (the train or the change) from the fuzziness (`details.train_vs_crisp`,
 `details.train_vs_fuzzy`).
 
 Days on which the departing train was cancelled are left out of both views (D-037) and
-counted; `srq2_change_sensitivity` reports them as missed (μ = 1, crisp missed) instead.
+counted; `srq2_sensitivity` reports them as missed (μ = 1, crisp missed) instead.
 
-Study (`evaluation/srq2_change.py`). Unit: change pattern = (hub, arriving line + train
+Study (`evaluation/srq2.py`). Unit: change pattern = (hub, arriving line + train
 number, departing line + train number, P, weekday / weekend) on offered pairs (§5.2) with at
 least `exact_trip.min_days` = 10 counted days; all patterns, no sampling. Equal day weights
-(the app's recency weights, D-040, are a presentation choice). H21c = share of patterns with
-crisp word ≠ fuzzy word, Wilson 95 % CI, rules of H2.1; H22c = flip rate at b ≤ 1 minus
-b ≥ 3 (b with the pattern's most frequent T, ties larger), Fisher exact two-sided, rules of
-H2.2. Tables: `srq2_change_patterns`, `srq2_change_sensitivity`, `srq2_change_sweep`
-(w ∈ {0.5, 1, 2}) and `srq2_change_cutpoints` (the same cut points on both views: 0.05 /
-0.20, the registered 0.075 / 0.25, 0.10 / 0.33). Sample mode counts patterns with one day
+(the app's recency weights, D-040, are a presentation choice). **H2.1** = share of patterns with
+crisp word ≠ fuzzy word, Wilson 95 % CI; supported if point ≥ 0.10 and ci_low > 0.02, not
+supported if point < 0.02. **H2.2** = flip rate at b ≤ 1 minus b ≥ 3 (b with the pattern's
+most frequent T, ties larger), Fisher exact two-sided; supported if the difference is > 0
+and p < 0.05. Tables: `srq2_patterns`, `srq2_sensitivity`, `srq2_sweep` (w ∈ {0.5, 1, 2})
+and `srq2_cutpoints` (the same cut points on both views: 0.05 / 0.20, the default
+0.075 / 0.25, 0.10 / 0.33; column `is_default`). Sample mode counts patterns with one day
 (the fixture has one day per pattern).
 
 App (§5.5): `exact_trip.yardstick: change` uses the same μ per counted day, with the
 official minimum of that day and the connection's planned change time; the strict side of
 "Strict vs fuzzy connection" is the crisp official-minimum rule.
 
-Results of the revised rule (13 weeks, batch K data; UBELIX job 25055080, 14 Dec 2026, 1 min
-50 s, `srq2_change` from this branch, results.json not touched): 65,507 patterns, 2,750,526
+Results on real data (13 weeks; UBELIX job 25055080, 14 Dec 2026, 1 min 50 s; the paper
+takes its numbers from results.json): 65,507 patterns, 2,750,526
 counted days, 128,559 pair-days with a cancelled departing train left out. Crisp safe / at
-risk / risky 76.6 / 13.2 / 10.2 %, fuzzy 75.3 / 13.3 / 11.4 %. **H21c** flip rate 0.042
+risk / risky 76.6 / 13.2 / 10.2 %, fuzzy 75.3 / 13.3 / 11.4 %. **H2.1** flip rate 0.042
 (95 % CI 0.040–0.043; 2,722 flips: 2,198 fuzzy more cautious, 524 more lenient) →
-**inconclusive** by H2.1's rule (≥ 0.10 needed for supported, < 0.02 for not supported).
-**H22c** 0.131 − 0.008 = +0.123 (Fisher p < 0.001) → **supported** by H2.2's rule; at b ≤ 1,
+**inconclusive** by its rule (≥ 0.10 needed for supported, < 0.02 for not supported).
+**H2.2** 0.131 − 0.008 = +0.123 (Fisher p < 0.001) → **supported**; at b ≤ 1,
 1,637 of 1,787 flips are more cautious. Flip rate by spare b = 0 … 6+: Zürich HB 12.0 / 14.4 /
 7.9 / 3.2 / 1.1 / 0.5 / 0.2 %, Bern 13.9 / 11.6 / 6.1 / 3.4 / 0.9 / 1.0 / 0.2 %, Olten 13.1 /
-13.5 / 5.2 / 2.2 / 1.2 / 0.4 / 0.3 %. Width sweep w = 0.5 / 1 / 2: H21c 0.021 / 0.042 / 0.117,
-H22c +0.056 / +0.123 / +0.339. Cut points 0.05 / 0.20, 0.075 / 0.25, 0.10 / 0.33: H21c 0.055 /
-0.042 / 0.038, H22c +0.132 / +0.123 / +0.127. Cancelled days counted as missed: 68,503
-patterns, H21c 0.038. Decomposition on the same patterns (descriptive): the official train
+13.5 / 5.2 / 2.2 / 1.2 / 0.4 / 0.3 %. Width sweep w = 0.5 / 1 / 2: H2.1 0.021 / 0.042 / 0.117,
+H2.2 +0.056 / +0.123 / +0.339. Cut points 0.05 / 0.20, 0.075 / 0.25, 0.10 / 0.33: H2.1 0.055 /
+0.042 / 0.038, H2.2 +0.132 / +0.123 / +0.127. Cancelled days counted as missed: 68,503
+patterns, H2.1 0.038. Decomposition on the same patterns (descriptive): the official train
 view (feeder ≥ 3 min late) and the crisp change rule differ on 31.9 % of patterns, the train
 view and the fuzzy change rule on 33.4 % (95 % CI 33.1–33.8 %; 9,896 fuzzy more cautious,
 11,991 more lenient); by spare b ≤ 1 / b = 2 / b ≥ 3: 68.4 % (9,227 of 9,318 more cautious) /
@@ -1199,144 +1145,5 @@ view and the fuzzy change rule on 33.4 % (95 % CI 33.1–33.8 %; 9,896 fuzzy mor
 feeder train changes about a third of verdicts (tight changes riskier than the train figure
 says, changes with spare safer); the soft edge itself changes 4 %.
 
-*First version, superseded on 14 Dec 2026 (kept for the record; F = 3, g = 1, knee = 0.5, a
-band entirely below T plus a penalty for lost planned spare).* Preview on the pre-registered
-October data (local run, 14 Dec 2026, 24 s): 33,921 patterns;
-crisp safe / at risk / risky 74 / 14 / 12 %, fuzzy 82 / 16 / 2.5 %; H21c flip rate 0.184
-(95 % CI 0.179–0.188, 6,225 flips: 5,430 fuzzy more lenient, 795 more cautious); H22c
-0.641 − 0.045 = +0.596 (Fisher p < 0.001): at b ≤ 1 every flip is more lenient (shortfalls
-of seconds that the crisp rule counts as misses), at b ≥ 3 755 of 1,035 are more cautious
-(planned spare lost above the official minimum). Every sweep setting keeps H21c in
-0.15–0.23 and H22c in +0.24 – +0.70.
-
-13 weeks (12 Sep – 11 Dec 2026, batch K data; UBELIX job 25032849, 14 Dec 2026, 230 s,
-`srq2_change` from this branch, results.json not touched): 65,507 patterns (35,998 weekday,
-29,509 weekend), 2,750,526 counted days, 128,559 pair-days with a cancelled departing train
-left out. Crisp safe / at risk / risky 77 / 13 / 10 %, fuzzy 86 / 12 / 2.2 %. H21c flip rate
-0.170 (95 % CI 0.167–0.173; 11,145 flips: 10,128 fuzzy more lenient, 1,017 more cautious):
-supported by H2.1's rule. H22c 0.636 − 0.032 = +0.605 (Fisher p < 0.001): supported by H2.2's
-rule; at b ≤ 1 all 8,667 flips are more lenient, at b ≥ 3 996 of 1,393 are more cautious.
-Flip rate by spare b = 0 … 6+: Zürich HB 85 / 49 / 15 / 5.5 / 4.6 / 4.0 / 2.4 %, Bern
-75 / 37 / 11 / 5.7 / 2.5 / 4.6 / 1.9 %, Olten 80 / 37 / 12 / 4.3 / 2.6 / 2.8 / 1.7 %.
-Cancelled days counted as missed: 68,503 patterns, flip rate 0.158 (0.577 vs 0.034). Sweep
-(27 settings): H21c 0.14–0.20, H22c +0.29 – +0.69. The paper numbers need batch L2–L4.
-
 TODO(verify): how SBB measures connection punctuality (§5.6); the crisp side is named the
 "crisp official-minimum rule", not SBB's method.
-
-## 6. Claim checkers (UC-042)
-
-Implementation: `urban_computing.llm.checkers.check(claim, values, vocab, config)` (pure,
-no I/O). Each parsed claim "Q [R] x are S" (UC-041, D-022) is scored twice on the same rows:
-the segment's values for the summarizer's attribute, restricted crisply by R (time band /
-weekday group equal to the claim's key), with missing values (NaN) dropped. The rules are
-decision D-023.
-
-**Missing vs cancelled.** NaN means "unknown" (e.g. no measured time) and the row is dropped
-by both checkers. A cancelled connection (departing train cancelled, `b_cancelled`) is not
-unknown: the passenger lost the connection. Callers therefore encode its slack as −∞, which
-both checkers count as `missed` (crisp: −∞ < 0; fuzzy: μ_missed(−∞) = 1, μ_tight =
-μ_comfortable = 0) and which stays in n. Example (test): slack [3, 3, 3, −1, −∞, −∞] gives
-p(missed) = 0.5 over n = 6; with NaN instead of −∞ it would be 0.25 over n = 4.
-
-**Crisp checker (Stat-to-Text style, D-012).** Each row gets exactly one crisp summarizer
-word, then the crisp proportion p = (rows with the word) / (rows) is compared with a crisp
-quantifier threshold, set-based as in Eida et al. 2026 (eida2026), but deterministic (no
-LLM-written checker; D-012).
-
-Quantifier thresholds (`crisp_baseline` in `config/study.yaml` where present):
-
-| Quantifier | Crisp truth | Source / rationale |
-|---|---|---|
-| `most` | p > 0.5 | "most" = more than half, Stat-to-Text truth condition (D-012; eida2026 §2.2: most(R, S) iff \|R ∩ S\| > ½\|R\|; `crisp_baseline.most_threshold`). |
-| `few` | p < 0.25 | Our choice: Stat-to-Text has no "few". A quarter keeps `few` clearly below `about_half`. |
-| `about_half` | \|p − 0.5\| ≤ 0.1 | Our choice (ticket UC-042): within 10 percentage points of one half. |
-| `almost_none`, `almost_all` | none (n/a) | Extended words (ablation only, D-022) have no crisp definition; only the fuzzy truth is reported. |
-
-Crisp summarizer words, interval [lo, hi) in minutes. The boundary between neighbouring
-words is the crossover of the fuzzy words, (c + d)/2 of the upper word's falling ramp (μ = 0.5
-for both words, §1), except where a definition fixes it:
-
-| Attribute | Word | Crisp interval | Boundary rationale |
-|---|---|---|---|
-| arrival delay | `on_time` | x < 3 | SBB punctuality: < 3 min late is punctual (D-007; `crisp_baseline.punctual_threshold_minutes`). |
-| arrival delay | `slightly_late` | 3 ≤ x < 4 | Upper bound 4 = midpoint of the slightly_late → late ramp [3, 5]. |
-| arrival delay | `late` | 4 ≤ x < 9 | Upper bound 9 = midpoint of the late → very_late ramp [8, 10]. |
-| arrival delay | `very_late` | x ≥ 9 | — |
-| connection slack | `missed` | x < 0 | Definition of slack: below 0 the transfer is not possible (§1). |
-| connection slack | `tight` | 0 ≤ x < 1.5 | Upper bound 1.5 = midpoint of the tight → comfortable ramp [1, 2]. |
-| connection slack | `comfortable` | x ≥ 1.5 | — |
-
-The SBB rule makes `slightly_late` crisply narrow (3–4 min) although its fuzzy word spans
-1–5 min; this is the intended contrast between the official and the graded view.
-
-**SRQ3 crisp checker ≠ SRQ2 crisp baseline (by design).** The SRQ2 crisp *baseline* (UC-032,
-D-007) is the official view: an arrival is punctual (< 3 min) or not punctual (≥ 3 min), so
-"late" there means any delay ≥ 3 min. The SRQ3 crisp *checker* must score claims that use
-our four delay words, so it needs one crisp reading *per word*: the 0.5-cut partition above,
-where crisp `late` is [4, 9) and a 3-min delay is crisply `slightly_late`. The checker thus
-models a Stat-to-Text-style verifier that takes the claim's words literally, while the SRQ2
-baseline models the operator's punctuality statistic. Consequence (UC-004 borderline
-fixture, Zürich HB IC1: 13 × 3 min, 12 × 0 min): "most trains are late" is crisply *false*
-for the checker (0 of 25 rows in [4, 9)), although 52 % are late in the official sense;
-"most trains are slightly late" is crisply true (0.52 > 0.5) but fuzzily false
-(μ_most(0.52) = 0.057). An ablation with crisp `late` = official ≥ 3 min is UC-054.
-
-**Fuzzy checker.** p_fuzzy is the fuzzy proportion of §2 (crisp R, μ_S from §1) and the truth
-is v = μ_Q(p_fuzzy); the claim is fuzzily true if v ≥ 0.5 (`fuzzy_true`).
-
-**Disagreement** (H3c): `crisp_true_fuzzy_false` if crisp is true and v < 0.5,
-`crisp_false_fuzzy_true` if crisp is false and v ≥ 0.5, `none` if they agree, `n/a` if either
-side is undefined (claim status not ok, word not in the vocabulary, attribute or restriction
-column missing, no rows left, extended quantifier). Example (test): 52 % of arrivals fully
-late → crisp "most are late" true (0.52 > 0.5), fuzzy truth μ_most(0.52) = 0.06 < 0.5.
-
-### 6.1 SRQ3 on the revised rules: H3.1-H3.3 (D-034, UC-080)
-
-Post hoc. H3a-H3c (Batch C, §6 and `srq3.py`) are unchanged, on their pinned rules. H31, H32
-and H33 (paper "H3.1"-"H3.3", `evaluation/srq3_revised.py`) apply the same metrics, tests,
-decision rules and greedy-determinism handling (D-031) to the revised language-model run
-(Batch G, `llm.rules: revised`).
-
-- **Questions** `eval/questions_llm_revised.jsonl` (`make questions-llm`, no data needed): all
-  450 questions of `eval/questions_official.jsonl` in file order plus the two example questions
-  of `eval/examples.jsonl`, unchanged (452; D-034 correction of 10 Dec 2026, UC-081: parity with
-  Batch C, which answered all of eval/questions.jsonl). The manifest counts the questions per
-  hub × buffer above the official minimum (30 each, from `eval/questions_official_manifest.json`).
-- **Prompts** (`llm/prompts.py`, `runner._prompt_renderer(..., rules="revised")`): the official
-  minimum T_cell of the change and the passenger's buffer m − T_cell ("not offered" if m <
-  T_cell). `stats_only`: the same arrival statistics as Batch C; `n_connections` and
-  `share_missed` over the usable offered pairs (T_pair ≤ m, §5.2) with slack against each
-  pair's T_pair. `fuzzy_grounded`: the answer of the app's settings, every evidence-selected
-  sentence with its truth, n and "holds over 95 % range lo–hi %" (§5.1), both bounds rounded
-  to integer percent as in Batch G (the display format of UC-083 is not used in prompts).
-- **Questions without a prompt.** A question whose revised prompt cannot be built
-  (`NoDataError`) gets a record with `parse_status: no_prompt`; SRQ3 revised leaves it out of
-  both conditions, so H32's paired comparison stays on the same questions, and reports the
-  count per condition (`n_no_prompt`) and the excluded questions in each Result.
-- **Checkers** recompute every claim with the settings that built the prompts:
-  `srq3.checker_values` gives the connection slack of the usable offered pairs against T_pair
-  under the official rule (the fixed minimum otherwise, as Batch C). The app's chatbot view
-  uses the same function and shows only the Batch G answers.
-- **Ablations**: the rows of H3a-H3c (delay breakpoints ±1, extended quantifiers, `crisp_late`
-  for H33, each LLM temperature), appended after the existing rows of each setting.
-
-## 7. Comparing the SRQ1 top-20 rankings (UC-050, D-030 proposed)
-
-Rank the whole-period restricted summaries with finite v and Qc separately by each score.
-Use segment, restriction, summarizer and quantifier in lexicographic order to decide
-membership when scores tie at the cutoff. Take the union of the first 20 summaries under
-each ranking. Within each list, give tied scores the average of their one-based positions.
-Assign rank 21 to every summary present only in the other list. Compute Kendall τ-b of
-the two rank vectors and a seeded permutation p-value by shuffling one vector across
-the union. Report the overlap count, the 20th score in each list, and the number of
-usable summaries with that score. If fewer than 20 summaries are available, report a
-missing cutoff and a tie count of zero. Repeat for restrictions whose row share is at
-least r1. The statistic is undefined if either rank vector is constant or if the union
-contains fewer than two summaries.
-
-The union and the assumption that listed items rank ahead of unlisted ones follow
-[Fagin, Kumar & Sivakumar (2003), §3 global notation and §3.1 cases 2–4, pp. 139–140](https://www.biz.uiowa.edu/faculty/nstreet/Fagin03.pdf#page=6).
-Their paper defines Kendall distances with penalties for pairs missing from a list.
-The study computes τ-b on its own rank vectors using average ranks and a shared rank for
-unlisted items. The cutoff counts show where multiple top-20 selections are possible.

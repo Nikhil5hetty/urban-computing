@@ -1,7 +1,7 @@
-"""Pure render helpers for the prototype (UC-060).
+"""Pure render helpers for the prototype.
 
-Every text and number the app shows is derived here from an `Answer` (or from checked LLM
-claims), so it can be tested without a UI. No I/O, no Streamlit import.
+Every text and number the app shows is derived here from an `Answer`, so it can be tested
+without a UI. No I/O, no Streamlit import.
 """
 
 from __future__ import annotations

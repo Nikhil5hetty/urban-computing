@@ -47,7 +47,7 @@ APP = STUDY  # the app's settings (recency weights, D-040)
 # The rule tests below run unweighted (half_life_days None); weighting is tested at the end.
 STUDY = {**STUDY, "exact_trip": {**STUDY["exact_trip"], "half_life_days": None}}
 # The UC-088 tests pin the arrival rule (D-035 (7)); the change rule (D-036) is tested below.
-# Both pin the pre-registered slack words; the D-038 grace words (the app's setting) are
+# Both pin the plain slack words; the D-038 grace words (the app's setting) are
 # tested at the end (UC-095).
 OFFICIAL = {"slack_words": OFFICIAL_SLACK, "yardstick": "official"}
 CONFIG = {**STUDY, "exact_trip": {**STUDY["exact_trip"], "verdict": "arrival", **OFFICIAL}}
@@ -594,7 +594,7 @@ def test_methods_documents_the_journey_planner():
 
 
 def test_the_app_judges_with_the_grace_words():
-    """D-038: study.yaml names the grace words; without the key the pre-registered ones."""
+    """D-038: study.yaml names the grace words; without the key the plain ones."""
     assert slack_words(STUDY) == GRACE_SLACK and slack_words({}) == OFFICIAL_SLACK
     assert grace_of(VOCAB.summarizers[GRACE_SLACK]["missed"]) == (1.0, 3.0)
     assert grace_of(VOCAB.summarizers[OFFICIAL_SLACK]["missed"]) == (0.0, 0.5)

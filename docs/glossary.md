@@ -36,4 +36,4 @@ are where they disagree.
 
 **Faithful by construction.** The assistant's decision and its explanation sentences are
 computed by the same truth function, so the explanation cannot contradict how the decision
-was made (unlike an LLM explaining after the fact).
+was made (unlike a language model explaining after the fact).

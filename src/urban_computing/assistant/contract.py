@@ -125,7 +125,7 @@ class Answer(BaseModel):
     official_min_transfer_min: float | None = None
     official_min_label: str | None = None
     # How the extra explanation sentences were chosen (UC-078): "qc" (Hudec quality, D-029;
-    # SRQ3 and I4) or "evidence" (the H1.2 evidence check, D-032 R2; the app).
+    # the baseline) or "evidence" (the H1.2 evidence check, D-032 R2; the app).
     explanation_rule: Literal["qc", "evidence"] = "qc"
 
     def official_note(self) -> str | None:

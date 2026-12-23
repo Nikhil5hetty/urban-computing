@@ -29,7 +29,6 @@
 | spolaor2020 | Spolaor, S., Fuchs, C., Cazzaniga, P., Kaymak, U., Besozzi, D., Nobile, M. S. (2020). Simpful: A User-Friendly Python Library for Fuzzy Logic. Int. J. Computational Intelligence Systems 13(1), 1687–1698. DOI 10.2991/ijcis.d.201012.002 (CC BY-NC 4.0) | library used in pincay2021 and in our invariant I2 | verified |
 | spycher2026 | Spycher, J., Portmann, E. (2026). The Limits of Crispness: A Systematic Evaluation and New Perspective for Open Government Data (OGD) Taxonomies. In *Computational Intelligence* (IJCCI 2025), CCIS, Springer, 557–567. DOI 10.1007/978-3-032-15632-7_31 | crisp vs fuzzy framing (Human-IST) | verified (metadata) |
 | colombo2024 | Colombo, M. (2024). Phenotropic Interaction: Improving Interfaces with Computing with Words and Perceptions. Fuzzy Management Methods, Springer, Cham. ISBN 978-3-031-42818-0 | CWW in citizen interfaces (Human-IST) | verified (metadata + publisher summary) |
-| apertus2025 | Hernández-Cano, A., et al. (Swiss AI Initiative) (2025). Apertus: Democratizing Open and Compliant LLMs for Global Language Environments. arXiv 2509.14233 (also ACL 2026, long paper) | model used (Apertus-8B) | verified (metadata + abstract) |
 | zadeh1996 | Zadeh, L. A. (1996). Fuzzy logic = computing with words. IEEE Transactions on Fuzzy Systems 4(2), 103–111. DOI 10.1109/91.493904 | origin of computing with words (words as labels of fuzzy granules) | verified (metadata + abstract, 27 Nov 2026) |
 | mendel2010 | Mendel, J. M., Wu, D. (2010). Perceptual Computing: Aiding People in Making Subjective Judgments. Wiley-IEEE Press. DOI 10.1002/9780470599655 | the Perceptual Computer (Per-C) as an architecture for CWW systems; cite for the Per-C by name only | verified (metadata) |
 | hevner2004 | Hevner, A. R., March, S. T., Park, J., Ram, S. (2004). Design Science in Information Systems Research. MIS Quarterly 28(1), 75–106. DOI 10.2307/25148625 | design-science framing of the prototype (artefact built and evaluated) | verified (metadata + abstract) |
@@ -98,13 +97,10 @@ So:
 - **No code may be copied.** Without a licence, default copyright applies.
 - **What we reuse is the published method, re-implemented and cited, not copied:**
   - the set-based truth conditions (§2.2), e.g. most(R, S) iff |R ∩ S| > ½|R|, which is our
-    D-012 / D-023 crisp checker;
-  - the idea of checking each generated quantified statement against the source table
-    (§4, step 2).
-- **Where we differ:**
-  - Our checker is deterministic code, not LLM-written verification functions (D-012).
-  - We add graded truth (the fuzzy checker) and real Ist-Daten. Their data is 100
-    LLM-generated synthetic tables of 15 rows (§3).
+    crisp "most" (more than half) in the crisp official view;
+  - the idea of checking each quantified statement against the source data (§4, step 2).
+- **Where we differ:** we add graded truth and real Ist-Daten; their data are 100
+  synthetic tables of 15 rows (§3).
 - **Prompts.** Their prompts (Appendix A.1–A.4: table generation, inference generation,
   Python verification prompts) may be described and cited. Do not paste them verbatim into
   our code or paper unless a licence appears.

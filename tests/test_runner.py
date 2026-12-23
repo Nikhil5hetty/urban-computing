@@ -54,10 +54,10 @@ def test_schema_and_reproducibility(workspace):
     assert second["meta"].pop("timestamp")
     assert first == second
 
-    preregistration = yaml.safe_load(Path("eval/hypotheses.yaml").read_text())
+    spec = yaml.safe_load(Path("eval/hypotheses.yaml").read_text())
     assert set(first) == {"hypotheses", "invariants", "invariant_details", "tables", "meta"}
     assert set(first["invariant_details"]) == set(first["invariants"])
-    assert set(first["hypotheses"]) == {spec["id"] for spec in preregistration["hypotheses"]}
+    assert set(first["hypotheses"]) == {spec["id"] for spec in spec["hypotheses"]}
     assert first["invariants"] == {"I1": "pass", "I2": "pass", "I4": "pass", "I5": "pass"}
     assert first["hypotheses"]["H21"] == {
         "point": pytest.approx(2 / 3),
@@ -185,7 +185,7 @@ def test_only_imports_and_runs_selected_module(workspace, monkeypatch):
         (registry.Result(point=0.2), "inconclusive"),
     ],
 )
-def test_preregistered_verdicts(result, expected):
+def test_verdict_rules(result, expected):
     assert (
         verdict(
             {

@@ -20,7 +20,6 @@ from urban_computing.evaluation.inputs import study_tables
 from urban_computing.fuzzy.vocabulary import Vocabulary, load_vocabulary
 
 ROOT = Path(__file__).resolve().parents[1]
-# D-034 (UC-080): the chatbot view shows only the revised (Batch G) answers.
 HUB_TRIPS_FILE = "hrdf_hub_trips.parquet"  # UC-076, D-035
 HUB_TRACKS_FILE = "hub_tracks.parquet"  # UC-086, D-035
 

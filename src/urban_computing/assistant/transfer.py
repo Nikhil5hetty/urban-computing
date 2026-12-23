@@ -271,8 +271,8 @@ def with_official(
 
 
 def pin_fixed(config: dict) -> dict:
-    """Copy of `config` on the fixed 2-minute rule (D-009), as used by H2a, H2b, SRQ3 and
-    I4 (D-033): `transfer_rule: fixed`, no official rules."""
+    """Copy of `config` on the fixed 2-minute rule: `transfer_rule: fixed`, no official
+    rules (the sensitivity check)."""
     settings = {k: v for k, v in (config.get("connections") or {}).items() if k != "official"}
     return {**config, "connections": {**settings, "transfer_rule": "fixed"}}
 

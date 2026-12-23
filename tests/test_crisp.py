@@ -67,7 +67,7 @@ def test_config_and_methods_mirror_the_thresholds():
     t = CONFIG["crisp_baseline"]["decision_thresholds"]
     assert (t["at_risk"], t["risky"]) == (0.075, 0.25)
     methods = (ROOT / "docs" / "methods.md").read_text()
-    sec5 = methods[methods.index("## 5.") : methods.index("## 6.")]
+    sec5 = methods[methods.index("## 5.") :]
     for token in ("0.075", "0.25", "≥ 3 min", "D-007", "D-012", "UC-032", "margin"):
         assert token in sec5, token
 
