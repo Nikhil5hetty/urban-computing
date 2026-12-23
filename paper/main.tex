@@ -1,16 +1,24 @@
-% Seminar paper, Seminar Urban Computing, Human-IST, University of Fribourg (AS-2026).
-% ACM acmart, single-column manuscript, author-year citations (Human-IST seminar guidelines).
+% Final report, Seminar Urban Computing, Human-IST, University of Fribourg (AS-2026), UC-110.
+% ACM acmart, two-column (sigconf), author-year citations; at most 8 pages before the
+% references (decided 18 Dec 2026). Structure after Pincay, Portmann & Teran (2021).
 % Build: see paper/README.md. Every number comes from numbers.tex (invariant I6):
 % never type a measured value here; use the macros, or put tables in paper/tables/.
-\documentclass[manuscript,screen,nonacm]{acmart}
+\documentclass[sigconf,nonacm]{acmart}
 \citestyle{acmauthoryear}
+\settopmatter{printacmref=false, printfolios=true}
 
 \usepackage{xcolor}
+\usepackage[group-separator={,}, group-minimum-digits=4]{siunitx}
+\usepackage{tikz}
+\usetikzlibrary{positioning, arrows.meta}
 \newcommand{\placeholder}[1]{\textcolor{gray}{[#1]}}
 % A number quoted from cited literature (not from results.json), e.g.
-% "the operator reports \citednum{94\%} punctuality", next to its citation.
+% "the operator reports \citednum{94.1\%} punctuality", next to its citation.
 % The I6 checker skips it. Never use it for our own results.
 \newcommand{\citednum}[1]{#1}
+% A count macro with thousands separators; "--" (missing result) is passed through.
+\def\ucdashes{--}
+\newcommand{\cnt}[1]{\edef\uctmp{#1}\ifx\uctmp\ucdashes--\else\num{#1}\fi}
 
 \input{numbers}  % generated: make paper-numbers (scripts/export_paper_numbers.py)
 
@@ -19,41 +27,45 @@
 \title{Can I Trust My Connection? Fuzzy Linguistic Summaries as the Explainable Core of a
 Swiss Public-Transport Assistant}
 
+% TODO(verify): Rajeshwar's surname (final deck: Rao; D-044: Thota) and both affiliations.
 \author{Nikhil Shetty}
 \affiliation{%
   \institution{University of Fribourg, Human-IST Institute}
   \city{Fribourg}
   \country{Switzerland}}
+\author{Rajeshwar Rao}
+\affiliation{%
+  \institution{University of Fribourg, Human-IST Institute}
+  \city{Fribourg}
+  \country{Switzerland}}
 
-% UC-072: abstract (about 150 words). Results only via numbers.tex macros (I6).
 \begin{abstract}
-Commuters ask simple questions about their own trips: is my connection reliable? Official
-punctuality figures answer with a crisp rule and network-wide averages, while chatbots
-answer with vague words that nobody checks. We present a Swiss public-transport assistant
-whose explanations are fuzzy linguistic summaries computed from open operational data. Its
-decision word and explanation come from the same truth computation, so the explanation is
-faithful by construction. On thirteen weeks of measured train arrivals across the Swiss
-network, with connections at three hubs, we test three pre-registered questions. By
-Hudec's coverage, \HoneaPointPct{} of valid restricted summaries cover too small a share
-of the network to count, although these local sentences are the ones about a passenger's
-own line. The official three-minute view and a view based on the passenger's transfer
-margin give different advice in \HtwoaPointPct{} of question cells. Auditing a local language model that phrases such
-answers, a crisp and a fuzzy checker disagree on \HthreecPointPct{} of its quantified
-claims. Fuzzy summaries can thus serve as a verifiable core for citizen-facing
-explanations.
+Official punctuality figures answer a question about the railway: what share of trains
+arrived less than three minutes late across the whole network. A passenger asks about one
+change on one line: will I make it? We present a Swiss public-transport assistant, a
+journey-planner feature whose answers are fuzzy linguistic summaries computed from
+open measured arrival and departure times. Its verdict (\emph{safe}, \emph{at risk},
+\emph{risky}) and the sentence that explains it come from one truth computation, so the
+explanation can be recomputed from the data. On \StudyDays{} days of Swiss
+train data we ask whether an answer is about the passenger's own trip and how often it
+differs from the official view. A network-wide sentence hides a different word in
+\HonebValue{} cases on single lines and operators. Of the valid sentences about a line,
+\HoneonePointPct{} stay valid over their confidence interval, but \emph{about half} only
+\HoneoneAboutHalfPct. Judged on the change, not
+the arriving train, the verdict differs from the official punctuality view for
+\ChangeRuleTrainFlipPct{} of \cnt{\ChangeRuleTrainN} change patterns at three hubs, and for
+\ChangeRuleTrainSmallFlipPct{} of the tight ones.
 \end{abstract}
 
 \keywords{computing with words, fuzzy linguistic summaries, explainability, public
-transport, open government data, large language models}
+transport, open government data}
 
 \maketitle
 \ResultsBanner
 
 \input{sections/intro}
-\input{sections/related}
-\input{sections/concept}
-\input{sections/prototype}
-\input{sections/data}
+\input{sections/background}
+\input{sections/method}
 \input{sections/results}
 \input{sections/discussion}
 \input{sections/conclusion}
@@ -61,8 +73,5 @@ transport, open government data, large language models}
 
 \bibliographystyle{ACM-Reference-Format}
 \bibliography{references}
-
-\appendix
-\input{appendix}
 
 \end{document}

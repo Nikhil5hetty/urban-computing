@@ -148,6 +148,7 @@ paper-numbers:
 	uv run python scripts/export_paper_numbers.py
 	uv run python scripts/plot_h21_buffers.py
 	uv run python scripts/plot_slack_grace.py
+	uv run python scripts/plot_report_figures.py
 
 # The app's answers to the paper's example questions (eval/examples.jsonl), read-only;
 # run on real data after `make eval` and before `make paper-numbers` (UC-079).

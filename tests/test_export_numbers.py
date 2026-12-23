@@ -188,15 +188,17 @@ def _tex_sources() -> str:
 
 
 def test_skeleton_structure():
+    """UC-110: the final report, two-column, structured as Pincay et al. (2021), no appendix."""
     main = (PAPER / "main.tex").read_text()
-    assert "\\documentclass[manuscript" in main and "{acmart}" in main
+    assert "\\documentclass[sigconf" in main and "{acmart}" in main
     assert "\\citestyle{acmauthoryear}" in main and "\\input{numbers}" in main
     src = _tex_sources()
-    for title in ("Introduction", "Background and Related Work", "Concept", "Prototype",
-                  "Empirical Study", "Discussion", "Limitations", "Conclusion",
-                  "Declaration on the Use of Generative AI"):  # fmt: skip
-        assert re.search(r"\\section\*?\{" + re.escape(title), src), title
-    assert "\\appendix" in main
+    for title in ("Introduction", "Theoretical Background", "Method and Artifact Design",
+                  "Results", "User Evaluation", "Discussion", "Limitations", "Lessons Learned",
+                  "Conclusion", "Declaration on the Use of Generative AI"):  # fmt: skip
+        assert re.search(r"\\(sub)?section\*?\{" + re.escape(title), src), title
+    assert "\\appendix" not in main
+    assert not re.search(r"SRQ3|H3[abc123]", src)  # SRQ3 left out of the report (UC-110)
     assert not re.search(r"\\(sub)?paragraph\{|\\subsubsubsection", src)  # <= 3 levels
 
 
@@ -452,16 +454,19 @@ def test_export_writes_the_data_table(tmp_path):
     assert "\\newcommand{\\LlmModelId}" in out.read_text()
 
 
-def test_paper_uses_only_defined_macros():
-    """Every macro used in the UC-072 sections is defined by the placeholder export."""
-    tex = exp.render(exp.placeholder_results()) + "\\LlmModelId \\LlmRevision \\IsixStatus"
-    defined = set(re.findall(r"\\newcommand\{\\(\w+)\}", tex)) | {"LlmModelId", "LlmRevision",
-                                                                    "IsixStatus"}  # fmt: skip
+def test_paper_uses_only_defined_macros(tmp_path):
+    """Every result macro the report uses is defined by the placeholder export (UC-110: all
+    sections and the abstract; hypothesis, invariant, change-rule and study macros)."""
+    out = tmp_path / "paper" / "numbers.tex"
+    out.parent.mkdir()
+    exp.export(tmp_path / "none.json", out, placeholder=True, slides_dir=None)
+    defined = set(re.findall(r"\\newcommand\{\\(\w+)\}", out.read_text()))
     used = set()
-    for name in ("data", "results", "discussion", "conclusion", "genai"):
-        src = (PAPER / "sections" / f"{name}.tex").read_text()
-        used |= set(re.findall(r"\\((?:H(?:one|two|three)|I(?:one|two|three|four|five|six))"
-                               r"[A-Za-z]*)", src))  # fmt: skip
+    sources = [PAPER / "main.tex", *sorted((PAPER / "sections").glob("*.tex"))]
+    for path in sources:
+        src = path.read_text()
+        used |= set(re.findall(r"\\((?:H(?:one|two|three)|I(?:one|two|three|four|five|six)"
+                               r"|ChangeRule|Study)[A-Za-z]*)", src))  # fmt: skip
     assert used and used <= defined, used - defined
 
 
@@ -521,6 +526,11 @@ def _real_results() -> dict:
     h21c["flip_rate_by_hub_spare"] = {
         hub: {b: {"flip_rate": 0.5 / (j + 1), "n": 10, "n_flips": 5}
               for j, b in enumerate(exp.SPARE_BINS)} for hub in HUBS}  # fmt: skip
+    for i, (key, _) in enumerate(exp.TRAIN_VIEWS):  # UC-110: the official train view
+        h21c[key] = {"flip_rate": 0.334 - i / 10, "ci_low": 0.331 - i / 10,
+                     "ci_high": 0.338 - i / 10, "n": 65507 - i, "n_flips": 21887 - i,
+                     "n_fuzzy_more_cautious": 9896 - i, "n_fuzzy_more_lenient": 11991 - i,
+                     "share_base": {"safe": 0.7, "at_risk": 0.24, "risky": 0.06}}  # fmt: skip
     return {
         "hypotheses": hyps,
         "invariants": {i: "pass" for i in exp.REQUIRED_REAL},
@@ -612,6 +622,20 @@ def _write_slack_grace(tables: Path) -> None:
     sg.write_tables(ctx, tables)
 
 
+def _write_srq2_change(tables: Path) -> None:
+    """The three check tables of srq2_change.py (width sweep, cut points, cancelled days)."""
+    _write_csv(tables / "srq2_change_sweep.csv",
+               [{"width_min": w, "flip_rate": r, "is_rule": str(w == 1.0)}
+                for w, r in ((0.5, 0.021), (1.0, 0.042), (2.0, 0.117))])  # fmt: skip
+    _write_csv(tables / "srq2_change_cutpoints.csv",
+               [{"at_risk": a, "risky": r, "flip_rate": f}
+                for a, r, f in ((0.05, 0.2, 0.055), (0.075, 0.25, 0.042),
+                                (0.1, 1 / 3, 0.038))])  # fmt: skip
+    _write_csv(tables / "srq2_change_sensitivity.csv",
+               [{"cancelled_days": "left out", "flip_rate": 0.042},
+                {"cancelled_days": "missed", "flip_rate": 0.0376}])  # fmt: skip
+
+
 def _write_real(tmp_path: Path, drop: str | None = None, example: dict | None = None) -> tuple:
     """results.json + results/tables + quality.json in tmp_path; `drop` leaves one source out."""
     import json
@@ -659,6 +683,8 @@ def _write_real(tmp_path: Path, drop: str | None = None, example: dict | None = 
             _write_csv(tables / f"{name}.csv", rows)
     if drop != "slack_grace":  # UC-095: the five slack-grace tables, as `make slack-grace`
         _write_slack_grace(tables)
+    if drop != "srq2_change":  # UC-110: the change-rule checks, as `make srq2-change`
+        _write_srq2_change(tables)
     if drop != "example_answers":
         (tables / exp.EXAMPLE_ANSWERS).write_text(json.dumps(example or _example_file(META)))
     quality = tmp_path / "quality.json"
@@ -1003,3 +1029,27 @@ def test_h21c_change_rule_macros_and_tables(tmp_path):
     assert "change rule" in flips and "GENERATED" in flips
     spare = (out.parent / "tables" / "h21c_spare.tex").read_text()
     assert "$b=6+$" in spare and "All hubs" in spare
+
+
+def test_change_rule_train_view_and_check_macros(tmp_path):
+    """UC-110: the official train view against the change rules (`\\ChangeRuleTrain...`) and
+    the checks of the soft edge (width, cut points, cancelled days) for the final report."""
+    res, out, quality = _write_real(tmp_path)
+    assert exp.export(res, out, quality_path=quality) == 0
+    m = _macros(out.read_text())
+    assert m["ChangeRuleTrainFlipPct"] == "33\\%"
+    assert m["ChangeRuleTrainCIPct"] == "[33.1\\%, 33.8\\%]"
+    assert (m["ChangeRuleTrainN"], m["ChangeRuleTrainNMoreCautious"]) == ("65507", "9896")
+    assert m["ChangeRuleTrainSmallNFlips"] == "21885"
+    assert m["ChangeRuleTrainViewRiskyPct"] == "6.0\\%"
+    assert (m["ChangeRuleWidthHalfPct"], m["ChangeRuleWidthTwoPct"]) == ("2.1\\%", "12\\%")
+    assert (m["ChangeRuleCutStrictPct"], m["ChangeRuleCutRegisteredPct"],
+            m["ChangeRuleCutLenientPct"]) == ("5.5\\%", "4.2\\%", "3.8\\%")  # fmt: skip
+    assert m["ChangeRuleCancelledMissedPct"] == "3.8\\%"
+
+
+def test_real_export_refuses_missing_change_rule_checks(tmp_path, capsys):
+    """Real results need the srq2_change check tables: the report quotes them."""
+    res, out, quality = _write_real(tmp_path, drop="srq2_change")
+    assert exp.export(res, out, quality_path=quality) == 2
+    assert "\\ChangeRuleWidthHalfPct" in capsys.readouterr().err

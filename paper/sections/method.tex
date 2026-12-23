@@ -1,0 +1,198 @@
+% UC-110: Method and artifact design (condensed from concept.tex, data.tex, prototype.tex).
+% Sources: docs/methods.md, decisions D-007, D-009, D-024, D-026, D-032, D-033, D-036,
+% D-037, D-040, D-045. I6: parameters named symbolically, values only from config/literature.
+\section{Method and Artifact Design}
+\label{sec:method}
+
+We followed design science research \citep{hevner2004}: the artifact, a journey-planner
+feature, is built to address the problem of Section~\ref{sec:intro} and is then evaluated.
+Its development follows the three stages of \citet{pincay2021}, data selection and
+aggregation, linguistic summaries mining, and visualisation of results, with one stage added
+for the decision (Figure~\ref{fig:stages}). Read as a Perceptual Computer
+\citep{mendel2010}, the term sets are the encoder, the truth computation is the CWW engine,
+and the verdict with its reason is the decoder.
+
+\begin{figure}[t]
+  \centering
+  \begin{tikzpicture}[
+      stage/.style={draw=none, fill=#1, text=white, font=\footnotesize\bfseries,
+        minimum width=24mm, minimum height=8.5mm, align=center, rounded corners=1.5pt},
+      detail/.style={fill=gray!12, font=\scriptsize, text width=50mm, minimum height=8.5mm,
+        align=left, inner sep=3pt, rounded corners=1.5pt},
+      arr/.style={-{Stealth[length=1.6mm]}, gray!70, thick}]
+    \node[stage=blue!55!black] (s1) {Data selection\\and aggregation};
+    \node[detail, right=1.5mm of s1] {measured arrivals and departures (Ist-Daten);
+      changes rebuilt at three hubs; official minimum transfer times};
+    \node[stage=orange!80!black, below=3mm of s1] (s2) {Linguistic\\summaries mining};
+    \node[detail, right=1.5mm of s2] {term sets $S$, $R$, $Q$; truth of ``$Q$ of the $R$ are
+      $S$''; kept if valid over the interval of its share};
+    \node[stage=red!60!black, below=3mm of s2] (s3) {Decision};
+    \node[detail, right=1.5mm of s3] {share of days the change was missed
+      $\rightarrow$ \emph{safe}, \emph{at risk} or \emph{risky}};
+    \node[stage=teal!70!black, below=3mm of s3] (s4) {Journey planner};
+    \node[detail, right=1.5mm of s4] {verdict and reason on the connection; every number
+      can be recomputed by a verifier};
+    \draw[arr] (s1) -- (s2); \draw[arr] (s2) -- (s3); \draw[arr] (s3) -- (s4);
+  \end{tikzpicture}
+  \caption{Stages of the artifact, after \citet[Fig.~1]{pincay2021}, with a decision stage
+  added.}
+  \label{fig:stages}
+\end{figure}
+
+\subsection{Data Selection and Aggregation}
+\label{sec:data}
+The data are the measured arrival and departure times of Swiss public transport
+(Ist-Daten, version~2), published daily on opentransportdata.swiss under an open-use
+licence. We use \StudyDays{} consecutive operating days, \StudyPeriod, all on the 2026
+timetable, split into two halves for stability checks. We keep trains only, drop additional
+trips and trains passing through without a stop, and count a time only if its status is
+measured (\emph{REAL}); estimated and forecast times are dropped. Arrivals and connections
+that touch the repeated hour of the clock change on 25 October are excluded. The raw files
+are never modified, and their checksums are verified before every analysis.
+
+The Ist-Daten contain no table of planned connections. We therefore rebuild the changes at
+three major interchange hubs, Zürich HB, Bern and Olten, as pairs of an arriving and a departing
+train whose planned change time $P$ lies between the official minimum transfer time $T$ of
+the pair and fifteen minutes. $T$ is taken from the official timetable (HRDF), by train pair
+where the timetable defines one and by station otherwise, so only changes the timetable
+offers are kept. A \emph{change pattern} is the same arriving and departing train at the same
+planned times, on weekdays or at weekends, observed on at least ten counted days. Each
+counted day gives the actual change time $c$, the actual departure minus the actual
+arrival.
+
+\subsection{Linguistic Summaries Mining}
+\label{sec:mining}
+Figure~\ref{fig:termsets} shows the term sets. The arrival delay is described by \emph{on
+time}, \emph{slightly late}, \emph{late} and \emph{very late}, a Ruspini partition in which
+\emph{on time} reaches zero exactly at the three-minute rule, so the fuzzy word and the
+official rule agree on what is certainly not punctual. The quantifiers are those of
+\citet{pincay2021}, \emph{few}, \emph{about half} and \emph{most}; our breakpoints differ
+from their figure, and the baseline in Section~\ref{sec:baseline} uses theirs. The
+restrictions are crisp: each operator, product, line, canton and time band, and the day
+groups weekdays, Mondays, Fridays and weekends. For a segment of the data (the network, or
+one study half) the miner evaluates every combination and keeps the sentences with
+$v \ge \beta$, with $\beta = \citednum{0.6}$ as in \citet{pincay2021}.
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/report_termsets.pdf}
+  \caption{Term sets (config/vocabulary.yaml). (a) Arrival-delay words; dotted: the
+  official three-minute rule. (b) \emph{Missed} for one change over $c - T$: our rule with a
+  soft edge of one minute (solid) and the crisp official rule (dashed), which is its cut at
+  one half. (c) Quantifiers; dashed: the validity threshold $\beta$. (d) Verdict words over
+  the share of days the change was missed; dotted: the cut points of the crisp views.}
+  \label{fig:termsets}
+\end{figure*}
+
+\subsubsection*{Is a sentence backed by its data?}
+A sentence about one line can be valid at its estimated share $p$ and still rest on few
+trains, and one train run contributes many arrivals that are not independent. We therefore
+keep a sentence only if it is valid over the whole \CILevel{} confidence interval of $p$:
+with the arrivals clustered by train run (operating day and journey), a cluster-robust
+standard error with the small-sample factor $G/(G-1)$ and a Student $t$ quantile with $G-1$
+degrees of freedom give the interval $[p_{\text{lo}}, p_{\text{hi}}]$, and the sentence holds
+if
+\begin{equation}
+  \min\big(\mu_Q(p_{\text{lo}}), \mu_Q(p_{\text{hi}})\big) \ge \beta.
+\end{equation}
+Since every trapezoid has its
+minimum over an interval at one of the ends, checking the two ends is exact. This check
+replaces Hudec's coverage for our purpose. Coverage asks whether a sentence is relevant to
+the whole network, and a single line covers too little of it by construction: of the
+\cnt{\HoneaNValid} valid restricted sentences in our registered test, \HoneaPointPct{} fail
+Hudec's coverage condition (H1a, \HoneaVerdict). A passenger instead needs to know whether a
+sentence about their own line is backed by enough trains.
+
+\subsection{Decision for One Change}
+\label{sec:decision}
+A change is missed if the passenger has less time than the official minimum: the crisp
+official rule calls a day missed if $c < T$. Our rule is the same rule with a soft edge of one
+minute on either side of $T$ (Figure~\ref{fig:termsets}b):
+\begin{equation}
+  \mu_{\text{missed}}(c) = \min\!\Big(1, \max\!\Big(0, \tfrac{T + w - c}{2w}\Big)\Big),
+  \quad w = 1~\text{min},
+\end{equation}
+so a day one minute or more short of $T$ is missed, a day one minute or more above it is not,
+and a day exactly at $T$ is half missed. The crisp rule is the cut of this word at one half.
+The edge is symmetric, so the rule itself leans neither way; whether the verdicts lean
+depends on where the change times lie around $T$ (Section~\ref{sec:res-srq2}). The planned change time plays no part in the rule. Days on which a train was
+cancelled are left out and reported separately.
+
+The share of days missed of a change pattern is the sigma-count of
+Eq.~(\ref{eq:share}) over its $n$ counted days,
+\begin{equation}
+  p_{\text{miss}} = \frac{1}{n}\sum_{d=1}^{n} \mu_{\text{missed}}(c_d).
+\end{equation}
+The verdict is the word of Figure~\ref{fig:termsets}d with the highest membership at
+$p_{\text{miss}}$, ties going to the more cautious word. Two crisp views use the cut points of
+the same figure: the \emph{crisp change rule}, on the share of days with $c < T$, and the
+\emph{official punctuality figure}, on the share of days on which the arriving train was
+three or more minutes late. The latter is what official statistics report for a train; it
+does not look at the change at all.
+
+\subsubsection*{Faithful explanation}
+The answer sentence is computed from the same $p_{\text{miss}}$ as the verdict, for example
+``At Olten you often have too little time to change'', followed by the counted days behind
+it. Its frequency word is the verdict read as text: \emph{sometimes} for \emph{at risk} and
+\emph{often} for \emph{risky}, so the word cannot disagree with the verdict. A
+verifier recomputes the share, the verdict and every sentence of an answer from its counted
+days and reports any number that differs; our tests run it on synthetic trips. On the
+\cnt{\IfourAnswers} answers to the study's question set, written by an earlier version of the
+engine, the same kind of check found no difference.
+
+\subsection{Prototype}
+\label{sec:prototype}
+The prototype is a web application (Streamlit) on top of the library that produces the
+results, so the app and the study share one implementation. It has two views. In
+\emph{strict vs fuzzy punctuality} the passenger narrows the network to a line, a station, a
+time band and days, and sees at each step the official share of punctual arrivals next to
+the sentence that holds there, with a flag where the network sentence hides the local one
+(SRQ1). In \emph{strict vs fuzzy connection} the passenger enters origin, destination, date
+and time like in a journey planner; for each connection with one change at a hub the app
+shows the verdict, the answer sentence, the crisp official view next to it and a plan B
+(SRQ2). In the app, recent days weigh more (half-life of four weeks) and a verdict needs at
+least ten counted days; the study uses equal weights. No language model is called at run
+time, so the app cannot state anything the engine did not compute.
+
+\subsection{Hypotheses}
+\label{sec:hypotheses}
+Table~\ref{tab:hypotheses} lists the hypotheses this paper reports. H1a, H1b, H2a and H2b
+were registered before any real data was analysed. H1.1, H2.1 and H2.2 were defined after
+first results and before their own runs, and are labelled \emph{post hoc}. H2.1 and H2.2
+reuse the statements, tests and decision rules of the registered H2a and H2b, which judged an
+assumed passenger margin against the three-minute rule; a first post-hoc version judged the
+official minimum plus an assumed buffer against the same rule. Both earlier versions are
+reported in the lower part of the table. Shares are tested with Wilson intervals, the
+difference of H2.2 with Fisher's exact test; a verdict is computed only if the invariants
+that guard data and engine pass.
+
+\begin{table}[t]
+  \caption{Hypotheses, estimates and verdicts. Upper part: the hypotheses this paper tests;
+  lower part: the registered and earlier versions of SRQ1 and SRQ2.}
+  \label{tab:hypotheses}
+  \small
+  \begin{tabular}{@{}>{\raggedright\arraybackslash}p{38mm}l>{\raggedright\arraybackslash}p{15mm}@{}}
+    \toprule
+    Hypothesis & Estimate & Verdict \\
+    \midrule
+    \textbf{H1b} (registered): a network sentence hides a different word for some line or
+    operator, in both halves & \HonebValue{} cases & \HonebVerdict \\
+    \textbf{H1.1} (post hoc): on a line, valid sentences stay valid over their \CILevel{}
+    interval ($\geq$ half) & \HoneonePointPct{} & \HoneoneVerdict \\
+    \textbf{H2.1} (post hoc): crisp and fuzzy change rule differ for $\geq$ a tenth of the
+    patterns & \HtwoonecPointPct{} & \HtwoonecVerdict \\
+    \textbf{H2.2} (post hoc): they differ more for tight changes (spare $\leq 1$ vs
+    $\geq 3$~min) & \HtwotwocPointPp{} pts & \HtwotwocVerdict \\
+    \midrule
+    \textbf{H1a} (registered): valid restricted sentences fail Hudec's coverage
+    ($\geq$ a tenth) & \HoneaPointPct{} & \HoneaVerdict \\
+    \textbf{H2a} (registered): three-minute rule and assumed passenger margin differ for
+    $\geq$ a tenth of the cells & \HtwoaPointPct{} & \HtwoaVerdict \\
+    \textbf{H2b} (registered): they differ more for short margins ($\leq 4$ vs
+    $\geq 6$~min) & \HtwobPointPp{} pts & \HtwobVerdict \\
+    \textbf{H2.1 / H2.2}, first version (post hoc): official minimum plus assumed buffer vs
+    three-minute rule & \HtwoonePointPct{} / \HtwotwoPointPp{} pts & \HtwooneVerdict{} /
+    \HtwotwoVerdict \\
+    \bottomrule
+  \end{tabular}
+\end{table}

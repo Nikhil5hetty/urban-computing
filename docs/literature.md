@@ -34,6 +34,7 @@
 | mendel2010 | Mendel, J. M., Wu, D. (2010). Perceptual Computing: Aiding People in Making Subjective Judgments. Wiley-IEEE Press. DOI 10.1002/9780470599655 | the Perceptual Computer (Per-C) as an architecture for CWW systems; cite for the Per-C by name only | verified (metadata) |
 | hevner2004 | Hevner, A. R., March, S. T., Park, J., Ram, S. (2004). Design Science in Information Systems Research. MIS Quarterly 28(1), 75–106. DOI 10.2307/25148625 | design-science framing of the prototype (artefact built and evaluated) | verified (metadata + abstract) |
 | bav2026 | Bundesamt für Verkehr BAV (2026). Qualitätsmesssystem im regionalen Personenverkehr (QMS RPV): Analyse der Daten 2025. Bern, May 2026, Aktenzeichen BAV-313.42-1/5/8/4/32. https://www.bav.admin.ch/dam/de/sd-web/EumtSAzzCpCw/qms_rpv_bericht_bav_2025.pdf | official Swiss punctuality definition: a trip is punctual if it arrives less than three minutes after the scheduled time (§1, p. 3), the crisp rule of D-007; applies to all operators in regional passenger transport | verified (definition read) |
+| sbb2026 | SBB (2026). SBB Reporting: Punctuality. https://reporting.sbb.ch (accessed 13 Dec 2026) | 94.1 % of passenger trains punctual in 2025, 3-minute rule, per train (intro of the final report, UC-110) | verified (web page read 13 Dec 2026, D-043); TODO(verify) exact page title and URL path |
 
 ## Discrepancy in pincay2021's reference list (UC-002)
 

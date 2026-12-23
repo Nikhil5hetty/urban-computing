@@ -366,6 +366,26 @@ sbatch slurm/realdata_L.sbatch
 | [x] | L2–L4 eval, examples, numbers | `sbatch slurm/realdata_L.sbatch` | UC-109 | `results.json` with H21c / H22c (I1–I5 pass), `paper/numbers.tex` (I6 pass), `tables/h21c_{flips,spare}.tex` | UBELIX job 25032907, 14 Dec 2026, 2 h 05 min (L2 eval 2 h 01 min), commit 8a2c20b in a separate worktree on batch K's data (batch K checkout untouched); L4 repeated on 4ce565d for the `\ChangeRule…` macros. I1–I6 pass. The 14 pre-registered verdicts as in batch K (H2b not supported; H33, H3c inconclusive; all others supported). H21c 0.170 (CI 0.167–0.173) → supported, 11,145 of 65,507 patterns flip (10,128 fuzzy more lenient, 1,017 more cautious); H22c 0.636 − 0.032 = +0.605, p < 0.001 → supported. Crisp risky 10 %, fuzzy risky 2.2 %; Bern flip rate 75 % at b = 0 to 1.9 % at b ≥ 6 |
 | [x] | L5 revised rule (w = 1) | `uv run python -m urban_computing.evaluation.srq2_change --out results_w1/tables` | UC-109 | `results_w1/srq2_change.json`, `results_w1/tables/srq2_change_{patterns,sensitivity,sweep,cutpoints}.csv` | UBELIX job 25055080, 14 Dec 2026, 1 min 50 s, D-045 as revised (centred soft edge, w = 1), batch K data, results.json untouched: 65,507 patterns; H21c 0.042 (CI 0.040–0.043) → inconclusive; H22c +0.123, p < 0.001 → supported; w sweep 0.021 / 0.042 / 0.117; train view vs fuzzy 33.4 % (b ≤ 1: 68.4 %, b ≥ 3: 25.7 %). L1–L4 above are the first version of D-045 (superseded). |
 
+## Batch M — final report numbers (UC-110; after batch L)
+
+L2–L4 ran on the first version of D-045, and L5 (the revised rule) wrote only
+`results_w1/`, so `results.json` and `paper/numbers.tex` do not yet carry the revised H21c /
+H22c and the train-view comparison (`\ChangeRuleTrain…`) that the report quotes. Repeat
+batch L on the report branch; nothing else changes.
+
+```bash
+# on UBELIX, in the batch K checkout (keep batch K's uncommitted eval/questions* files)
+git fetch && git checkout uc-110-final-report   # or main once UC-109 and UC-110 are merged
+sbatch slurm/realdata_L.sbatch                  # L1 srq2-change, L2 eval, L3 examples, L4 numbers
+# back on the laptop: rsync results/, paper/numbers.tex, paper/tables/, paper/figures/
+cd paper && tectonic main.tex                   # the red sample banner must be gone
+```
+
+| ✓ | Step | Command | Ticket | Expected output | Summary |
+|---|---|---|---|---|---|
+| [ ] | M1–M4 | `sbatch slurm/realdata_L.sbatch` on `uc-110-final-report` | UC-110 | `results.json` with H21c 0.042 / H22c +0.123 (as L5), I1–I6 pass, `paper/numbers.tex`, `paper/figures/report_{termsets,results}.pdf` | |
+| [ ] | M5 back | rsync as K6 | UC-110 | the report compiles without the sample banner, body ≤ 8 pages | |
+
 ## Rules
 
 - Never edit `data/raw/`. If a step fails because of the data, open an issue with the

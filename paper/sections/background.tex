@@ -1,0 +1,59 @@
+% UC-110: Theoretical background (condensed from the former related.tex, UC-071).
+% Cite only entries verified in docs/literature.md.
+\section{Theoretical Background}
+\label{sec:background}
+
+\subsection{Linguistic Summaries}
+\label{sec:bg-ls}
+Linguistic summaries were introduced by \citet{yager1982} to summarise data in words. A
+summary is a quantified sentence of the protoform
+``$Q$ of the $R$ $x$ are $S$''
+\citep{kacprzyk2009}: $Q$ is a fuzzy quantifier (\emph{most}), $S$ a summarizer (\emph{on
+time}) and $R$ an optional restriction (\emph{IR35 arrivals at Olten}). For observations
+$x_1, \dots, x_n$ the share of the $R$ that are $S$ is the sigma-count
+\begin{equation}
+  p = \frac{\sum_{i} \mu_R(x_i)\,\mu_S(x_i)}{\sum_{i} \mu_R(x_i)},
+  \label{eq:share}
+\end{equation}
+and the truth (validity) of the sentence is $v = \mu_Q(p) \in [0, 1]$ \citep[Eq.~(2)]{pincay2021};
+\citep[Eqs.~(5)--(6)]{hudec2022}. Without a restriction, $\mu_R \equiv 1$ and $p$ is the
+mean membership in $S$. Mining summaries means evaluating every combination of quantifier,
+summarizer and restriction and keeping those with $v \ge \beta$ \citep{pincay2021}.
+
+Validity alone does not say how much of the data a sentence is about.
+\citet{hudec2018} combine validity with \emph{coverage}, the share of all records that
+support both the restriction and the summarizer, into a quality measure for disseminating
+official statistics, and \citet{hudec2022} add a \emph{regional} quality for sentences shown
+on maps, so that a sentence can be judged region by region.
+
+\subsection{Linguistic Summaries of Traffic}
+\label{sec:bg-traffic}
+\citet{pincay2021} mined summaries of the duration of incidents on Swiss highways and of the
+traffic criticality of zones in Bern, with the quantifiers \emph{few}, \emph{about half} and
+\emph{most}, the threshold $\beta = \citednum{0.6}$ and the Simpful library \citep{spolaor2020}. They
+followed design science research in three stages, data selection and aggregation, summary
+mining, and visualisation. A later chapter of the same line of work applies the same mining
+to single highways and times of day, without a quality measure \citep[pp.~77--81]{pincay2022},
+and asked twenty users whether the summaries helped them read the maps
+\citep[\citednum{§4.2.6}, pp.~83--84]{pincay2022}. We transfer the approach to public transport, keep
+its stages, and take up both extensions named in its conclusion in a form that fits a
+passenger: in place of Hudec's coverage, a check of whether a sentence is backed by enough
+trains (Section~\ref{sec:mining}), and sentences per line and operator compared
+with those for the network.
+
+\subsection{Computing with Words and Explanations}
+\label{sec:bg-cww}
+Computing with words treats words as the objects of computation: their meaning is a fuzzy
+set \citep{zadeh1996}. The Perceptual Computer \citep{mendel2010} structures such a system as
+an \emph{encoder} that turns inputs into fuzzy sets, a \emph{CWW engine} that computes with
+them, and a \emph{decoder} that turns the result back into a word a person can act on. At
+Human-IST, computing with words has been proposed to make interfaces respond to people's
+perceptions rather than to rigid categories \citep{colombo2024}, and the limits of crisp
+categories in open government data have been examined by \citet{spycher2026}. The official
+punctuality rule is such a crisp category.
+
+Linguistic summaries have also been used as explanations. PLENARY explains black-box models
+with fuzzy linguistic summaries \citep{plenary2022}, and \citet{wrede2023} work towards
+making the summaries themselves explainable. In both, the summary describes a model. In our
+assistant the summary is the model: the verdict is decoded from the same share that the
+explanation sentence states.

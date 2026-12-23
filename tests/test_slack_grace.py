@@ -234,10 +234,12 @@ def test_paper_uses_only_defined_slack_grace_macros():
     tex = "\n".join(exp.result_tables({}, None, CONFIG).lines)  # placeholders, no tables
     defined = set(__import__("re").findall(r"\\newcommand\{\\(SlackGrace\w+)\}", tex))
     used = set()
-    for name in ("concept", "results", "discussion"):
-        src = (ROOT / "paper" / "sections" / f"{name}.tex").read_text(encoding="utf-8")
+    # UC-110: the final report replaces this analysis by the change rule (D-045) and may use
+    # none of these macros; every one it uses must still be defined.
+    for path in sorted((ROOT / "paper" / "sections").glob("*.tex")):
+        src = path.read_text(encoding="utf-8")
         used |= set(__import__("re").findall(r"\\(SlackGrace[A-Za-z]+)", src))
-    assert used and used <= defined, used - defined
+    assert defined and used <= defined, used - defined
 
 
 def test_csv_round_trip_keeps_empty_cells_empty(days, tmp_path):

@@ -1,8 +1,12 @@
-# Paper (UC-070 skeleton; text by UC-071, UC-072, UC-061)
+# Paper: the final report (UC-110; earlier text by UC-070, UC-071, UC-072)
 
-ACM `acmart`, single-column manuscript (`manuscript,screen,nonacm`), author-year citations
-(`\citestyle{acmauthoryear}`), Human-IST seminar guidelines. At most three heading levels
-(section, subsection, subsubsection).
+ACM `acmart`, two-column (`sigconf,nonacm`), author-year citations
+(`\citestyle{acmauthoryear}`), Human-IST seminar guidelines. At most 8 pages before the
+references, no appendix (D-046); structure after Pincay et al. (2021). Sections: intro,
+background, method, results, discussion, conclusion, genai. The figures
+`report_termsets.pdf` and `report_results.pdf` are drawn by `scripts/plot_report_figures.py`
+(`make paper-numbers`); `figures/app_demo_trip.png` is the app's card for the demo trip.
+Counts are typeset with `\cnt{...}` (thousands separators, "--" passed through).
 
 ## Build
 

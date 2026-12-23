@@ -714,6 +714,64 @@ def _h21c_macros(sink: _Sink, results: Mapping[str, Any], config: Mapping[str, A
         src)  # fmt: skip
 
 
+# The official train view against the change rules (UC-110): which comparisons, macro part.
+TRAIN_VIEWS = (
+    ("train_vs_fuzzy", "Train"),
+    ("train_vs_crisp", "TrainCrisp"),
+    ("train_vs_fuzzy_small", "TrainSmall"),
+    ("train_vs_fuzzy_large", "TrainLarge"),
+)
+# Cut points of the decision sets in srq2_change_cutpoints.csv: (at_risk, risky) -> macro part.
+CUTPOINT_ROWS = (("0.05", "Strict"), ("0.075", "Registered"), ("0.1", "Lenient"))
+
+
+def _change_rule_train_macros(
+    sink: _Sink, results: Mapping[str, Any], tables_dir: Path | None
+) -> None:
+    """The final report's SRQ2 (UC-110): the official punctuality figure (3-minute rule on the
+    arriving train, `crisp_decision` on its late share) against the fuzzy and the crisp
+    change rule, from results.json H21c details `train_vs_*` (srq2_change.py), e.g.
+    `\\ChangeRuleTrainFlipPct`, `\\ChangeRuleTrainCIPct`, `\\ChangeRuleTrainNMoreCautious`,
+    `\\ChangeRuleTrainSmallFlipPct`; the train view's word shares
+    `\\ChangeRuleTrainViewRiskyPct`; and the checks of the soft edge from the tables
+    srq2_change_sweep (width 0.5 / 2 min: `\\ChangeRuleWidthHalfPct`, `\\ChangeRuleWidthTwoPct`),
+    srq2_change_cutpoints (`\\ChangeRuleCutStrictPct`, `...LenientPct`) and
+    srq2_change_sensitivity (cancelled days as missed: `\\ChangeRuleCancelledMissedPct`)."""
+    details = ((results.get("hypotheses") or {}).get("H21c") or {}).get("details") or {}
+    src = "results.json H21c train_vs_*; " + EVAL_HINT
+    for key, part in TRAIN_VIEWS:
+        d = details.get(key) or {}
+        sink.pct(f"ChangeRule{part}FlipPct", _number(d.get("flip_rate")), src)
+        lo, hi = _number(d.get("ci_low")), _number(d.get("ci_high"))
+        ci = (f"[{100 * lo:.1f}%, {100 * hi:.1f}%]"
+              if lo is not None and hi is not None else None)  # fmt: skip
+        sink.text(f"ChangeRule{part}CIPct", ci, src)
+        sink.num(f"ChangeRule{part}N", d.get("n"), src)
+        sink.num(f"ChangeRule{part}NFlips", d.get("n_flips"), src)
+        sink.num(f"ChangeRule{part}NMoreCautious", d.get("n_fuzzy_more_cautious"), src)
+        sink.num(f"ChangeRule{part}NMoreLenient", d.get("n_fuzzy_more_lenient"), src)
+    base = (details.get("train_vs_fuzzy") or {}).get("share_base") or {}
+    for w, _ in DECISIONS:
+        sink.pct(f"ChangeRuleTrainView{camel(w)}Pct", _number(base.get(w)), src)
+
+    def rate(table: str, col: str, value: str) -> float | None:
+        for r in _read_csv(tables_dir, table) or []:
+            if _float(r.get(col)) == _float(value):
+                return _float(r.get("flip_rate"))
+        return None
+
+    tsrc = "results/tables/srq2_change_*.csv; run `make srq2-change`"
+    sink.pct("ChangeRuleWidthHalfPct", rate("srq2_change_sweep", "width_min", "0.5"), tsrc)
+    sink.pct("ChangeRuleWidthTwoPct", rate("srq2_change_sweep", "width_min", "2.0"), tsrc)
+    for value, part in CUTPOINT_ROWS:
+        sink.pct(f"ChangeRuleCut{part}Pct", rate("srq2_change_cutpoints", "at_risk", value), tsrc)
+    missed = None
+    for r in _read_csv(tables_dir, "srq2_change_sensitivity") or []:
+        if r.get("cancelled_days") == "missed":
+            missed = _float(r.get("flip_rate"))
+    sink.pct("ChangeRuleCancelledMissedPct", missed, tsrc)
+
+
 # Unverifiable-claim share per prompt condition (UC-082): pooled row (all temperatures and
 # seeds) of each breakdown table -> `\SrqthreeStatsOnlyUnverifiablePct`,
 # `\SrqthreeRevisedFuzzyGroundedNClaims`, ...
@@ -1026,6 +1084,7 @@ def result_tables(
     _h11_macros(sink, results, tables_dir, config)
     _h21_macros(sink, results, tables_dir, config)
     _h21c_macros(sink, results, config)
+    _change_rule_train_macros(sink, results, tables_dir)
     _other_macros(sink, results, tables_dir, config)
     _srq3_unverifiable_macros(sink, tables_dir)
     _example_macros(sink, results, tables_dir, examples_file)

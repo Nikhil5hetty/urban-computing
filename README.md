@@ -25,6 +25,9 @@ make eval-sample   # full pipeline on synthetic data
 
 Real data: see [docs/data.md](docs/data.md) and ticket UC-010.
 
+Prototype: installation in [docs/INSTALL.md](docs/INSTALL.md), user manual in
+[docs/USER_MANUAL.md](docs/USER_MANUAL.md). Final report: [paper/](paper/) (UC-110).
+
 ## Data source
 
 Ist-Daten and service-point data: opentransportdata.swiss (open use, must provide the
