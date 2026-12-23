@@ -6,10 +6,10 @@
 
 Macro names derive from ids: digits become words, so hypothesis `H21` gives `\\HtwoonePoint`,
 `\\HtwooneCILow`, `\\HtwooneCIHigh`, `\\HtwooneCI`, `\\HtwooneP`, `\\HtwooneValue`,
-`\\HtwooneVerdict`, `\\HtwoonePointPct` and `\\HtwooneCIPct`; invariant `I3` gives
-`\\IthreeStatus`. Further macros: the details the paper quotes (`\\HoneoneNCompared`,
-`\\HonetwoAboutHalfPct`, `\\HtwooneNFlips`, `\\TrainViewFlipPct`, ...), the study period
-(`\\StudyPeriod`, `\\StudyDays`), `\\CILevel`, provenance (`\\ResultsGitSha`,
+`\\HtwoonePointPct` and `\\HtwooneCIPct` (no verdict macros: findings only, D-048);
+invariant `I3` gives `\\IthreeStatus`. Further macros: the details the paper quotes
+(`\\HoneoneNCompared`, `\\HonetwoAboutHalfPct`, `\\HtwooneNFlips`, `\\TrainViewFlipPct`,
+...), the study period (`\\StudyPeriod`, `\\StudyDays`), `\\CILevel`, provenance (`\\ResultsGitSha`,
 `\\ResultsConfigHash`, `\\ResultsSample`) and `\\ResultsBanner`, a red warning on synthetic
 results. Also writes paper/tables/baseline_pincay.tex.
 
@@ -45,13 +45,6 @@ CONFIG = ROOT / "config" / "study.yaml"
 DIGITS = ("zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine")
 FIELDS = (("point", "Point"), ("ci_low", "CILow"), ("ci_high", "CIHigh"), ("p", "P"),
           ("value", "Value"))  # fmt: skip
-VERDICTS = {
-    "supported": "supported",
-    "not_supported": "not supported",
-    "inconclusive": "inconclusive",
-    "not_run": "not run",
-    "blocked_by_invariant": "blocked by invariant",
-}
 MISSING = "--"
 EVAL_HINT = "run `make eval`"
 INVARIANTS = ("I1", "I2", "I3", "I4", "I5")  # I6 is checked here, after writing
@@ -175,7 +168,7 @@ def _read_csv(tables_dir: Path | None, name: str) -> list[dict[str, str]]:
 
 
 def _hypothesis_macros(sink: _Sink, hid: str, h: Mapping[str, Any]) -> None:
-    """Point, CI, p, value, verdict, PointPct, CIPct ("--" = not applicable, not missing)."""
+    """Point, CI, p, value, PointPct, CIPct ("--" = not applicable, not missing)."""
     base = macro_base(hid)
     for key, suffix in FIELDS:
         kind = "p" if key == "p" else "num"
@@ -186,8 +179,6 @@ def _hypothesis_macros(sink: _Sink, hid: str, h: Mapping[str, Any]) -> None:
     sink.put(f"{base}PointPct", pct(_number(h.get("point"))), EVAL_HINT, required=False)
     sink.put(f"{base}CIPct", pct_ci(h.get("ci_low"), h.get("ci_high")), EVAL_HINT,
              required=False)  # fmt: skip
-    verdict = str(h.get("verdict") or "not_run")
-    sink.put(f"{base}Verdict", VERDICTS.get(verdict, _tex_escape(verdict)), EVAL_HINT)
 
 
 def _srq1_macros(sink: _Sink, hyps: Mapping[str, Any]) -> None:
@@ -213,7 +204,7 @@ def _srq1_macros(sink: _Sink, hyps: Mapping[str, Any]) -> None:
              src)  # fmt: skip
     hull = d12.get("wilson_hull_check") or {}
     sink.pct("HonetwoHullPct", hull.get("point"), src)
-    sink.put("HonetwoHullVerdict", VERDICTS.get(str(hull.get("verdict") or ""), MISSING), src)
+    sink.pct("HonetwoHullCILowPct", hull.get("ci_low"), src)
 
 
 def _srq2_macros(sink: _Sink, hyps: Mapping[str, Any], tables_dir: Path | None) -> None:
@@ -349,7 +340,7 @@ def placeholder_results(hypotheses_file: Path = HYPOTHESES) -> dict[str, Any]:
 
     spec = yaml.safe_load(hypotheses_file.read_text(encoding="utf-8"))
     return {
-        "hypotheses": {h["id"]: {"verdict": "not_run"} for h in spec["hypotheses"]},
+        "hypotheses": {h["id"]: {"status": "not_run"} for h in spec["hypotheses"]},
         "invariants": {i["id"]: "not run" for i in spec["invariants"]},
         "meta": {"sample": True, "git_sha": None, "config_hash": None},
     }

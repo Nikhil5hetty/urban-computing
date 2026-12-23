@@ -9,8 +9,8 @@ decision log.
 
 ## The final study
 
-- **Main RQ.** Can fuzzy linguistic summaries be the explainable core of a citizen-facing
-  assistant that answers questions about the reliability of Swiss public-transport trips?
+- **Main RQ.** Can fuzzy linguistic summaries tell passengers, in the journey planner
+  they use, whether their connection is reliable, and explain why?
 - **SRQ1, "Is the answer about my trip?"**
   - **H1.1 masking** (`H11`, `evaluation/srq1.py`): a valid network-wide sentence and a valid
     sentence about one operator, canton or line use a different quantifier for the same
@@ -39,7 +39,9 @@ decision log.
 
 ## What this means for a reader
 
-- The decision rules in `eval/hypotheses.yaml` were set in the design cycles above, not all
-  before the first run. The paper says so (Method, "Hypotheses").
+- The hypotheses in `eval/hypotheses.yaml` were sharpened in the design cycles above, not all
+  before the first run, so they are reported as exploratory findings (estimate, interval, n)
+  without supported / not supported thresholds (D-048). The paper says so (Method,
+  "Hypotheses").
 - The October results of cycle 1 are not part of the study; they are in the archive tag.
 - Every number in the paper comes from one run of `make reproduce` (docs/REPRODUCE.md).

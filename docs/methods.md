@@ -335,7 +335,7 @@ few < about half < most. The value is the number of stable cases; the denominato
 `n_compared` is the number of (R, S) pairs with a valid local and a valid network sentence in
 both halves. Each case carries the network and the local sentence (first half);
 `n_cases_not_small_n` counts cases whose local segment is not small_n in either half.
-Decision rule (eval/hypotheses.yaml): supported if at least one stable case.
+Reported as the count with its denominator; no decision threshold (D-048).
 
 ## 4.2 Evidence check: does a sentence hold for the passenger's line? (H1.2)
 
@@ -422,10 +422,8 @@ zero-variation guard.
 that hold) / (valid summaries) over the line segments, both halves pooled, simple and
 restricted together. 95 % percentile cluster bootstrap over line keys (a resampled line
 brings both of its halves; B = `evaluation.bootstrap_resamples`, seed `study.seed`).
-Decision rule (eval/hypotheses.yaml): supported if point ≥ 0.5 and ci_low ≥ 0.4, not
-supported if point < 0.25, otherwise inconclusive. The thresholds are judgement calls:
-"a majority", "a lower bound clearly above chance-level reporting", and "at most one in
-four".
+Reported as the share with its interval, overall and by quantifier; no decision threshold
+(D-048).
 
 **Hudec coverage within the line: reported, not a gate.** For every valid summary the
 table and `details` report coverage within the segment,
@@ -1113,10 +1111,9 @@ Study (`evaluation/srq2.py`). Unit: change pattern = (hub, arriving line + train
 number, departing line + train number, P, weekday / weekend) on offered pairs (§5.2) with at
 least `exact_trip.min_days` = 10 counted days; all patterns, no sampling. Equal day weights
 (the app's recency weights, D-040, are a presentation choice). **H2.1** = share of patterns with
-crisp word ≠ fuzzy word, Wilson 95 % CI; supported if point ≥ 0.10 and ci_low > 0.02, not
-supported if point < 0.02. **H2.2** = flip rate at b ≤ 1 minus b ≥ 3 (b with the pattern's
-most frequent T, ties larger), Fisher exact two-sided; supported if the difference is > 0
-and p < 0.05. Tables: `srq2_patterns`, `srq2_sensitivity`, `srq2_sweep` (w ∈ {0.5, 1, 2})
+crisp word ≠ fuzzy word, Wilson 95 % CI. **H2.2** = flip rate at b ≤ 1 minus b ≥ 3 (b with
+the pattern's most frequent T, ties larger), Fisher exact two-sided. Both are reported as
+estimates without decision thresholds (D-048). Tables: `srq2_patterns`, `srq2_sensitivity`, `srq2_sweep` (w ∈ {0.5, 1, 2})
 and `srq2_cutpoints` (the same cut points on both views: 0.05 / 0.20, the default
 0.075 / 0.25, 0.10 / 0.33; column `is_default`). Sample mode counts patterns with one day
 (the fixture has one day per pattern).
@@ -1129,9 +1126,8 @@ Results on real data (13 weeks; UBELIX job 25055080, 14 Dec 2026, 1 min 50 s; th
 takes its numbers from results.json): 65,507 patterns, 2,750,526
 counted days, 128,559 pair-days with a cancelled departing train left out. Crisp safe / at
 risk / risky 76.6 / 13.2 / 10.2 %, fuzzy 75.3 / 13.3 / 11.4 %. **H2.1** flip rate 0.042
-(95 % CI 0.040–0.043; 2,722 flips: 2,198 fuzzy more cautious, 524 more lenient) →
-**inconclusive** by its rule (≥ 0.10 needed for supported, < 0.02 for not supported).
-**H2.2** 0.131 − 0.008 = +0.123 (Fisher p < 0.001) → **supported**; at b ≤ 1,
+(95 % CI 0.040–0.043; 2,722 flips: 2,198 fuzzy more cautious, 524 more lenient).
+**H2.2** 0.131 − 0.008 = +0.123 (Fisher p < 0.001); at b ≤ 1,
 1,637 of 1,787 flips are more cautious. Flip rate by spare b = 0 … 6+: Zürich HB 12.0 / 14.4 /
 7.9 / 3.2 / 1.1 / 0.5 / 0.2 %, Bern 13.9 / 11.6 / 6.1 / 3.4 / 0.9 / 1.0 / 0.2 %, Olten 13.1 /
 13.5 / 5.2 / 2.2 / 1.2 / 0.4 / 0.3 %. Width sweep w = 0.5 / 1 / 2: H2.1 0.021 / 0.042 / 0.117,

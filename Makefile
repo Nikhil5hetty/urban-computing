@@ -26,7 +26,16 @@ test-realdata:
 reproduce: data eval paper-numbers paper
 
 # Synthetic fixture: evaluation -> paper numbers -> PDF (the PDF shows a red sample banner).
-reproduce-sample: eval-sample paper-numbers paper
+# Runs in a copy under build/sample/, so it never overwrites the real results/ or
+# paper/numbers.tex of this checkout. Output: build/sample/results/, build/sample/paper/main.pdf.
+SAMPLE_DIR = build/sample
+reproduce-sample:
+	rm -rf $(SAMPLE_DIR) && mkdir -p $(SAMPLE_DIR)
+	rsync -a --exclude /.git --exclude /.venv --exclude /build --exclude /data --exclude /results \
+		--exclude /paper/numbers.tex --exclude '/paper/tables/*.tex' \
+		--exclude '/paper/figures/report_*.pdf' --exclude /paper/main.pdf ./ $(SAMPLE_DIR)/
+	cd $(SAMPLE_DIR) && VIRTUAL_ENV= $(MAKE) eval-sample paper-numbers paper
+	@echo "sample PDF: $(SAMPLE_DIR)/paper/main.pdf (real results/ untouched)"
 
 # ---- Data (study period from config/study.yaml) ------------------------------------------
 STUDY_PERIOD = $$(uv run python scripts/study_period.py)

@@ -13,11 +13,11 @@ crisp cut points of the official view.
 
 report_results.pdf (from results.json and results/tables/srq2_patterns.csv):
 (a) H1.2: share of valid sentences that stay valid over their whole interval, all and by
-quantifier, with the number of valid sentences and the support rule's point threshold;
-(b) H2.1: verdicts that differ, ours (fuzzy change rule) against the
-official punctuality figure (3-minute rule on the arriving train) and against the crisp
-change rule, split into more cautious / less cautious; (c) H2.2: the same two shares by the
-timetable's spare b = P - T (0-1, 2, 3+ minutes).
+quantifier, with the number of valid sentences; (b) decision words that differ, ours
+(fuzzy change rule) against the crisp change rule (H2.1) and, descriptively, against the
+official punctuality figure (3-minute rule on the arriving train), split into more
+cautious / less cautious; (c) H2.2: the same two shares by the timetable's spare
+b = P - T (0-1, 2, 3+ minutes).
 
 Exits 2 if an input is missing, so a build that includes the figures fails instead of
 silently dropping them. The PDFs have no creation date: the same inputs give the same files.
@@ -50,7 +50,6 @@ QUANTIFIERS = (("all", "all valid"), ("few", "few"), ("most", "most"),
 SPARE_GROUPS = (("0–1", lambda b: b <= 1), ("2", lambda b: (b > 1) & (b < 3)),
                 ("3+", lambda b: b >= 3))  # fmt: skip
 RANK = {"safe": 0, "at_risk": 1, "risky": 2}
-H12_SUPPORT_POINT = 0.5  # eval/hypotheses.yaml H12 supported_if "point >= 0.5 and ..."
 
 
 def _style() -> Any:
@@ -198,11 +197,9 @@ def plot_results(results: dict[str, Any], patterns: list[dict[str, str]], out: P
     rows = h11_rows(results)
     y = np.arange(len(rows))[::-1]
     shares = [s for _, s, _ in rows]
-    colors = ["#009E73" if s >= H12_SUPPORT_POINT else "#9A9A9A" for s in shares]
-    a.barh(y, [100 * s for s in shares], color=colors, height=0.6)
+    a.barh(y, [100 * s for s in shares], color="#009E73", height=0.6)
     for yi, (_, s, _n) in zip(y, rows, strict=True):
         a.annotate(f"{100 * s:.0f}%", (100 * s + 2, yi), va="center", fontsize=6, color=INK)
-    a.axvline(100 * H12_SUPPORT_POINT, color=MUTED, ls="--", lw=0.8)
     a.set_yticks(y, [f"{lab}\n(n = {n:,})" for lab, _, n in rows], fontsize=6)
     a.set_xlim(0, 112)
     a.set_xticks([0, 50, 100])
@@ -225,7 +222,7 @@ def plot_results(results: dict[str, Any], patterns: list[dict[str, str]], out: P
     b.set_xlim(0, 100)
     b.set_ylim(-0.5, 1.7)
     b.set_xlabel("change patterns (%)")
-    b.set_title("(b) H2.1: verdicts that differ", loc="left")
+    b.set_title("(b) decision words that differ", loc="left")
     from matplotlib.patches import Patch
 
     b.legend(handles=[Patch(color=NAVY, label="ours more cautious"),

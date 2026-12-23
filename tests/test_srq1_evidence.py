@@ -12,17 +12,13 @@ import yaml
 
 from tests import factories
 from urban_computing.evaluation import srq1_evidence
-from urban_computing.evaluation.registry import Context, Result
-from urban_computing.evaluation.run import verdict
+from urban_computing.evaluation.registry import Context
 from urban_computing.fuzzy import quality
 from urban_computing.fuzzy.evidence import INTERVALS, evidence_interval, passes_evidence
 from urban_computing.fuzzy.truth import truth_restricted, truth_simple
 from urban_computing.fuzzy.vocabulary import load_vocabulary
 
 ROOT = Path(__file__).resolve().parents[1]
-SPECS = {
-    h["id"]: h for h in yaml.safe_load((ROOT / "eval/hypotheses.yaml").read_text())["hypotheses"]
-}
 VOCAB = load_vocabulary(ROOT / "config/vocabulary.yaml")
 FIRST, SECOND = date(2026, 10, 5), date(2026, 10, 20)  # a Monday in each half
 
@@ -291,27 +287,6 @@ def test_rows_without_a_complete_line_key_are_left_out_and_counted():
     assert d["n_rows_without_line_key"] == 3 and d["n_line_segments"] == 1
 
 
-# ----------------------------------------------------------------- 6. verdict rules
-
-
-@pytest.mark.parametrize(
-    ("point", "ci_low", "expected"),
-    [
-        (0.6, 0.45, "supported"),
-        (0.5, 0.4, "supported"),  # both bounds inclusive
-        (0.6, 0.39, "inconclusive"),
-        (0.4, 0.3, "inconclusive"),
-        (0.25, 0.1, "inconclusive"),
-        (0.2, 0.1, "not_supported"),
-        (None, None, "inconclusive"),
-    ],
-)
-def test_h12_verdict_rules(point, ci_low, expected):
-    spec = SPECS["H12"]
-    assert spec["rq"] == "SRQ1"
-    assert verdict(spec, Result(point=point, ci_low=ci_low, ci_high=None)) == expected
-
-
 # ----------------------------------------------------------------- 8. bootstrap
 
 
@@ -333,4 +308,3 @@ def test_no_valid_summaries_give_no_estimate():
     s7 = _line([0.0, 6.0, 12.0, 1.5, 4.0])  # mixed: few words valid
     result = srq1_evidence.h12(_ctx(s7.iloc[:0]))
     assert result.point is None and result.ci_low is None
-    assert verdict(SPECS["H12"], result) == "inconclusive"

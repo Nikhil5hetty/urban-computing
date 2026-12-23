@@ -14,16 +14,10 @@ import yaml
 
 from tests.factories import sample_context as _ctx
 from urban_computing.evaluation import srq2
-from urban_computing.evaluation.registry import Result
-from urban_computing.evaluation.run import verdict
 from urban_computing.fuzzy.change import ChangeMissed
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG = yaml.safe_load((ROOT / "config" / "study.yaml").read_text(encoding="utf-8"))
-SPECS = {
-    h["id"]: h
-    for h in yaml.safe_load((ROOT / "eval" / "hypotheses.yaml").read_text())["hypotheses"]
-}
 
 
 def _annotated(
@@ -49,15 +43,6 @@ def _annotated(
 
 
 # ---------------------------------------------------------------------------- rules
-
-
-@pytest.mark.parametrize(
-    "result,expected",
-    [(Result(point=0.18, ci_low=0.17), "supported"), (Result(point=0.12, ci_low=0.02),
-     "inconclusive"), (Result(point=0.01, ci_low=0.0), "not_supported")],
-)  # fmt: skip
-def test_h21_verdict_rules(result, expected):
-    assert verdict(SPECS["H21"], result) == expected
 
 
 # ---------------------------------------------------------------------------- core

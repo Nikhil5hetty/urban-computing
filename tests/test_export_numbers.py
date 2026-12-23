@@ -33,12 +33,12 @@ SAMPLE = {
     "hypotheses": {
         "H11": {
             "value": 7.0,
-            "verdict": "supported",
+            "status": "reported",
             "details": {"n_compared": 40, "n_cases_not_small_n": 5},
         },
-        "H12": {"point": 0.62, "ci_low": 0.51, "ci_high": 0.71, "verdict": "supported"},
-        "H21": {"point": 0.14, "ci_low": 0.1149, "ci_high": 0.172, "verdict": "supported"},
-        "H22": {"point": 0.08, "p": 0.0004, "verdict": "supported"},
+        "H12": {"point": 0.62, "ci_low": 0.51, "ci_high": 0.71, "status": "reported"},
+        "H21": {"point": 0.14, "ci_low": 0.1149, "ci_high": 0.172, "status": "reported"},
+        "H22": {"point": 0.08, "p": 0.0004, "status": "reported"},
     },  # fmt: skip
     "invariants": {"I1": "pass", "I2": "pass", "I3": "pass", "I4": "pass", "I5": "pass"},
     "meta": {
@@ -88,8 +88,9 @@ def test_every_hypothesis_and_invariant_gets_macros():
     m = _render(exp.placeholder_results())
     for h in spec["hypotheses"]:
         base = exp.macro_base(h["id"])
-        for suffix in ("Point", "CI", "P", "Value", "Verdict", "PointPct", "CIPct"):
+        for suffix in ("Point", "CI", "P", "Value", "PointPct", "CIPct"):
             assert f"{base}{suffix}" in m
+        assert f"{base}Verdict" not in m  # findings only, no verdict labels (D-048)
     for n in ("one", "two", "three", "four", "five"):
         assert f"I{n}Status" in m
     assert "ResultsBanner" in m and m["ResultsSample"] == "yes"
@@ -194,7 +195,7 @@ def test_skeleton_structure():
     assert "\\citestyle{acmauthoryear}" in main and "\\input{numbers}" in main
     src = _tex_sources()
     for title in ("Introduction", "Theoretical Background", "Method and Artifact Design",
-                  "Results", "User Evaluation", "Discussion", "Limitations", "Lessons Learned",
+                  "Results", "User Feedback", "Discussion", "Limitations", "Lessons Learned",
                   "Conclusion", "Declaration on the Use of Generative AI"):  # fmt: skip
         assert re.search(r"\\(sub)?section\*?\{" + re.escape(title), src), title
     assert "\\appendix" not in main

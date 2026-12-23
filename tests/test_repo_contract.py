@@ -16,8 +16,10 @@ def test_hypotheses_schema():
     hyp = yaml.safe_load((ROOT / "eval" / "hypotheses.yaml").read_text())
     assert [h["id"] for h in hyp["hypotheses"]] == ["H11", "H12", "H21", "H22"]
     for h in hyp["hypotheses"]:
-        for key in ("id", "rq", "statement", "metric", "test", "supported_if", "not_supported_if"):
+        for key in ("id", "rq", "statement", "metric", "test"):
             assert key in h, f"{h.get('id')}: missing {key}"
+        # Findings, not verdicts (D-048): no decision thresholds in the hypotheses.
+        assert not [k for k in h if k.endswith("_if")], f"{h['id']}: decision rule present"
         assert h["rq"] == f"SRQ{h['id'][1]}"
     assert set(hyp["research_questions"]) == {"SRQ1", "SRQ2"}
     assert {i["id"] for i in hyp["invariants"]} == {f"I{n}" for n in range(1, 7)}

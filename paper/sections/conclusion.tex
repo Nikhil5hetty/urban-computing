@@ -1,17 +1,19 @@
-% Conclusion and future work. Verdicts via macros only (I6).
+% Conclusion and future work. Numbers via macros only (I6).
 \section{Conclusion}
 \label{sec:conclusion}
 
 We built a journey-planner feature that tells passengers whether their connection is
-reliable, and why, from fuzzy linguistic summaries of open Swiss train data. A network
-sentence hides some lines (H1.1 \HoneoneVerdict), the sentences about a passenger's own line are
-mostly backed by their data, except those with \emph{about half} (H1.2 \HonetwoVerdict), and
-judging the change instead of the train
-changes \TrainViewFlipPct{} of the verdicts. Explainability and verifiability are here the same property:
-the passenger does not have to trust a description of how the verdict was made, because the
-sentence they read is the computation.
+reliable, and why, from fuzzy linguistic summaries of open Swiss train data. Over thirteen
+weeks of Swiss train data, a network sentence hid a different word for \HoneoneValue{} of
+\cnt{\HoneoneNCompared} local sentences (H1.1); \HonetwoPointPct{} of the valid sentences about a line stayed
+valid over their interval, but only \HonetwoAboutHalfPct{} of those with \emph{about half}
+(H1.2); at three hubs, the soft edge changed the word for \HtwoonePointPct{} of the change
+patterns, mostly tight ones (H2.1, H2.2); and judging the change instead of the train changed
+\TrainViewFlipPct{} of the verdicts. Because the verdict and its sentence are read off the
+same share, the sentence cannot contradict the verdict and every number can be recomputed;
+whether passengers find such sentences understandable is the next question to test.
 
-Future work follows from the limitations and the user feedback: published planned
+Future work follows from the limitations and the feedback round: a proper user study, published planned
 connections and more stations, measured walking times between platforms in place of the
 soft edge, passenger counts as weights, and showing the evidence behind each word. A further
 direction, left out of this report, is to let a language model phrase the answers and to
