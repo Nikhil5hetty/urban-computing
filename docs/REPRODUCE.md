@@ -6,7 +6,7 @@ the open data. There are two ways to run the pipeline.
 | Command | Input | Output | Time |
 |---|---|---|---|
 | `make reproduce-sample` | synthetic fixture in `tests/fixtures/ist_sample/` | `paper/main.pdf` with a red "sample" banner | about 1 min |
-| `make reproduce` | Ist-Daten 12 Sep – 11 Dec 2026, downloaded and checksummed | `paper/main.pdf` with the study's numbers | hours (see below) |
+| `make reproduce` | Ist-Daten 12 Sep – 11 Dec 2026, downloaded and checksummed | `paper/main.pdf` with the study's numbers | about 25 min after the download (see below) |
 
 ## 1. Install
 
@@ -65,10 +65,21 @@ sbatch slurm/reproduce.sbatch         # 32 cores, 192 GB; verify -> tables -> ev
 
 ### Hardware and time
 
-Measured on UBELIX `epyc2` (AMD EPYC 7742) for the 13-week period: verify, ingest, quality,
-arrivals and connections took about 15 min on 32 cores. The evaluation has not yet been timed in its final form (two research
-questions, four hypotheses); an earlier version with more experiments took about 2 h.
-`TODO(verify)`: replace with the time of the first `slurm/reproduce.sbatch` run.
+Measured on UBELIX `epyc2` (AMD EPYC 7742, 32 cores, job 26045316, 23 Dec 2026, commit
+ff16b91), with the raw data already downloaded:
+
+| Step | Wall time |
+|---|---|
+| verify (I3) | 1 min 50 s |
+| ingest | 1 min 21 s |
+| quality | 1 min 49 s |
+| arrivals | 3 min 21 s |
+| connections | 10 s |
+| transfer times | 1 min 26 s |
+| real-data tests | 2 min 27 s |
+| evaluation | 12 min 2 s |
+| paper numbers | 7 s |
+| **total** | **24 min 38 s** |
 
 ## 4. What should match
 
