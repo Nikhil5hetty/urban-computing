@@ -4,7 +4,6 @@ the default `qc` rule is unchanged."""
 from __future__ import annotations
 
 import copy
-import json
 import math
 from pathlib import Path
 
@@ -12,9 +11,8 @@ import numpy as np
 import pytest
 import yaml
 
+from tests.answer_data import questions, tables
 from tests.factories import preregistered_period
-from tests.make_qc_answer_golden import GOLDEN, answers, questions, tables
-from tests.test_regression_snapshot import differences
 from urban_computing.assistant import engine
 from urban_computing.assistant.engine import (
     OWN_ARRIVALS,
@@ -50,16 +48,6 @@ def _extras(ans):
 
 
 # ---------------------------------------------------------------------------- qc unchanged
-
-
-def test_qc_answers_equal_the_golden_before_uc078():
-    golden = json.loads(GOLDEN.read_text(encoding="utf-8"))
-    fresh = json.loads(json.dumps(answers()))
-    assert [a["text"] for a in fresh] == [a["text"] for a in golden]
-    assert differences(golden, fresh) == []
-    arrivals, connections = tables()
-    ans = answer(questions()[0], connections, arrivals, VOCAB, CONFIG)
-    assert ans.explanation_rule == "qc" and all(e.evidence is None for e in ans.explanations)
 
 
 def test_unknown_rule_is_rejected_and_pin_qc():

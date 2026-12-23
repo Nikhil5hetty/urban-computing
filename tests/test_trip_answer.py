@@ -502,7 +502,6 @@ def test_every_number_shown_comes_from_the_answer(build):
                         f"{100 * e.evidence.level:.0f}"}  # fmt: skip
     allowed |= {str(k) for k in ans.status_counts().values()}  # day counts of the day list
     allowed |= {str(len(ans.counted_days())), str(len(ans.days) - len(ans.counted_days()))}
-    allowed |= {"1.1"}  # "1.1": the H1.1 check's name
     shown = set().union(*(_numbers(s) for s in _strings(vm)))
     assert shown <= allowed, shown - allowed
 

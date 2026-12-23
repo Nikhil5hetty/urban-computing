@@ -177,7 +177,7 @@ def _load_official(data: AppData, processed: Path, interim: Path, hub_ids) -> No
 def app_config(data: AppData) -> tuple[pd.DataFrame, dict]:
     """The connections table and config the app answers with: the official transfer rule
     (D-033) when the official transfer times are loaded, else the fixed rule, and the
-    `evidence` explanation rule (H1.2, D-032 R2, UC-078). """
+    `evidence` explanation rule (H1.2, D-032 R2, UC-078)."""
     from urban_computing.assistant.engine import with_app_rules
     from urban_computing.assistant.transfer import pin_fixed
 

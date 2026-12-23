@@ -626,7 +626,7 @@ def _footer(data) -> None:
         f"{period.get('start', '')} – {period.get('end', '')}; station coordinates from the "
         f"service-point list. Crisp share: under "
         f"{data.config['crisp_baseline']['punctual_threshold_minutes']:g} min late, as the "
-        f"official rule. Words and checks as in the study (H1.2). How the words work: "
+        f"official rule. Words and evidence check as in the study. How the words work: "
         f"[Fuzzy words](?view=words)."
     )
 

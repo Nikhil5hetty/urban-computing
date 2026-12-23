@@ -270,8 +270,10 @@ def _baseline_table(sink: _Sink, tables_dir: Path | None) -> None:
     truth = {(r.get("summarizer"), r.get("quantifier")): _float(r.get("truth")) for r in rows}
     body = [
         f"    {DELAY_LABEL[w]} & "
-        + " & ".join(MISSING if truth.get((w, q)) is None else f"{truth[(w, q)]:.2f}"
-                     for q in QUANTIFIERS) + " \\\\"  # fmt: skip
+        + " & ".join(
+            MISSING if truth.get((w, q)) is None else f"{truth[(w, q)]:.2f}" for q in QUANTIFIERS
+        )
+        + " \\\\"  # fmt: skip
         for w in DELAY_WORDS
     ]
     text = "\n".join([

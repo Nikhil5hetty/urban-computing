@@ -24,7 +24,7 @@ def _load():
 
 fig = _load()
 
-RESULTS = {"hypotheses": {"H11": {"details": {"by_quantifier": {
+RESULTS = {"hypotheses": {"H12": {"details": {"by_quantifier": {
     "few": {"point": 0.9, "n_hold": 9, "n_valid": 10},
     "about_half": {"point": 0.2, "n_hold": 1, "n_valid": 5},
     "most": {"point": 0.85, "n_hold": 17, "n_valid": 20}}}}}}  # fmt: skip
@@ -66,7 +66,7 @@ def test_figures_are_written_and_deterministic(tmp_path):
     res.write_text(json.dumps(RESULTS))
     tables = tmp_path / "tables"
     tables.mkdir()
-    with (tables / "srq2_change_patterns.csv").open("w", newline="", encoding="utf-8") as f:
+    with (tables / "srq2_patterns.csv").open("w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=["spare", "train", "crisp", "fuzzy"])
         w.writeheader()
         w.writerows(_rows())
@@ -86,7 +86,7 @@ def test_missing_inputs_exit_2(tmp_path, missing, capsys):
     if missing != "results":
         res.write_text(json.dumps(RESULTS))
     if missing != "patterns":
-        (tables / "srq2_change_patterns.csv").write_text("spare,train,crisp,fuzzy\n")
+        (tables / "srq2_patterns.csv").write_text("spare,train,crisp,fuzzy\n")
     code = fig.main(["--results", str(res), "--tables", str(tables),
                      "--out-dir", str(tmp_path / "out")])  # fmt: skip
     assert code == 2

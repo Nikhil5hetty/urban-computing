@@ -2,7 +2,7 @@
 # `make reproduce-sample` runs the same pipeline on the synthetic fixture (CI, < 2 min).
 .PHONY: install check lint test test-realdata reproduce reproduce-sample data eval eval-sample \
 	paper-numbers paper data-download data-verify data-ingest data-quality data-arrivals \
-	data-connections data-transfer-times data-hub-tracks app-config app-data clean-results
+	data-connections data-transfer-times data-hub-tracks mine app-config app-data clean-results
 
 install:
 	uv sync --locked --extra dev
@@ -76,6 +76,11 @@ paper:
 
 clean-results:
 	rm -rf results/*.json results/*.md results/figures results/tables
+
+# All valid summaries of the study data, for exploration (not needed for the paper):
+# data/processed/summaries.parquet.
+mine:
+	uv run python scripts/mine_summaries.py
 
 # ---- Prototype app data (not needed for the paper) ---------------------------------------
 # Planned tracks at the hubs, shown in the connection view.

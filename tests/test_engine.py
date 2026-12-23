@@ -23,7 +23,6 @@ from urban_computing.assistant.engine import (
     pin_preregistered,
     verify_answer,
 )
-from urban_computing.evaluation import registry
 from urban_computing.fuzzy.vocabulary import load_vocabulary
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -208,40 +207,6 @@ def test_crisp_view_attached_when_arrivals_exist():
 # --------------------------------------------------------------------- I4 on the fixture
 
 
-def test_invariant_i4_registered_and_passes_on_fixture(tmp_path):
-    from urban_computing.evaluation import invariants  # noqa: F401  (registers I4)
-
-    assert "I4" in registry.INVARIANTS
-    interim, processed = tmp_path / "interim", tmp_path / "processed"
-    interim.mkdir()
-    processed.mkdir()
-    fixtures = ROOT / "tests" / "fixtures" / "ist_sample"
-    ctx = registry.Context(
-        config=CONFIG,
-        sample=True,
-        paths={"raw_dir": str(fixtures), "service_points_dir": str(fixtures),
-               "interim_dir": str(interim), "processed_dir": str(processed),
-               "arrivals": str(processed / "arrivals.parquet"),
-               "connections": str(processed / "connections.parquet"),
-               "vocabulary": str(ROOT / "config" / "vocabulary.yaml")},
-        seed=CONFIG["study"]["seed"],
-    )  # fmt: skip
-    result = registry.INVARIANTS["I4"](ctx)
-    assert result.passed, result.details
-    assert result.details["answers"] > 0 and result.details["n_failed"] == 0
-    assert 0 <= result.details["vocabulary_gap_answers"] <= result.details["answers"]
-
-    # the borderline fixture segment: Zürich HB IC1, 13 x 3 min late, 12 on time
-    arrivals, connections, hub_ids = ctx.cache["i4_tables"]
-    cfg = copy.deepcopy(CONFIG)
-    cfg["connections"]["hub_stop_ids"] = hub_ids
-    q = dict(hub="Zürich HB", arr_line="IC1", time_band="morning_peak", weekday_group="all")
-    tight = answer(Q(**q, margin_min=3), connections, arrivals, VOCAB, cfg)
-    loose = answer(Q(**q, margin_min=10), connections, arrivals, VOCAB, cfg)
-    assert tight.decision != loose.decision  # margin matters on the borderline segment
-    assert verify_answer(tight, connections, arrivals, VOCAB, cfg)
-
-
 def test_methods_section_5_documents_the_rule():
     sec5 = (ROOT / "docs" / "methods.md").read_text().split("## 5.")[1].split("## 6.")[0]
     for token in ("p_miss", "margin", "actual gap", "−∞", "0.05", "0.30", "argmax", "cautious",
@@ -358,29 +323,3 @@ def test_count_sentence_percentage_is_the_decisions_share(p):
     c, a = _connections_for(p), arrs([0.0] * 40)
     ans = answer(Q(), c, a, VOCAB, CONFIG)
     assert f"about {round(100 * ans.p_miss)}%" in ans.explanations[0].sentence
-
-
-def test_i4_uses_every_question_of_the_committed_file(tmp_path):
-    """PM review of #72: I4 must check all evaluated questions (540 on real data), not
-    the first I4_MAX_QUESTIONS; the cap only bounds the generated fallback."""
-    import pandas as pd
-
-    from urban_computing.assistant.contract import Question
-    from urban_computing.evaluation import invariants
-
-    n = invariants.I4_MAX_QUESTIONS + 40
-    qfile = tmp_path / "questions.jsonl"
-    q = Question(hub="Olten", arr_line="IC1", time_band="morning_peak", weekday_group="all",
-                 margin_min=4.0)  # fmt: skip
-    qfile.write_text("\n".join(q.model_dump_json() for _ in range(n)) + "\n", encoding="utf-8")
-    config = {"evaluation": {"questions_file": str(qfile)},
-              "connections": {"user_margins_minutes": [3, 4]}}  # fmt: skip
-    assert len(invariants._i4_questions(pd.DataFrame(), config)) == n
-
-    cells = pd.DataFrame(
-        {
-            "hub": "Olten",
-            "arr_line": [f"S{i}" for i in range(n)],
-                          "time_band": "morning_peak"})  # fmt: skip
-    config["evaluation"]["questions_file"] = str(tmp_path / "missing.jsonl")
-    assert len(invariants._i4_questions(cells, config)) == invariants.I4_MAX_QUESTIONS

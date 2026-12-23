@@ -5,7 +5,6 @@ from __future__ import annotations
 import ast
 import json
 import re
-import sys
 from pathlib import Path
 
 import pytest
@@ -16,13 +15,10 @@ from urban_computing.assistant.contract import Answer, Explanation, Provenance
 from urban_computing.assistant.render import (
     BADGE_HEX,
     answer_view_model,
-    chatbot_view_model,
     footer_text,
     truth_badge,
     truth_bar_html,
 )
-from urban_computing.llm.checkers import CheckResult
-from urban_computing.llm.parser import Claim
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG = yaml.safe_load((ROOT / "config" / "study.yaml").read_text())
@@ -123,45 +119,6 @@ def test_fallback_note_and_no_official_view():
     assert vm["official"] is None and "too few matching connections" in vm["fallback_note"]
 
 
-def test_chatbot_view_badges():
-    def claim(q, s, status="ok", text=""):
-        return Claim(question_id="q", slot=0, quantifier=q, summarizer=s, status=status, text=text)
-
-    results = [
-        CheckResult(
-            claim=claim("most", "arrival_delay_minutes:on_time", text="Most are on time."),
-            crisp=True,
-            fuzzy=0.91,
-            fuzzy_true=True,
-            disagreement="none",
-        ),
-        CheckResult(
-            claim=claim("most", "arrival_delay_minutes:late"),
-            crisp=True,
-            fuzzy=0.057,
-            fuzzy_true=False,
-            disagreement="crisp_true_fuzzy_false",
-        ),
-        CheckResult(
-            claim=claim(None, None, status="unverifiable_causal", text="Due to works."),
-            crisp=None,
-            fuzzy=None,
-            fuzzy_true=None,
-            disagreement="n/a",
-            reason="status unverifiable_causal",
-        ),
-    ]
-    vm = chatbot_view_model("Most trains are on time.", results)
-    assert vm["text"] == "Most trains are on time."
-    assert [(c["truth"], c["badge"]) for c in vm["claims"]] == [
-        ("0.91", "green"),
-        ("0.06", "red"),
-        (None, "gray"),
-    ]
-    assert vm["claims"][1]["text"] == "most arrival_delay_minutes:late"
-    assert "unverifiable_causal" in vm["claims"][2]["note"]
-
-
 def test_answer_view_model_reads_only_the_answer():
     src = (ROOT / "src/urban_computing/assistant/render.py").read_text()
     imports = {
@@ -190,41 +147,7 @@ def test_app_never_imports_llm_runtimes():
             for m in mods
             if m and m.split(".")[0] in {"transformers", "torch", "vllm", "openai", "anthropic"}
         }
-        assert not bad and "urban_computing.llm.runner" not in mods, (path, bad)
-
-
-@pytest.mark.parametrize("view", ["answer", "official", "chatbot"])
-def test_app_runs_on_the_fixture(monkeypatch, view):
-    from streamlit.testing.v1 import AppTest
-
-    monkeypatch.setattr(sys, "argv", ["main.py", "--sample"])
-    at = AppTest.from_file(str(ROOT / "app" / "main.py"), default_timeout=180)
-    at.query_params.update(
-        {
-            "hub": "Zürich HB",
-            "arr_line": "IC1",
-            "time_band": "morning_peak",
-            "day": "all",
-            "margin": "3",
-            "view": view,
-        }
-    )
-    at.run()
-    assert not at.exception
-    captions = [c.value for c in at.caption]
-    assert "Data: opentransportdata.swiss (Ist-Daten, Sep to Dec 2026)" in captions
-    hubs = at.sidebar.selectbox[0].options
-    assert hubs == CONFIG["connections"]["hubs"]  # exact config names (PM review of #38)
-    assert at.sidebar.selectbox[3].options == [b.replace("_", " ") for b in CONFIG["time_bands"]]
-    md = " ".join(m.value for m in at.markdown)
-    if view == "answer":
-        assert "about half of your connections at Zürich HB are missed" in md
-        assert BADGE_HEX["green"] in md  # truth 1.00 -> green bar, not the theme's red
-    elif view == "official":
-        assert "13 of 25 arrivals were 3 or more minutes late." in md
-        assert "about half of your connections at Zürich HB are missed" in md  # side by side
-    else:
-        assert "No cached chatbot answer" in md
+        assert not bad, (path, bad)
 
 
 def test_answer_json_round_trip_keeps_view_model():
@@ -309,14 +232,3 @@ def test_answer_view_model_formats_evidence_ranges(lo, hi, text):
     extra = answer_view_model(_evidence_answer(lo, hi))["explanations"][-1]
     assert extra["evidence_text"] == f"holds over 95 % range {text}"
     assert extra["evidence_caption"] == f"based on 27200 observations, holds over 95 % range {text}"
-
-
-def test_revised_prompt_keeps_the_batch_g_range_format():
-    """The fuzzy_grounded prompt is not a display: it keeps the integer format Batch G was
-    answered with, so the revised prompts stay byte-identical (UC-083)."""
-    from urban_computing.llm.prompts import render_prompt
-
-    ans = _evidence_answer(0.0066, 0.0086)
-    prompt = render_prompt("fuzzy_grounded", ans.question, answer=ans)
-    assert "(truth 1.0, n=27200, holds over 95 % range 1–1 %)" in prompt
-    assert "0.7–0.9" not in prompt

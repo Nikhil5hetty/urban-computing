@@ -31,7 +31,7 @@ def test_schema_and_reproducibility(workspace):
     for key in ("I4", "I5"):
         registry.invariant(key)(lambda ctx: registry.InvariantResult(True))
 
-    @registry.experiment("H1a")
+    @registry.experiment("H21")
     def measure(ctx):
         assert ctx.sample
         assert ctx.seed == ctx.config["study"]["seed"]
@@ -59,7 +59,7 @@ def test_schema_and_reproducibility(workspace):
     assert set(first["invariant_details"]) == set(first["invariants"])
     assert set(first["hypotheses"]) == {spec["id"] for spec in preregistration["hypotheses"]}
     assert first["invariants"] == {"I1": "pass", "I2": "pass", "I4": "pass", "I5": "pass"}
-    assert first["hypotheses"]["H1a"] == {
+    assert first["hypotheses"]["H21"] == {
         "point": pytest.approx(2 / 3),
         "ci_low": 0.1,
         "ci_high": 0.9,
@@ -68,7 +68,7 @@ def test_schema_and_reproducibility(workspace):
         "details": {},
         "verdict": "supported",
     }
-    assert first["hypotheses"]["H1b"]["verdict"] == "not_run"
+    assert first["hypotheses"]["H11"]["verdict"] == "not_run"
     assert set(first["meta"]) >= {"git_sha", "config_hash", "versions"}
     assert first["tables"] == {"example": "tables/example.csv"}
     assert (workspace / "results/tables/example.csv").read_text() == ("count,note\n3,\n1,example\n")
@@ -87,7 +87,7 @@ def test_failed_invariant_runs_first_and_blocks_verdict(workspace, monkeypatch):
         events.append("invariant")
         return registry.InvariantResult(False, {"reason": "fixture mismatch"})
 
-    @registry.experiment("H1b")
+    @registry.experiment("H11")
     def experiment(ctx):
         events.append("experiment")
         return registry.Result(value=np.int64(3), p=np.float64(np.nan))
@@ -95,10 +95,10 @@ def test_failed_invariant_runs_first_and_blocks_verdict(workspace, monkeypatch):
     result = run(CONFIG, sample=True)
     assert events == ["invariant", "experiment"]
     assert result["invariants"]["I1"] == "fail"
-    assert result["hypotheses"]["H1b"]["verdict"] == "blocked_by_invariant"
-    assert result["hypotheses"]["H1b"]["value"] == 3
-    assert result["hypotheses"]["H1b"]["p"] is None
-    assert result["hypotheses"]["H1a"]["verdict"] == "not_run"
+    assert result["hypotheses"]["H11"]["verdict"] == "blocked_by_invariant"
+    assert result["hypotheses"]["H11"]["value"] == 3
+    assert result["hypotheses"]["H11"]["p"] is None
+    assert result["hypotheses"]["H21"]["verdict"] == "not_run"
     report = (workspace / "results/REPORT.md").read_text()
     assert report.splitlines()[2] == "## Invariant failures"
     assert "fixture mismatch" in report
@@ -117,23 +117,23 @@ def test_missing_required_invariant_blocks_verdict(workspace, monkeypatch, only)
         if name == invariant_module:
             registry.invariant("I5")(check)
         elif name == srq1:
-            registry.experiment("H1b")(measure)
+            registry.experiment("H11")(measure)
 
     def check(ctx):
         events.append("I5")
         return registry.InvariantResult(True)
 
     def measure(ctx):
-        events.append("H1b")
+        events.append("H11")
         return registry.Result(value=1)
 
     measure.__module__ = srq1
     check.__module__ = invariant_module
     monkeypatch.setattr(runner, "import_module", import_provider)
     result = run(CONFIG, sample=True, only=only)
-    assert events == ["I5", "H1b"]
+    assert events == ["I5", "H11"]
     assert result["invariants"] == {"I1": "pass", "I2": "pass", "I5": "pass"}
-    assert result["hypotheses"]["H1b"]["verdict"] == "blocked_by_invariant"
+    assert result["hypotheses"]["H11"]["verdict"] == "blocked_by_invariant"
     report = (workspace / "results/REPORT.md").read_text()
     assert report.splitlines()[2] == "## Required invariants not run: I4"
     assert "I6 is checked by the paper export (UC-070)." in report
@@ -151,8 +151,8 @@ def test_unimplemented_invariant_raises(workspace):
 def test_only_imports_and_runs_selected_module(workspace, monkeypatch):
     from urban_computing.evaluation import run as runner
 
-    ablations, srq1 = "urban_computing.evaluation.ablations", "urban_computing.evaluation.srq1"
-    monkeypatch.setattr(registry, "EXPERIMENT_MODULES", (srq1, ablations))
+    srq2, srq1 = "urban_computing.evaluation.srq2", "urban_computing.evaluation.srq1"
+    monkeypatch.setattr(registry, "EXPERIMENT_MODULES", (srq1, srq2))
     imported = []
 
     def import_provider(name):
@@ -160,20 +160,20 @@ def test_only_imports_and_runs_selected_module(workspace, monkeypatch):
 
     monkeypatch.setattr(runner, "import_module", import_provider)
 
-    @registry.table("ablations")
+    @registry.table("srq2")
     def selected(ctx):
-        return registry.Table("ablations", [{"value": 1}])
+        return registry.Table("srq2", [{"value": 1}])
 
-    @registry.experiment("H1a")
+    @registry.experiment("H21")
     def unrelated(ctx):
         pytest.fail("Unselected experiment ran")
 
-    selected.__module__ = ablations
+    selected.__module__ = srq2
     unrelated.__module__ = srq1
-    result = run(CONFIG, sample=True, only="ablations")
-    assert imported == [ablations]
-    assert result["tables"] == {"ablations": "tables/ablations.csv"}
-    assert result["hypotheses"]["H1a"]["verdict"] == "not_run"
+    result = run(CONFIG, sample=True, only="srq2")
+    assert imported == [srq2]
+    assert result["tables"] == {"srq2": "tables/srq2.csv"}
+    assert result["hypotheses"]["H21"]["verdict"] == "not_run"
 
 
 @pytest.mark.parametrize(
@@ -189,7 +189,7 @@ def test_preregistered_verdicts(result, expected):
     assert (
         verdict(
             {
-                "id": "H1a",
+                "id": "H21",
                 "supported_if": "point >= 0.10 and ci_low > 0.02",
                 "not_supported_if": "point < 0.02",
             },
@@ -208,10 +208,10 @@ def test_verdict_rejects_unknown_syntax(rule):
 
 
 def test_registry_rejects_duplicate_ids(workspace):
-    decorate = registry.experiment("H1a")
+    decorate = registry.experiment("H21")
     first = decorate(lambda ctx: registry.Result())
     assert decorate(first) is first
-    with pytest.raises(ValueError, match="H1a registered twice"):
+    with pytest.raises(ValueError, match="H21 registered twice"):
         decorate(lambda ctx: registry.Result())
 
 
@@ -239,7 +239,7 @@ def test_real_mode_checks_the_manifest_without_accessing_raw_data(workspace, mon
 
     monkeypatch.setattr(download, "verify_manifest", verify_manifest)
 
-    @registry.experiment("H1b")
+    @registry.experiment("H11")
     def count(ctx):
         assert not ctx.sample
         assert ctx.paths["raw_dir"] == ctx.config["data"]["raw_dir"]
@@ -249,4 +249,4 @@ def test_real_mode_checks_the_manifest_without_accessing_raw_data(workspace, mon
     result = run(CONFIG)
     assert seen == [Path("data/MANIFEST.json")]
     assert result["invariants"]["I3"] == "fail"
-    assert result["hypotheses"]["H1b"]["verdict"] == "blocked_by_invariant"
+    assert result["hypotheses"]["H11"]["verdict"] == "blocked_by_invariant"

@@ -125,4 +125,3 @@ def real_context(config_path: Path) -> Context:
         "results_dir": "results",
     }
     return Context(config=config, sample=False, paths=paths, seed=config["study"]["seed"])
-

@@ -7,9 +7,7 @@ claims), so it can be tested without a UI. No I/O, no Streamlit import.
 from __future__ import annotations
 
 import re
-from collections.abc import Sequence
 from datetime import date
-from typing import Any
 
 from urban_computing.assistant.contract import Answer
 
@@ -74,7 +72,7 @@ def _question_line(ans: Answer) -> str:
     )
 
 
-EVIDENCE_NOTE = "Sentences are shown only if the data backs them (H1.2 evidence check)."
+EVIDENCE_NOTE = "Sentences are shown only if the data backs them (evidence check)."
 
 
 def percent_bound(share: float) -> str:
@@ -178,23 +176,3 @@ def answer_view_model(ans: Answer) -> dict:
         "period": ans.provenance.period,
         "footer": footer_text(ans),
     }
-
-
-def chatbot_view_model(text: str, results: Sequence[Any]) -> dict:
-    """Cached LLM answer with one badge per claim (SRQ3 story; no LLM call).
-
-    `results` are `llm.checkers.CheckResult`s. Per claim: the claim text, the fuzzy truth
-    (2 decimals) and its badge, or "not checkable" with the reason (status not ok, word not
-    in the vocabulary, no data).
-    """
-    claims = []
-    for r in results:
-        claim = r.claim
-        label = claim.text or " ".join(x for x in (claim.quantifier, claim.summarizer) if x)
-        if r.fuzzy is None:
-            claims.append({"text": label, "truth": None, "badge": "gray",
-                           "note": f"not checkable ({r.reason or claim.status})"})  # fmt: skip
-        else:
-            claims.append({"text": label, "truth": f"{r.fuzzy:.2f}", "badge": truth_badge(r.fuzzy),
-                           "note": None})  # fmt: skip
-    return {"text": text, "claims": claims}
