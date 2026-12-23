@@ -11,8 +11,8 @@ decision and the sentences come from the same truth computation.
 
 ## Research questions and hypotheses
 
-**Main RQ.** Can fuzzy linguistic summaries be the explainable core of a citizen-facing
-assistant that answers questions about the reliability of Swiss public-transport trips?
+**Main RQ.** Can fuzzy linguistic summaries tell passengers, in the journey planner
+they use, whether their connection is reliable, and explain why?
 
 | RQ | Question | Hypotheses |
 |---|---|---|

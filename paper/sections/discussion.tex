@@ -2,8 +2,8 @@
 \section{Discussion}
 \label{sec:discussion}
 
-The main question asks whether fuzzy linguistic summaries can be the explainable core of a
-citizen-facing assistant. The prototype answers it constructively in one sense: the verdict and the
+The main question asks whether fuzzy linguistic summaries can tell passengers, in their
+journey planner, whether their connection is reliable, and explain why. The prototype answers it constructively in one sense: the verdict and the
 sentence that explains it come from one share, so they cannot contradict each other, and a
 verifier recomputes every number from the data. Whether passengers understand and trust such
 sentences is a separate question that our small feedback round only begins to address. The two sub-questions show what this core adds over the official view.
@@ -58,6 +58,6 @@ sharpen this for a citizen-facing tool. First, validity is necessary but not suf
 valid sentence must also be backed by enough independent observations, and the unit of
 independence (a train run, not an arrival) matters. Second, the object of the sentence
 matters more than its fuzziness: most of the gap to the official figure came from judging
-the change instead of the train, not from the soft edge. Third, an explanation that is the
-decision can be verified mechanically, which makes it safe to show; the cost is a small
+the change instead of the train, not from the soft edge. Third, an explanation that is read
+off the decision's share can be verified mechanically; the cost is a small
 vocabulary that sometimes has to fall back to a number.

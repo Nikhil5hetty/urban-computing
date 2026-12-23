@@ -9,8 +9,8 @@ decision log.
 
 ## The final study
 
-- **Main RQ.** Can fuzzy linguistic summaries be the explainable core of a citizen-facing
-  assistant that answers questions about the reliability of Swiss public-transport trips?
+- **Main RQ.** Can fuzzy linguistic summaries tell passengers, in the journey planner
+  they use, whether their connection is reliable, and explain why?
 - **SRQ1, "Is the answer about my trip?"**
   - **H1.1 masking** (`H11`, `evaluation/srq1.py`): a valid network-wide sentence and a valid
     sentence about one operator, canton or line use a different quantifier for the same

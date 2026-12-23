@@ -19,7 +19,7 @@ With the quantifier curves of \citet[Fig.~2]{pincay2021} and our four delay word
 unrestricted summaries of all Swiss arrivals give Table~\ref{tab:baseline-pincay}, the
 counterpart of their Table~1. The network-wide picture is unambiguous: \emph{most} arrivals
 are on time, and \emph{few} are slightly late, late or very late. This is the picture the
-official figure gives, and it is the one a passenger on a weak line should not rely on.
+official figure gives; SRQ1 asks whether it also holds for single lines.
 
 \input{tables/baseline_pincay}
 
@@ -28,23 +28,24 @@ official figure gives, and it is the one a passenger on a weak line should not r
 \emph{H1.1, the network hides lines.} A network-wide sentence masks local reality when a line
 or an operator has a valid sentence with a different quantifier for the same summarizer, in
 both halves of the period. Of the \cnt{\HoneoneNCompared} line, operator and canton
-sentences that are valid in both halves, \HoneoneValue{} hide such a difference. Masking
-therefore exists but is rare. The network
+sentences that are valid in both halves, \HoneoneValue{} have a different quantifier from the
+network sentence; none of them concerns a canton. The network
 says that \emph{most} arrivals are on time; for the regional line R36, the valid sentence in
 both halves is that \emph{about half} of the R36 arrivals are on time. The same holds for the
 lines TGV, NJ and RJX and the operators CJ and ES, and for \emph{very late} the network's
 \emph{few} hides \emph{about half} for the night train EN and for ES. Apart from R36, these
 are international, night or cross-border services, which are also less often measured
-(Section~\ref{sec:limitations}); but a passenger on these lines who reads the network sentence is told something true on average but not for their
+(Section~\ref{sec:limitations}), so part of the difference may come from which of their
+trains have measured times; but a passenger on these lines who reads the network sentence is told something true on average but not for their
 trains, so the sentences must be mined for the passenger's own line.
 
 \emph{H1.2, on my line, sentences hold.} Mined for one line, its time bands and day groups, are the
 sentences backed by their data? Of \cnt{\HonetwoNValid} valid sentences,
 \cnt{\HonetwoNHold} stay valid over their whole \CILevel{} interval, a share of
 \HonetwoPointPct{} (\CILevel{} bootstrap interval over lines \HonetwoCIPct;
-Figure~\ref{fig:results}a). The total is dominated by \emph{few} sentences
+Figure~\ref{fig:results}a). The share differs strongly by quantifier, and the total is dominated by \emph{few} sentences
 (\cnt{\HonetwoFewNValid} of the \cnt{\HonetwoNValid}), most of them saying that few arrivals
-are late or very late. \emph{Few} and \emph{most} hold well (\HonetwoFewPct{} and
+are late or very late, which are nearly certain for most lines. \emph{Few} and \emph{most} hold well (\HonetwoFewPct{} and
 \HonetwoMostPct), \emph{about half} mostly does not (\HonetwoAboutHalfPct): it is valid only in a
 narrow band of shares, so a small spread pushes its interval out. With a more cautious
 interval, the hull of the cluster-robust and a Wilson interval, the share is
@@ -89,7 +90,9 @@ verdicts for \HtwoonePointPct{} of the patterns (\CILevel{} interval \HtwooneCIP
 the fuzzy rule is mostly the more cautious (\cnt{\HtwooneNFuzzyMoreCautious} of
 \cnt{\HtwooneNFlips}): days within a minute above the minimum count as partly missed. The
 difference concentrates on tight changes, \HtwotwoSmallPct{} against
-\HtwotwoLargePct{} with three or more minutes of spare (Fisher $p$ \HtwotwoP), as expected, since only tight changes have many days within a minute
+\HtwotwoLargePct{} with three or more minutes of spare (\cnt{\HtwotwoSmallN} and \cnt{\HtwotwoLargeN} patterns; Fisher $p$ \HtwotwoP). Patterns with
+two minutes of spare are not part of this comparison and are shown in
+Figure~\ref{fig:results}c. The concentration is as expected, since only tight changes have many days within a minute
 of the minimum. The soft edge alone thus changes few verdicts; most of the
 difference to the official figure comes from judging the change instead of the train.
 

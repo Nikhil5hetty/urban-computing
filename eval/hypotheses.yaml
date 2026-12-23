@@ -5,35 +5,37 @@
 # when an invariant (a correctness gate) fails.
 # The hypotheses were refined over the design cycles of the project (docs/DESIGN.md); the
 # earlier versions are kept in the git tag `archive/before-cleanup`. Ids have no dot because
-# they become LaTeX macro names; the paper writes H1.1, H1.2, H2.1, H2.2.
+# they become LaTeX macro names: H11 = H1.1, H12 = H1.2, H21 = H2.1, H22 = H2.2 in the paper
+# and slides; macros spell the digits (H21 -> \HtwoonePoint, \HtwooneCIPct, ...).
 
 main_rq: >
-  Can fuzzy linguistic summaries be the explainable core of a citizen-facing assistant that
-  answers questions about the reliability of Swiss public-transport trips?
+  Can fuzzy linguistic summaries tell passengers, in the journey planner they use, whether
+  their connection is reliable, and explain why?
 
 research_questions:
   SRQ1: >
     Is the answer about my trip? Which summaries still hold for a passenger's own line,
-    and how often do network-wide summaries mask local reality?
+    operator, time of day and days, and how often do network-wide summaries mask local reality?
   SRQ2: >
-    At risk for whom? How often does the official crisp view give a different verdict for a
-    passenger's change than the fuzzy view of the assistant?
+    At risk for whom? For a passenger's change, how often does a soft edge around the official
+    minimum transfer time give a different verdict than the crisp rule, and how far is a
+    verdict on the change from the official punctuality figure for the train?
 
 hypotheses:
   - id: H11
     rq: SRQ1
     statement: >
-      Network-wide summaries mask local differences: at least one operator, region or line
-      has a valid local summary whose quantifier differs from the valid network-wide summary
-      for the same summarizer, in both halves of the study period.
+      Network-wide summaries mask local differences. Measured: the number of operator, canton
+      or line summaries that are valid and whose quantifier differs from the valid
+      network-wide summary for the same summarizer, in both halves of the study period.
     metric: n_stable_masking_cases
     test: count + listed examples (denominator n_compared)
 
   - id: H12
     rq: SRQ1
     statement: >
-      Judged on the passenger's own line, a majority of valid summaries stay valid over the
-      95 % confidence interval of their fuzzy proportion (clusters = train runs).
+      Judged on the passenger's own line, valid summaries stay valid over the 95 % confidence
+      interval of their fuzzy proportion (clusters = train runs). Measured: the share that do.
     metric: share_valid_local_that_hold
     test: >
       share with a 95 % percentile cluster-bootstrap CI over line keys; each sentence holds

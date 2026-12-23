@@ -26,8 +26,8 @@ TEAM = (  # (name, email); shown as text and as mailto links
     ("Rajeshwar Thota", "rajeshwar.thota@students.unibe.ch"),
 )
 MAIN_RQ = (
-    "Can fuzzy linguistic summaries be the explainable core of a citizen-facing assistant that "
-    "answers questions about the reliability of Swiss public-transport trips?"
+    "Can fuzzy linguistic summaries tell passengers, in the journey planner they use, whether "
+    "their connection is reliable, and explain why?"
 )
 
 _T = chrome.THEME
