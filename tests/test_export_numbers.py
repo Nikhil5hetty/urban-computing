@@ -263,3 +263,11 @@ def test_i6_ignores_tex_lengths_but_not_numbers_next_to_them(tmp_path):
         "a share of 0.48 and 0.5 of trains\n"
     )
     assert [v.text for v in i6.check(tmp_path)] == ["0.48", "0.5"]
+
+
+def test_toolversion_escape_for_model_versions(tmp_path):
+    (tmp_path / "g.tex").write_text("Claude Opus \\toolversion{5.5} and GPT \\toolversion{6.2}.\n")
+    assert i6.check(tmp_path) == []
+    (tmp_path / "g.tex").write_text("GPT 6.2 typed by hand.\n")
+    assert [v.text for v in i6.check(tmp_path)] == ["6.2"]
+    assert "\\newcommand{\\toolversion}" in (PAPER / "main.tex").read_text()

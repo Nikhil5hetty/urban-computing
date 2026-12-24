@@ -33,7 +33,8 @@ PERCENT = re.compile(
     re.IGNORECASE,
 )
 _COMMENT = re.compile(r"(?<!\\)%.*$")
-_CITEDNUM = re.compile(r"\\citednum\{[^{}]*\}")
+# \citednum{} marks a number from cited literature, \toolversion{} a software/model version.
+_CITEDNUM = re.compile(r"\\(?:citednum|toolversion)\{[^{}]*\}")
 # A TeX length (`0.48\\textwidth`, `0.5em`) is layout, not a result.
 _DIMEN = re.compile(
     r"(?<![\w.])\d*\.\d+\s*(?:em|ex|pt|bp|cm|mm|in|\\(?:text|line|column)width|\\textheight)"

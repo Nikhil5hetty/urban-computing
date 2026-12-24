@@ -16,6 +16,8 @@
 % "the operator reports \citednum{94.1\%} punctuality", next to its citation.
 % The I6 checker skips it. Never use it for our own results.
 \newcommand{\citednum}[1]{#1}
+% A software or model version ("Opus \toolversion{5.5}") is not a result either.
+\newcommand{\toolversion}[1]{#1}
 % A count macro with thousands separators; "--" (missing result) is passed through.
 \def\ucdashes{--}
 \newcommand{\cnt}[1]{\edef\uctmp{#1}\ifx\uctmp\ucdashes--\else\num{#1}\fi}
@@ -40,8 +42,7 @@ Swiss Public-Transport Assistant}
 
 \begin{abstract}
 Official punctuality figures answer a question about the railway: what share of trains
-arrived less than three minutes late across the network. A passenger asks about one change on
-one line: will I make it? We present a Swiss public-transport assistant, a journey-planner
+arrived on time. A passenger asks about one change: will I make it? We present a Swiss public-transport assistant, a journey-planner
 feature whose answers are fuzzy linguistic summaries of open measured arrival and departure
 times. Its verdict (\emph{safe}, \emph{at risk}, \emph{risky}) and the sentence that explains
 it are read off one share, so the explanation can be recomputed from the data. On
