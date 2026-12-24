@@ -35,6 +35,7 @@ Provenance: `\ResultsGitSha`, `\ResultsConfigHash`, `\ResultsSample`, `\ResultsB
 (`52\%`, `52 percent`) appears in `paper/**/*.tex` outside `numbers.tex` and `tables/`
 (comments ignored).
 
+- **Software and model versions** are wrapped in `\toolversion{...}` (e.g. the GenAI declaration).
 - **Numbers from cited literature** are wrapped in `\citednum{...}` next to their citation;
   the checker skips them.
 - **Plain integer counts** ("based on 38 trains") are not caught by the checker (integers
