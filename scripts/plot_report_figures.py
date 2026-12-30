@@ -9,15 +9,15 @@ report_termsets.pdf (from config/vocabulary.yaml and config/study.yaml only, no 
 (a) the arrival-delay words S with the official 3-minute rule; (b) "missed" for one change
 over c - T (actual change time minus official minimum); (c) the quantifiers Q with
 the validity threshold beta; (d) the decision words over the share of days missed, with the
-crisp cut points of the official view.
+cut points of the crisp rules.
 
 report_results.pdf (from results.json and results/tables/srq2_patterns.csv):
 (a) H1.2: share of valid sentences that stay valid over their whole interval, all and by
-quantifier, with the number of valid sentences; (b) decision words that differ, ours
-(fuzzy change rule) against the crisp change rule (H2.1) and, descriptively, against the
-official punctuality figure (3-minute rule on the arriving train), split into more
-cautious / less cautious; (c) H2.2: the same two shares by the timetable's spare
-b = P - T (0-1, 2, 3+ minutes).
+quantifier, with the number of valid sentences; (b) verdicts that differ between two rules:
+train rule (3-minute rule on the arriving train) to crisp change rule, crisp to fuzzy change
+rule (H2.1) and train to fuzzy change rule, split into the second rule being more / less
+cautious; (c) the same shares of the first two steps by the timetable's spare b = P - T (0-1,
+2, 3+ minutes; crisp to fuzzy is H2.2).
 
 Exits 2 if an input is missing, so a build that includes the figures fails instead of
 silently dropping them. The PDFs have no creation date: the same inputs give the same files.
@@ -41,6 +41,7 @@ VOCAB = ROOT / "config" / "vocabulary.yaml"
 STUDY = ROOT / "config" / "study.yaml"
 OUT_DIR = ROOT / "paper" / "figures"
 INK, MUTED, NAVY, LAV, GREY = "#1B1B1B", "#6B6B6B", "#2C3178", "#9B9EC9", "#DCDCDC"
+ORANGE, SKY = "#D55E00", "#56B4E9"  # Okabe-Ito: the two steps of panel (c)
 WORD_COLOR = {"safe": "#009E73", "at_risk": "#E69F00", "risky": "#D55E00"}  # Okabe-Ito
 DELAY_COLOR = {"on_time": "#009E73", "slightly_late": "#6B6B6B", "late": "#D55E00",
                "very_late": "#7A0010"}  # fmt: skip
@@ -49,6 +50,11 @@ QUANTIFIERS = (("all", "all valid"), ("few", "few"), ("most", "most"),
                ("about_half", "about half"))  # fmt: skip
 SPARE_GROUPS = (("0–1", lambda b: b <= 1), ("2", lambda b: (b > 1) & (b < 3)),
                 ("3+", lambda b: b >= 3))  # fmt: skip
+# (first rule, second rule): what changes if the second one judges the same patterns
+STEPS = (("train", "crisp"), ("crisp", "fuzzy"), ("train", "fuzzy"))
+STEP_LABEL = {("train", "crisp"): "train rule →\ncrisp change",
+              ("crisp", "fuzzy"): "crisp change →\nfuzzy change",
+              ("train", "fuzzy"): "train rule →\nfuzzy change"}  # fmt: skip
 RANK = {"safe": 0, "at_risk": 1, "risky": 2}
 
 
@@ -89,9 +95,9 @@ def plot_termsets(vocab_path: Path, study_path: Path, out: Path) -> None:
     x = np.linspace(-1, 11, 1201)
     for w, col in DELAY_COLOR.items():
         a.plot(x, vocab.summarizers["arrival_delay_minutes"][w](x), color=col, lw=1.4)
-    a.axvline(crisp["punctual_threshold_minutes"], color=MUTED, ls=":", lw=0.9)
-    for (w, col), xy in zip(DELAY_COLOR.items(), ((-0.8, 1.1), (3.3, 0.82), (5.3, 1.1),
-                                                 (8.4, 1.1)), strict=True):  # fmt: skip
+    a.vlines(crisp["punctual_threshold_minutes"], 0, 1, color=MUTED, ls=":", lw=0.9)
+    for (w, col), xy in zip(DELAY_COLOR.items(), ((-1.0, 1.06), (1.0, 1.2), (5.6, 1.06),
+                                                 (8.6, 1.06)), strict=True):  # fmt: skip
         a.annotate(w.replace("_", " "), xy, color=col, fontsize=5.5)
     a.set_xlabel("arrival delay (min)")
     a.set_title("(a) S: arrival delay", loc="left", pad=11)
@@ -101,9 +107,9 @@ def plot_termsets(vocab_path: Path, study_path: Path, out: Path) -> None:
     d = np.linspace(-3, 3, 601)
     b.plot(d, cm(d, np.zeros_like(d)), color=WORD_COLOR["risky"], lw=1.4)
     b.plot(d, (d < 0).astype(float), color=MUTED, lw=0.9, ls="--")
-    b.axvline(0, color=MUTED, ls=":", lw=0.9)
+    b.vlines(0, 0, 1, color=MUTED, ls=":", lw=0.9)
     b.annotate("fuzzy", (-2.9, 0.82), color=WORD_COLOR["risky"], fontsize=6)
-    b.annotate("crisp", (0.15, 0.08), color=MUTED, fontsize=6)
+    b.annotate("crisp", (0.12, 0.88), color=MUTED, fontsize=6)
     b.set_xlabel("$c - T$ (min)")
     b.set_title("(b) S: change missed", loc="left", pad=11)
 
@@ -111,7 +117,7 @@ def plot_termsets(vocab_path: Path, study_path: Path, out: Path) -> None:
     q = np.linspace(0, 1, 1001)
     for w, col in Q_COLOR.items():
         c.plot(q, vocab.quantifiers["core"][w](q), color=col, lw=1.4)
-    for (w, col), xy in zip(Q_COLOR.items(), ((0.0, 1.1), (0.34, 1.1), (0.86, 1.1)),
+    for (w, col), xy in zip(Q_COLOR.items(), ((0.0, 1.06), (0.34, 1.06), (0.86, 1.06)),
                             strict=True):  # fmt: skip
         c.annotate(w.replace("_", " "), xy, color=col, fontsize=5.5)
     c.axhline(beta, color=NAVY, ls="--", lw=0.8)
@@ -123,16 +129,16 @@ def plot_termsets(vocab_path: Path, study_path: Path, out: Path) -> None:
     p = np.linspace(0, 0.5, 1001)
     for w, col in WORD_COLOR.items():
         e.plot(p, Trapezoid(*raw["decision_sets"][w])(p), color=col, lw=1.4)
-    for (w, col), xy in zip(WORD_COLOR.items(), ((0.0, 1.1), (0.12, 1.1), (0.42, 1.1)),
+    for (w, col), xy in zip(WORD_COLOR.items(), ((0.0, 1.06), (0.12, 1.06), (0.42, 1.06)),
                             strict=True):  # fmt: skip
         e.annotate(w.replace("_", " "), xy, color=col, fontsize=5.5)
     for cut in crisp["decision_thresholds"].values():
-        e.axvline(float(cut), color=MUTED, ls=":", lw=0.9)
+        e.vlines(float(cut), 0, 1, color=MUTED, ls=":", lw=0.9)
     e.set_xlabel("share of days missed")
     e.set_title("(d) verdict", loc="left", pad=11)
 
     for axis in ax:
-        axis.set_ylim(-0.03, 1.22)
+        axis.set_ylim(-0.03, 1.32)
         axis.set_yticks([0, 0.5, 1])
         axis.grid(axis="y", color="#E4E4E4", lw=0.5)
         axis.set_axisbelow(True)
@@ -157,32 +163,33 @@ def h11_rows(results: dict[str, Any]) -> list[tuple[str, float, int]]:
     return rows
 
 
-def _differ(rows: list[dict[str, str]], base: str) -> tuple[int, int, int]:
-    """(ours more cautious, ours less cautious, compared) of the fuzzy change verdict against
-    the column `base` ("train" or "crisp"); rows without a `base` verdict are left out."""
+def _differ(rows: list[dict[str, str]], base: str, other: str) -> tuple[int, int, int]:
+    """(more cautious, less cautious, compared) of the verdict `other` against `base` (two
+    of "train", "crisp", "fuzzy"); rows without one of the two verdicts are left out."""
     cautious = lenient = n = 0
     for r in rows:
-        if not r.get(base) or not r.get("fuzzy"):
+        if not r.get(base) or not r.get(other):
             continue
         n += 1
-        diff = RANK[r["fuzzy"]] - RANK[r[base]]
+        diff = RANK[r[other]] - RANK[r[base]]
         cautious += diff > 0
         lenient += diff < 0
     return cautious, lenient, n
 
 
 def srq2_series(patterns: list[dict[str, str]]) -> dict[str, Any]:
-    """Shares that differ (fuzzy change rule vs the train view and vs the crisp change rule),
-    overall and by spare group, from srq2_patterns.csv."""
+    """Verdicts that differ between two rules (STEPS), overall and by spare group, from
+    srq2_patterns.csv."""
     out: dict[str, Any] = {"overall": {}, "by_spare": {}}
-    for base in ("train", "crisp"):
-        out["overall"][base] = _differ(patterns, base)
-        spare = np.array([float(r["spare"]) for r in patterns])
-        out["by_spare"][base] = []
+    spare = np.array([float(r["spare"]) for r in patterns])
+    for step in STEPS:
+        out["overall"][step] = _differ(patterns, *step)
+        out["by_spare"][step] = []
         for label, test in SPARE_GROUPS:
             keep = test(spare)
-            c, len_, n = _differ([r for r, k in zip(patterns, keep, strict=True) if k], base)
-            out["by_spare"][base].append((label, (c + len_) / n if n else float("nan"), c, len_, n))
+            kept = [r for r, k in zip(patterns, keep, strict=True) if k]
+            c, len_, n = _differ(kept, *step)
+            out["by_spare"][step].append((label, (c + len_) / n if n else float("nan"), c, len_, n))
     return out
 
 
@@ -190,7 +197,7 @@ def plot_results(results: dict[str, Any], patterns: list[dict[str, str]], out: P
     """Write report_results.pdf (three panels: H1.2, H2.1, H2.2)."""
     plt = _style()
     fig, ax = plt.subplots(
-        1, 3, figsize=(7.0, 1.95), gridspec_kw={"wspace": 0.5, "width_ratios": [1.0, 1.1, 1.0]}
+        1, 3, figsize=(7.0, 1.95), gridspec_kw={"wspace": 0.5, "width_ratios": [0.95, 1.2, 1.0]}
     )
 
     a = ax[0]
@@ -208,43 +215,44 @@ def plot_results(results: dict[str, Any], patterns: list[dict[str, str]], out: P
 
     s = srq2_series(patterns)
     b = ax[1]
-    labels = {"train": "vs official\nfigure", "crisp": "vs crisp\nrule"}
-    for yi, base in zip((1, 0), ("train", "crisp"), strict=True):
-        c, len_, n = s["overall"][base]
+    for yi, step in zip((2, 1, 0), STEPS, strict=True):
+        c, len_, n = s["overall"][step]
         left = 0.0
         for val, col in ((c, NAVY), (len_, LAV), (n - c - len_, GREY)):
-            b.barh(yi, 100 * val / n if n else 0, left=left, color=col, height=0.55)
-            left += 100 * val / n if n else 0
+            width = 100 * val / n if n else 0
+            b.barh(yi, width, left=left, color=col, height=0.6, edgecolor="white", lw=0.5)
+            left += width
         share = 100 * (c + len_) / n if n else 0.0
-        b.annotate(f"{share:.0f}% differ" if n else "--", (share + 2, yi + 0.36), fontsize=6,
+        text = f"{share:.0f}%" if share >= 10 else f"{share:.1f}%"
+        b.annotate(f"{text} differ" if n else "--", (share + 2, yi), va="center", fontsize=6,
                    color=INK)  # fmt: skip
-    b.set_yticks([1, 0], [labels["train"], labels["crisp"]], fontsize=6)
+    b.set_yticks([2, 1, 0], [STEP_LABEL[step] for step in STEPS], fontsize=6)
     b.set_xlim(0, 100)
-    b.set_ylim(-0.5, 1.7)
+    b.set_ylim(-0.5, 3.35)  # the row above the bars holds the legend
     b.set_xlabel("change patterns (%)")
-    b.set_title("(b) decision words that differ", loc="left")
+    b.set_title("(b) verdicts that differ", loc="left")
     from matplotlib.patches import Patch
 
-    b.legend(handles=[Patch(color=NAVY, label="ours more cautious"),
-                      Patch(color=LAV, label="ours less cautious"),
-                      Patch(color=GREY, label="same verdict")],
-             fontsize=5.5, frameon=False, loc="upper right", bbox_to_anchor=(1.0, 0.72),
-             handlelength=1.0)  # fmt: skip
+    b.legend(handles=[Patch(color=NAVY, label="more cautious"),
+                      Patch(color=LAV, label="less cautious"),
+                      Patch(color=GREY, label="same")],
+             fontsize=5.5, frameon=False, loc="upper left", bbox_to_anchor=(-0.02, 1.03),
+             ncol=3, handlelength=0.9, columnspacing=1.0, borderaxespad=0.2)  # fmt: skip
 
     c_ax = ax[2]
     x = np.arange(len(SPARE_GROUPS))
-    for off, base, col in ((-0.18, "train", NAVY), (0.18, "crisp", LAV)):
-        vals = [100 * v for _, v, _, _, _ in s["by_spare"][base]]
-        c_ax.bar(x + off, vals, width=0.36, color=col,
-                 label="vs official figure" if base == "train" else "vs crisp rule")  # fmt: skip
+    for off, step, col in ((-0.18, STEPS[0], ORANGE), (0.18, STEPS[1], SKY)):
+        vals = [100 * v for _, v, _, _, _ in s["by_spare"][step]]
+        c_ax.bar(x + off, vals, width=0.34, color=col,
+                 label=STEP_LABEL[step].replace("\n", " "))  # fmt: skip
         for xi, v in zip(x + off, vals, strict=True):
             c_ax.annotate(f"{v:.0f}" if v >= 10 else f"{v:.1f}", (xi, v + 1.5), ha="center",
                           fontsize=5.5, color=INK)  # fmt: skip
     c_ax.set_xticks(x, [lab for lab, _ in SPARE_GROUPS])
     c_ax.set_xlabel("spare $P - T$ (min)")
     c_ax.set_ylabel("differ (%)")
-    c_ax.set_ylim(0, 85)
-    c_ax.set_title("(c) H2.2: by planned spare", loc="left")
+    c_ax.set_ylim(0, 98)  # room for the legend above the tallest label
+    c_ax.set_title("(c) by planned spare (H2.2)", loc="left")
     c_ax.legend(fontsize=5.5, frameon=False, loc="upper right", handlelength=1.0)
 
     for axis in ax:
@@ -267,7 +275,7 @@ def main(argv: list[str] | None = None) -> int:
     patterns_path = args.tables / "srq2_patterns.csv"
     missing = [str(p) for p in (args.results, patterns_path) if not p.exists()]
     if missing:
-        print(f"{', '.join(missing)} missing: run `make eval` and `make srq2-change` first",
+        print(f"{', '.join(missing)} missing: run `make eval` first",
               file=sys.stderr)  # fmt: skip
         return 2
     results = json.loads(args.results.read_text(encoding="utf-8"))

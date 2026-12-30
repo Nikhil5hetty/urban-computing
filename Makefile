@@ -31,7 +31,7 @@ reproduce: data eval paper-numbers paper
 SAMPLE_DIR = build/sample
 reproduce-sample:
 	rm -rf $(SAMPLE_DIR) && mkdir -p $(SAMPLE_DIR)
-	rsync -a --exclude /.git --exclude /.venv --exclude /build --exclude /data --exclude /results \
+	rsync -a --exclude /.git --exclude /.claude --exclude /.venv --exclude /build --exclude /data --exclude /results \
 		--exclude /paper/numbers.tex --exclude '/paper/tables/*.tex' \
 		--exclude '/paper/figures/report_*.pdf' --exclude /paper/main.pdf ./ $(SAMPLE_DIR)/
 	cd $(SAMPLE_DIR) && VIRTUAL_ENV= $(MAKE) eval-sample paper-numbers paper

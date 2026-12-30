@@ -1,8 +1,10 @@
 # Paper: the final report
 
 ACM `acmart`, two-column (`sigconf,nonacm`), author-year citations, Human-IST seminar
-guidelines: at most 8 pages before the references, no appendix. Sections: introduction,
-background, method, results, discussion, conclusion, GenAI declaration (`sections/`).
+guidelines (16-30 pages, everything included): 19-20 pages with references and appendices
+(D-049). Sections: introduction, background, method, prototype, results, discussion,
+conclusion, GenAI declaration, and appendices for installation, user manual and
+reproduction (`sections/`).
 
 ## Build
 
@@ -15,7 +17,7 @@ make paper              # cd paper && tectonic main.tex   (or: latexmk -pdf main
 ```
 
 `numbers.tex`, `tables/*.tex` and `figures/report_*.pdf` are generated and not committed.
-`figures/app_demo_trip.png` is the app's card for the demo trip. Without any results,
+`figures/app_*.png` are screenshots of the prototype (`app/screenshots.py`). Without any results,
 `uv run python scripts/export_paper_numbers.py --placeholder` sets every macro to `--` so
 the text still compiles.
 

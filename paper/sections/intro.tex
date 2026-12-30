@@ -1,4 +1,4 @@
-% Introduction (problem, research questions, contributions).
+% Introduction (problem, objectives, research questions, contributions, outline).
 % I6: no hand-typed decimals or percentages of our own; results only via numbers.tex macros.
 \section{Introduction}
 \label{sec:intro}
@@ -10,36 +10,57 @@ connection reliable? The figures that Swiss railways publish seem to answer this
 regional transport \citep[§1, p.~3]{bav2026}. Such a figure is precise, but it answers a
 question about the railway, not about the commuter. It is averaged over the whole network and
 the whole year, and it judges each train with a yes-or-no rule. A train that is two minutes
-late is punctual by that rule and can still cost a passenger a tight change. Passengers
-judge punctuality more strictly than the industry measure: in a British study they took
-``on time'' to mean within about one minute of the timetable \citep{transportfocus2015}.
+late is punctual by that rule and can still leave too little time for a tight change. The operator
+also reports how many of its guaranteed connections were reached \citep{sbb2026}, but this too is
+one average and says nothing about the IR35 and the IR26.
 
 Two problems follow. A \emph{network average} cannot tell a passenger how their own line,
 station and time of day perform. A \emph{yes-or-no rule on the train} cannot tell them how
-often their change actually worked. Both questions can be answered from open data:
+often there was enough time for their change. The data do not tell us who caught a train. In this
+paper a change is therefore \emph{missed} on a day if there was less time for it than the
+official minimum transfer time, whether or not a fast passenger still made it. Both questions can be answered from open data:
 opentransportdata.swiss publishes each day the actual arrival and departure times of Swiss
-public transport, most of them measured.
+public transport, most of them measured. What is missing is a form in which a passenger can
+use these data.
 
 Fuzzy linguistic summaries turn such data into sentences such as ``about half of the R36
 arrivals are on time'', together with a degree of truth that can be recomputed at any time
 \citep{yager1982,kacprzyk2009}. \citet{pincay2021} mined such summaries from Swiss road
-traffic data at the Human-IST Institute and named two extensions as future work: combining
-validity with quality measures in the sense of Hudec, and checking validity by region to see
-whether the data distribution skews the summaries \citep[§5]{pincay2021}. When the same
-summaries were later shown to users next to maps, most found them helpful but not detailed
-enough \citep[\citednum{§4.2.6}, pp.~83--84]{pincay2022}. We take up both extensions for public
-transport, in a form that fits a passenger. Hudec's coverage measures how much of the whole data
-set a sentence concerns, which is small for a single line by construction, so we use instead
-a check of whether a sentence is backed by enough trains, and we mine sentences per line and operator and compare them with the
-network-wide ones. We also go one step further: the summary is not a description shown next
-to the data but the decision itself.
+traffic data at the Human-IST Institute, for the whole data and for parts of it, and showed them
+to twenty people next to maps. Most found them helpful, but around \citednum{60\%} found them
+rather basic and wished for more detail \citep[\citednum{§4.4}, pp.~174--175]{pincay2021}. The authors
+named two extensions: combining validity with existing quality measures, and studying validity
+by region \citep[§5, p.~175]{pincay2021}. We take up both
+for public transport, in a form that fits a passenger. Sentences per line, operator and canton
+are compared systematically with the network-wide ones, and a sentence about a line is checked
+over the statistical uncertainty of its share. We also go one step further: the summary is not a
+description shown next to the data but the decision itself.
 
-This paper presents a \textbf{Swiss public-transport assistant} designed as a feature for
-the journey planner a passenger already uses. For a connection with one change, it answers
-\emph{will I make my change?} with a verdict (\emph{safe}, \emph{at risk} or \emph{risky})
-and a reason, both computed from the measured history of the same two trains. Because the
-verdict and the reason are read off the same share, the reason cannot contradict the
-verdict, and every number in it can be checked against the data.
+This paper presents a \textbf{Swiss public-transport assistant}, a feature for
+the journey planner a passenger already uses. For a connection with one change, it gives
+a verdict (\emph{safe}, \emph{at risk} or \emph{risky})
+and a reason, both computed from the measured history of the same two trains. Both are read off the same share, so the reason cannot contradict the
+verdict, and every number can be checked against the data.
+
+\subsection{Objectives}
+\label{sec:objectives}
+The project set out to build this assistant and to measure, on real data, what it adds to
+a punctuality figure. It had five objectives:
+\begin{enumerate}
+  \item build a computing-with-words engine that turns the open measured times of Swiss
+  trains into linguistic summaries, and verify its truth computation;
+  \item measure how often a network-wide sentence hides a different sentence for a single
+  line, operator or canton, and whether the sentences about a line are backed by their data;
+  \item derive a verdict for one change from the official minimum transfer time, with an
+  explanation computed from the same share as the verdict;
+  \item measure how often this verdict differs from the crisp form of the same rule and from
+  a verdict that uses the three-minute rule on the arriving train;
+  \item deliver the result as a working prototype in the form of a journey planner, on the
+  same code as the evaluation.
+\end{enumerate}
+Whether passengers understand and trust the sentences is outside
+these objectives. We collected only a small round of informal feedback on this
+(Section~\ref{sec:res-users}).
 
 \subsection{Research Questions}
 \label{sec:rq}
@@ -53,22 +74,31 @@ verdict, and every number in it can be checked against the data.
   how far is a verdict on the change from the official punctuality figure for the train?
 \end{description}
 
+SRQ1 concerns the \emph{data} behind an answer. SRQ2 concerns the \emph{rule} that turns
+the data into a verdict, and separates two steps that are easily confused: judging the change
+instead of the train, and replacing a sharp limit by a soft one.
+Section~\ref{sec:hypotheses} turns the two questions into four hypotheses.
+
 \subsection{Contributions}
 \label{sec:contributions}
 \begin{enumerate}
-  \item A computing-with-words engine that mines fuzzy linguistic summaries from the open
-  measured times of all Swiss trains, keeps a sentence only if it stays valid over the
-  confidence interval of its share, and replicates the configuration of \citet{pincay2021}
+  \item An engine for linguistic summaries that keeps a sentence about a line only if it stays valid
+  over the confidence interval of its share, with the configuration of \citet{pincay2021}
   as a baseline.
-  \item A verdict for one change, the official minimum transfer time with a soft edge of one
-  minute, whose explanation is computed from the same share as the verdict.
-  \item An evaluation on \StudyDays{} days of Swiss train data: of the sentences about a
-  passenger's own line (SRQ1) and of how often the verdict for a change differs from the
-  official crisp view (SRQ2), reported as estimates with their uncertainty, and a small round of
-user feedback.
+  \item A verdict for one change, based on the official minimum transfer time with a soft edge of
+  one minute, that carries its own explanation.
+  \item A prototype on the same library as the
+  evaluation, with a verifier that recomputes the numbers of an answer.
+  \item An evaluation on \StudyDays{} days of Swiss train data: of the sentences about a line
+  (SRQ1), and of how verdicts differ from crisp rules, how firm they are and whether they carry
+  over to later weeks (SRQ2).
 \end{enumerate}
 
-Section~\ref{sec:background} introduces linguistic summaries and related work.
-Section~\ref{sec:method} describes the method and the design of the artifact,
-Section~\ref{sec:results} the results, and Section~\ref{sec:discussion} discusses them with
-their limitations.
+\subsection{Outline}
+\label{sec:outline}
+Section~\ref{sec:background} introduces linguistic summaries and related work,
+Section~\ref{sec:method} the data, the mining, the decision rule and the hypotheses, and
+Section~\ref{sec:prototype} the prototype. Section~\ref{sec:results} reports the results,
+Section~\ref{sec:discussion} discusses them with their limitations, and
+Section~\ref{sec:conclusion} concludes. The appendices contain the installation guide, the user manual and the steps
+that reproduce every number (Appendices~\ref{app:install}--\ref{app:reproduce}).

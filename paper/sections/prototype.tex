@@ -1,0 +1,260 @@
+% Prototype: requirements, architecture, design, interface, verification.
+\section{Prototype}
+\label{sec:prototype}
+The prototype is a web application that shows how the feature could look in a journey planner.
+It answers a question about a line or a trip (SRQ1) and one about a change (SRQ2), with the
+words and rules of Section~\ref{sec:method}.
+
+\subsection{Requirements}
+\label{sec:requirements}
+Table~\ref{tab:requirements} lists what the prototype had to do. We derived the requirements
+from the research questions, the content of the open data and the design decisions
+that we logged with their reasons during the project. We did not elicit them from
+passengers, so they state what a verifiable answer needs, not what passengers asked for.
+
+\begin{table*}[t]
+  \caption{Requirements of the prototype, their origin, and how each is met. F: functional,
+  N: quality (non-functional); $\beta$: validity threshold.}
+  \label{tab:requirements}
+  \small
+  \begin{tabular}{@{}l>{\raggedright\arraybackslash}p{58mm}>{\raggedright\arraybackslash}p{29mm}>{\raggedright\arraybackslash}p{72mm}@{}}
+    \toprule
+    & Requirement & Origin & How it is met \\
+    \midrule
+    F1 & Narrow a statement on punctuality to the passenger's own line, station, time and days
+    & SRQ1 & Punctuality view: four selections, alone or combined, or a trip between two
+    stations \\
+    F2 & Say only what the data back & H1.2 & Punctuality view: $\beta$ and the interval check,
+    otherwise the measured share and the reason. Connection view: a verdict from ten counted days
+    on, with a note in some cases (Section~\ref{sec:interface}) \\
+    F3 & Judge the change, not the train, for the trains the passenger would take & SRQ2 &
+    Connection view: verdict from past days of the same two trains \\
+    F4 & Show the crisp rule next to the fuzzy answer & SRQ1, SRQ2 & A \emph{strict}
+    and a \emph{fuzzy} result in both views \\
+    F5 & Say what to do if the change fails & Decision log & Plan~B: the next train to the
+    destination \\
+    \addlinespace
+    N1 & Every statement can be recomputed & RQ & Verifier and invariant I4
+    (Section~\ref{sec:verification}) \\
+    N2 & Admit what the data do not show & Open data & No verdict below ten counted days;
+    reason stated; tracks named as planned \\
+    N3 & Use the same rules as the study & RQ & One library for the application and the
+    evaluation \\
+    N4 & Be usable on a phone and without relying on colour & Decision log & One column on
+    narrow screens; every colour is paired with a word \\
+    N5 & Run on another machine without the full data & Course setting & Locked package
+    versions and a synthetic sample (Appendix~\ref{app:install}) \\
+    \bottomrule
+  \end{tabular}
+\end{table*}
+
+\subsection{Architecture and Technology}
+\label{sec:architecture}
+Figure~\ref{fig:architecture} shows the layers. The pipeline turns the raw files into tables
+of arrivals, rebuilt changes and transfer times. The fuzzy core holds the words, the truth
+computation, the interval check and the change rule. It works on arrays only, without file
+access or database code, so its results can be compared with values worked out by hand. The
+assistant layer finds connections, replays them on past days, and builds the answers and
+their sentences. The application lays these answers out, and the evaluation calls the same
+functions to compute the results of Section~\ref{sec:results}. A change to a word or a rule
+therefore reaches both.
+
+A search in the connection view passes through these layers as follows. The assistant looks up the
+trains the timetable offers on the travel date and finds the past days of the same kind, weekdays or
+weekend days, on which the same two trains ran. For each day it takes the measured change time, the
+fuzzy core turns these times into a share of missed days and a verdict, and the assistant adds the
+sentence, the strict verdict and plan~B.
+
+\begin{figure}[t]
+  \centering
+  \begin{tikzpicture}[
+      stage/.style={draw=none, fill=#1, text=white, font=\footnotesize\bfseries,
+        minimum width=24mm, minimum height=8.5mm, align=center, rounded corners=1.5pt},
+      detail/.style={fill=gray!12, font=\scriptsize, text width=50mm, minimum height=8.5mm,
+        align=left, inner sep=3pt, rounded corners=1.5pt},
+      arr/.style={-{Stealth[length=1.6mm]}, gray!70, thick}]
+    \node[stage=gray!70!black] (a1) {Open data};
+    \node[detail, right=1.5mm of a1] {Ist-Daten (measured times); HRDF timetable (planned
+      trains, minimum transfer times, tracks); service points};
+    \node[stage=blue!55!black, below=3mm of a1] (a2) {Data pipeline};
+    \node[detail, right=1.5mm of a2] {DuckDB, Parquet files: arrivals, changes at three hubs,
+      transfer times; schemas and checksums};
+    \node[stage=orange!80!black, below=3mm of a2] (a3) {Fuzzy core};
+    \node[detail, right=1.5mm of a3] {NumPy only: words from one configuration file, truth,
+      interval check, soft edge of \emph{missed}};
+    \node[stage=red!60!black, below=3mm of a3] (a4) {Assistant};
+    \node[detail, right=1.5mm of a4] {summaries per line and station; connection search and
+      replay; verdict, sentences, verifier};
+    \node[stage=teal!70!black, below=3mm of a4] (a5) {Application};
+    \node[detail, right=1.5mm of a5] {Streamlit: punctuality view, connection view, fuzzy
+      words, about};
+    \node[stage=violet!60!black, below=3mm of a5] (a6) {Evaluation};
+    \node[detail, right=1.5mm of a6] {hypotheses and invariants; results file; numbers,
+      tables and figures of this paper};
+    \draw[arr] (a1) -- (a2); \draw[arr] (a2) -- (a3); \draw[arr] (a3) -- (a4);
+    \draw[arr] (a4) -- (a5);
+    \draw[arr] (a4.west) -- ++(-2.5mm, 0) |- (a6.west);
+  \end{tikzpicture}
+  \caption{Architecture of the prototype. Arrows show what each layer passes on; the
+  application and the evaluation use the same assistant and fuzzy core.}
+  \label{fig:architecture}
+\end{figure}
+
+The system is written in Python (\toolversion{3.11} or later), with DuckDB for the daily files,
+pandas and NumPy for the computations and Streamlit for the interface; a lock file fixes all
+package versions. Answers are typed objects that carry the days they were counted from, so an
+answer can be checked without the original tables. The Simpful library only checks the
+memberships, since the engine must evaluate millions of arrivals at once. Style checks, tests and an evaluation on synthetic data run for every pull request, and a
+person reviewed and merged every change.
+
+\subsection{Design Choices}
+\label{sec:design-choices}
+Several choices were revised over the design cycles. For each we give the rejected alternative.
+
+\emph{Judge the change against the official minimum.} A first version judged the arrival at
+the destination. It called a change that often fails \emph{safe} if the next train came soon,
+which answers a different question. A later version measured the loss against the planned
+change time. It warned passengers who had lost some of a generous margin but could still
+change easily. The official minimum is the only published statement of how much time a change needs, and with it the
+application, the crisp change rule and the study judge the same quantity.
+
+\emph{Do not count cancelled days.} Counting them as missed mixed two risks: a connection
+could be \emph{at risk} only because its second train had once been cancelled. A planner
+shows a cancelled train, so the passenger would not have planned that change. The days are
+listed separately. The data do not say whether a cancellation was announced early, so
+a passenger surprised by one is not covered.
+
+\emph{Let recent days count more.} With equal weights, a problem solved two months ago weighs
+as much as yesterday. Using only the last weeks leaves too few weekend days for a verdict. In
+the application the weight of a day halves every four weeks. A day that lies $a_d$ days before
+the end of the data has the weight $w_d = 2^{-a_d/28}$, and the share becomes
+\begin{equation}
+  p_{\text{miss}} = \frac{\sum_d w_d\,\mu_{\text{missed}}(c_d)}{\sum_d w_d}.
+  \label{eq:weighted}
+\end{equation}
+In the interval check, $n$ is then replaced by an effective number of days,
+$(\sum_d w_d)^2$ divided by $\sum_d w_d^2$. If the last four weeks alone give another verdict, the application says so. The
+study keeps equal weights, because it describes a period and does not advise for tomorrow. The
+strict verdict of the application also counts every day once. In the application, strict and fuzzy
+thus differ in two ways, the soft edge and the weights, so a difference between them is not
+always due to fuzziness; only the study isolates the soft edge.
+
+\emph{Offer only what the timetable offers.} The first version also listed pairs with less
+than the official minimum. They are now left out, since a journey planner does not propose such a
+change.
+
+\emph{Carry history over to the new timetable.} The 2027 timetable began on 13 December, two
+days after the data end. Many trains kept their number but moved by a few minutes, and an
+exact match of the times left most connections without a verdict. A connection is therefore
+matched to the same two train numbers at the same station if its planned times moved by at
+most 15 minutes. Each past day keeps its measured delays, which are applied to the new planned times. This assumes that a small move does not change how late a train runs.
+
+\emph{No language model at run time.} A language model could phrase the answers more freely,
+but every sentence would then need a check against the data. The sentences here are templates
+filled by the engine, so the application cannot say anything the engine did not compute.
+
+\emph{Offer a plan~B.} A warning alone leaves the passenger with the problem. Below the
+reason the application names the next train to the destination. It does not enter the verdict.
+
+\subsection{Interface}
+\label{sec:interface}
+Both views set a \emph{strict} result next to the fuzzy one. In the punctuality view, strict is the
+share of arrivals less than three minutes late. In the connection view, it is the verdict of the
+crisp change rule.
+
+\emph{Strict vs fuzzy punctuality.} The first view opens with the official national figure
+and asks what the passenger wants to check: a trip between two stations, or any combination
+of line, station, time band and days. The selections restrict each other, so a station can
+only be combined with lines that stop there. A map colours each station by the word that
+holds for its punctuality, and a \emph{trail} leads from the network to the selection
+(Figure~\ref{fig:app-explore}). Each step shows the strict share next to the fuzzy sentence, its truth, and the range of its share. A step
+is highlighted when its word differs from the network's, which is the masking of H1.1. If no
+sentence passes the check, the view gives the measured share and says whether no word fits or
+the evidence is too thin.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.78\columnwidth]{figures/app_explore.png}
+  \caption{Punctuality view, trail for the line R36: strict share (bar) and fuzzy sentence
+  for the network and for the line. The last line marks a word the network sentence hides.
+  The values cover the whole period, \StudyPeriod, and stops in Switzerland; those of
+  Table~\ref{tab:masking} cover its first half and differ slightly.}
+  \label{fig:app-explore}
+\end{figure}
+
+\emph{Strict vs fuzzy connection.} The second view works like a journey planner. The
+passenger enters origin, destination, date and departure time and receives up to six
+connections, direct or with one change at Zürich HB, Bern or Olten. The application finds the
+change station itself. Each connection carries the fuzzy verdict and, below it, the strict one.
+Selecting a connection opens the journey with the answer placed
+at the change, where the passenger needs it (Figure~\ref{fig:app}). The figure shows the
+commuter's trip of the introduction on a weekday in January 2027. Both trains kept their
+numbers and their times at Olten in the new timetable, so their past weekdays apply directly. The verdict is
+\emph{risky}, and the reason names the change, not a late train. The strict verdict is the
+same here. Where the two words differ, the view names both possible causes.
+Closed cards below the journey explain the answer in the order of a linguistic summary: the
+days on the curve of \emph{missed} ($S$), the quantifier ($Q$), the counted days ($R$) and
+the verdict words, followed by the real change times, a table of what a late first train would
+mean, and a list of all days.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{figures/app_demo_trip.png}
+  \caption{Connection view, the change from the IR35 to the IR26 at Olten on Wednesday 13 January
+  2027: fuzzy verdict (top right), strict verdict with its count of days, and the reason and
+  plan~B at the change. \emph{Risky} describes the change: plan~B reaches the destination only
+  minutes later. Timetable of 2027; verdict from the weekdays of the study period, with recent
+  days weighted more, so its fuzzy share can differ from that of Section~\ref{sec:worked}.}
+  \label{fig:app}
+\end{figure}
+
+\emph{Fuzzy words.} Both views link to a page that draws every word with its breakpoints, as
+stored in the engine's configuration. Opened from a connection, it marks that connection's share on the
+verdict words, so the passenger can see whether the verdict was clear or close to the next word.
+
+\emph{When there is no verdict.} A grey \emph{No verdict} always states its reason: fewer than
+ten counted days, a direct train without a change, a train new in the timetable, or a first
+train that starts at the passenger's station, where the data contain no time. An empty search and
+an unknown station name are reported.
+
+\emph{When a verdict is a rough guide.} The verdict itself does not pass the interval check. A
+\emph{safe} or \emph{at risk} answer also says on how many days there was enough time, and this
+part is checked, with days in place of train runs. If its quantifier does not hold over the whole
+interval, the sentence still appears, with a note that it is a rough guide based on the given
+number of days. A \emph{risky} answer has no such part and never gets the note. A next step is to
+show when the interval reaches a neighbouring word.
+
+\emph{Phone and accessibility.} Below a width of 700 pixels all fields and cards stand in one
+column, as in both figures. Verdicts are always written out and never given by colour alone.
+Station names can be typed without accents, headings and tables are marked up for screen readers,
+and automated tests check that text colours reach a contrast of \citednum{4.5} to 1. We did not
+test the interface with assistive technology or with disabled passengers.
+
+\subsection{Verification}
+\label{sec:verification}
+\emph{The sentence follows the verdict.} For \emph{at risk} and \emph{risky}, the frequency
+word is the verdict itself read as text: \emph{sometimes} and \emph{often}. The core
+quantifiers are not used for the risk, because they leave gaps between \emph{few} and
+\emph{about half} in which no word reaches $\beta$. The part on enough time uses the quantifier
+that fits $1 - p_{\text{miss}}$ best. All parts are read from one share, so the reason cannot
+contradict the verdict.
+
+\emph{The verifier.} A verifier takes a finished answer, recomputes the share, the verdict, and the text,
+truth, count and interval of each supporting sentence from its counted days, and returns a
+list of differences. Tests confirm that it accepts correct answers and names altered ones.
+
+\emph{The invariant.} Invariant I4 connects the prototype to the study. For each of the
+\cnt{\IfourPatternsChecked} change patterns of SRQ2 the application's answer code was run with
+the study's equal weights. Share and verdict equalled those of the study every time, and the
+verifier found no difference (Table~\ref{tab:invariants}). The answers are thus
+consistent with the data and can be recomputed. Only a user study can show whether passengers read
+them as intended.
+
+\emph{Tests.} Automated tests compare the core with values worked out by hand, follow the pipeline
+on small synthetic files, run both views including their error cases, and check that every number
+shown is a field of the answer object. They need neither the network nor real data.
+
+\emph{Missing data.} Without the
+official transfer times the connection view shows a warning and does not search. Without the
+table of planned tracks or of planned runs it still answers and says what is missing. A travel
+date in the past is moved to today, with a note.

@@ -36,6 +36,7 @@ import streamlit as st
 
 from app import chrome, cluster_view
 from app.data import AppData, app_config
+from app.sample import EXAMPLE
 from urban_computing.assistant import itinerary as itin
 from urban_computing.assistant import planner
 from urban_computing.assistant import render as answer_render
@@ -55,9 +56,12 @@ NOT_READY_NOTE = (
     "The connection search is not available in this version of the prototype yet (UC-090)."
 )
 SAMPLE_NOTE = (
-    "The synthetic sample data hold single arrivals at the hubs only (no runs over several "
-    "stops), so the journey planner finds no connection here. Run the app on the processed "
-    "data."
+    "Example search with invented stations and trains, filled in for you: press Search. Any "
+    "travel date works."
+)
+SAMPLE_FOOTER = (
+    "Synthetic sample data: stations, trains and delays are invented. "
+    "A student seminar prototype, not an official service."
 )
 NO_OFFICIAL_NOTE = (
     "The journey planner needs the official minimum transfer times; it does not answer "
@@ -688,15 +692,6 @@ def day_table(days: list[dict]) -> pd.DataFrame:
     return frame.rename(columns=DAY_COLUMNS)
 
 
-def has_multi_stop_runs(arrivals: pd.DataFrame) -> bool:
-    """True if some run (journey on one day) calls at two or more stops, which the journey
-    planner needs (the synthetic sample has single hub arrivals only)."""
-    if arrivals.empty:
-        return False
-    stops = arrivals.groupby(["operating_day", "journey_id"])["stop_name"].nunique()
-    return bool((stops >= 2).any())
-
-
 def missing_table_notes(data: AppData) -> list[str]:
     """Captions for the optional tables that are not loaded."""
     notes = []
@@ -773,17 +768,20 @@ def _resolve_stop(key: str, data: AppData) -> None:
 
 
 def _init_widgets(today: date, data: AppData) -> None:
-    """Widget values from the query parameters (or defaults) unless the session has them."""
+    """Widget values from the query parameters (or defaults) unless the session has them; the
+    sample data start with their example search."""
     ss, p = st.session_state, st.query_params
+    first = data.sample and "from" not in p and "to" not in p
+    example = EXAMPLE if first else {}
     names = _stop_names(data, data.sample)
     if "trip_from" not in ss:
-        ss["trip_from"] = stop_value(p.get("from"), names, data.arrivals)
+        ss["trip_from"] = stop_value(p.get("from") or example.get("from"), names, data.arrivals)
     if "trip_to" not in ss:
-        ss["trip_to"] = stop_value(p.get("to"), names, data.arrivals)
+        ss["trip_to"] = stop_value(p.get("to") or example.get("to"), names, data.arrivals)
     if "trip_date" not in ss or ss["trip_date"] is None or ss["trip_date"] < today:
         ss["trip_date"] = parse_date(p.get("date"), today)[0]
     if "trip_time" not in ss or ss["trip_time"] is None:
-        ss["trip_time"] = parse_hhmm(p.get("time")) or now_rounded()
+        ss["trip_time"] = parse_hhmm(p.get("time")) or example.get("time") or now_rounded()
 
 
 def _swap() -> None:
@@ -848,7 +846,8 @@ def _search(_data: AppData, sample: bool, query_json: str) -> tuple[list, dict]:
         checks = planner.search(
             q, _data.arrivals, connections, _data.vocab, config, _data.hub_trips, _data.hub_tracks
         )
-    return checks, planner.list_view_model(q, checks)
+    vm = planner.list_view_model(q, checks)
+    return checks, {**vm, "footer": SAMPLE_FOOTER} if sample else vm
 
 
 @st.cache_resource(show_spinner="Checking this connection on every day …", max_entries=32)
@@ -857,7 +856,8 @@ def _detail(_data: AppData, sample: bool, query_json: str, key: str) -> dict | N
     check = find_check(checks, vm["cards"], key)
     if check is None:
         return None
-    return planner.detail_view_model(planner.PlannerQuery.model_validate_json(query_json), check)
+    detail = planner.detail_view_model(planner.PlannerQuery.model_validate_json(query_json), check)
+    return {**detail, "footer": SAMPLE_FOOTER} if sample else detail
 
 
 # ------------------------------------------------------------------ Streamlit screens
@@ -1041,12 +1041,10 @@ def _detail_page(vm: dict, data: AppData | None = None) -> None:
 
 
 def _blocked(data: AppData) -> list[tuple[str, str]]:
-    """(kind, text) notes that stop the search: missing official times, sample data."""
+    """(kind, text) notes that stop the search: missing official times."""
     if data.official_config is None:
         notes = [("warning", data.official_problem)] if data.official_problem else []
         return notes + [("write", NO_OFFICIAL_NOTE)]
-    if data.sample and not has_multi_stop_runs(data.arrivals):
-        return [("info", SAMPLE_NOTE)]
     return []
 
 
@@ -1068,6 +1066,8 @@ def render(data: AppData) -> None:
     sub = _submitted(today)
     blocked = _blocked(data)
     notes: list[tuple[str, str]] = []
+    if data.sample and sub is None:
+        notes.append(("info", SAMPLE_NOTE))
     result = None
     query_json = None
     if sub is not None and not blocked:

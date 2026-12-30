@@ -67,6 +67,9 @@ CSS = """<style>
 .xp-row.xp-od { grid-template-columns: minmax(150px, .9fr) minmax(170px, 1fr) 2fr
   minmax(120px, .7fr); }
 .xp-chg { font-weight: 700; font-size: .95rem; }
+@media (max-width: 700px) {
+  .xp-row, .xp-row.xp-two, .xp-row.xp-od { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+}
 </style>"""
 
 
@@ -621,10 +624,14 @@ def _charts(sh: dict, hist: dict, vocab) -> None:
 
 def _footer(data) -> None:
     period = data.config.get("data", {}).get("period", {})
+    source = (
+        "Synthetic sample data, invented arrivals"
+        if data.sample
+        else "Measured arrivals of all operators (opentransportdata.swiss, Ist-Daten)"
+    )
     st.caption(
-        f"Measured arrivals of all operators (opentransportdata.swiss, Ist-Daten), "
-        f"{period.get('start', '')} – {period.get('end', '')}; station coordinates from the "
-        f"service-point list. Crisp share: under "
+        f"{source}, {period.get('start', '')} – {period.get('end', '')}; station "
+        f"coordinates from the service-point list. Crisp share: under "
         f"{data.config['crisp_baseline']['punctual_threshold_minutes']:g} min late, as the "
         f"official rule. Words and evidence check as in the study. How the words work: "
         f"[Fuzzy words](?view=words)."

@@ -2,127 +2,294 @@
 \section{Results}
 \label{sec:results}
 
+This section reports the data, the baseline, the two sub-questions, the demo connection and
+the feedback round. All shares refer to the study period, \StudyPeriod. What the findings mean
+for passengers and operators is discussed in Section~\ref{sec:discussion}.
+
 \subsection{Data}
 \label{sec:res-data}
-The study period contains \cnt{\IfiveArrivals} measured train arrivals across the Swiss
-network, of which \IfiveValuePct{} were less than three minutes late, the official
-punctuality rule. The rebuilt changes at the three hubs give \cnt{\HtwooneNPatterns}
-change patterns with \cnt{\HtwooneNDays} counted change days; on
-\cnt{\HtwooneNCancelledDaysLeftOut} further days a train of the pattern was cancelled. The
-gates that guard the analysis pass: the truth engine reproduces analytical values
-(\IoneStatus) and agrees with the Simpful library (\ItwoStatus), and the raw files match
-their checksums (\IthreeStatus).
+The raw files of the study period contain \cnt{\RawRows} stop events, most of them of buses
+and trams. Table~\ref{tab:filters} shows what each filter leaves. The filters leave
+\cnt{\IfiveArrivals} measured train arrivals, of which \IfiveValuePct{} were less than three
+minutes late, the official punctuality rule. This count still includes some stops abroad; the
+baseline and SRQ1 use the \cnt{\SwissArrivals} arrivals at stops in Switzerland, the last row of the
+table.
+
+After the restriction to trains, the filter that removes most rows is the one on measured
+times: about one planned arrival in seven has only an estimate, a forecast or no usable
+status. This loss is not spread evenly. The national operator SBB has measured times for
+\MeasuredShareSBBPct{} of its train arrivals and the regional operator CJ for
+\MeasuredShareCJPct, but ES, an operator of night trains, only for \MeasuredShareESPct, and the
+arrivals recorded under the German and Austrian operators DB and ÖBB have practically none.
+Statements about cross-border services therefore rest on a part of their trains.
+
+The rebuilt changes at the three hubs give \cnt{\HtwooneNPatterns} change patterns. Together
+they have \cnt{\HtwooneNDays} counted days. On \cnt{\HtwooneNCancelledDaysLeftOut} further change
+days the departing train was cancelled, counted over all rebuilt changes and thus also over those
+with fewer than ten counted days. These days are left out, and one of the checks below counts them
+as missed. One defect remains. Some S-Bahn runs at Bern carry no train number
+in their journey identifier, so \PooledPatternsN{} patterns pool several trains of a line and
+have more counted days than the period has days. The crisp and the fuzzy word differ in
+\PooledPatternsNFlips{} of them, so they do not add to the difference reported for H2.1.
+
+The checks that guard the analysis succeeded: the truth engine reproduces analytical values and
+agrees with the Simpful library, and the raw files match their checksums.
 
 \subsection{Baseline: the Configuration of Pincay et al.}
 \label{sec:baseline}
 With the quantifier curves of \citet[Fig.~2]{pincay2021} and our four delay words, the
 unrestricted summaries of all Swiss arrivals give Table~\ref{tab:baseline-pincay}, the
 counterpart of their Table~1. The network-wide picture is unambiguous: \emph{most} arrivals
-are on time, and \emph{few} are slightly late, late or very late. This is the picture the
-official figure gives; SRQ1 asks whether it also holds for single lines.
+are on time, and \emph{few} are slightly late, late or very late.
 
 \input{tables/baseline_pincay}
 
+Every truth value in the table is zero or one, although the words are fuzzy. The reason lies
+in the shares. The curve of \emph{most} is flat at one from a share of \citednum{0.8}
+upwards and that of \emph{few} up to a share of \citednum{0.2}. A truth of one for ``most
+arrivals are on time'' thus says that the share of \emph{on time} is at least
+\citednum{0.8}. Since the four delay words sum to one for every arrival, the other three
+words together have at most the remaining fifth, and each of them must be \emph{few}. One
+fact about the network, that delays are the exception, fixes all twelve values.
+
+The table therefore reacts little. Both halves of the period give the same twelve values, and with
+our own, narrower quantifiers the sentence with \emph{most} is still almost fully true
+(Table~\ref{tab:masking}). The uniform picture comes from averaging over millions of arrivals. It
+would look the same if every line were at the network average or if some lines were far below it.
+SRQ1 asks which of the two is the case.
+
 \subsection{SRQ1: Is the Answer About My Trip?}
 \label{sec:res-srq1}
-\emph{H1.1, the network hides lines.} A network-wide sentence masks local reality when a line
-or an operator has a valid sentence with a different quantifier for the same summarizer, in
-both halves of the period. Of the \cnt{\HoneoneNCompared} line, operator and canton
-sentences that are valid in both halves, \HoneoneValue{} have a different quantifier from the
-network sentence; none of them concerns a canton. The network
-says that \emph{most} arrivals are on time; for the regional line R36, the valid sentence in
-both halves is that \emph{about half} of the R36 arrivals are on time. The same holds for the
-lines TGV, NJ and RJX and the operators CJ and ES, and for \emph{very late} the network's
-\emph{few} hides \emph{about half} for the night train EN and for ES. Apart from R36, these
-are international, night or cross-border services, which are also less often measured
-(Section~\ref{sec:limitations}), so part of the difference may come from which of their
-trains have measured times; but a passenger on these lines who reads the network sentence is told something true on average but not for their
-trains, so the sentences must be mined for the passenger's own line.
 
-\emph{H1.2, on my line, sentences hold.} Mined for one line, its time bands and day groups, are the
-sentences backed by their data? Of \cnt{\HonetwoNValid} valid sentences,
-\cnt{\HonetwoNHold} stay valid over their whole \CILevel{} interval, a share of
-\HonetwoPointPct{} (\CILevel{} bootstrap interval over lines \HonetwoCIPct;
-Figure~\ref{fig:results}a). The share differs strongly by quantifier, and the total is dominated by \emph{few} sentences
-(\cnt{\HonetwoFewNValid} of the \cnt{\HonetwoNValid}), most of them saying that few arrivals
-are late or very late, which are nearly certain for most lines. \emph{Few} and \emph{most} hold well (\HonetwoFewPct{} and
-\HonetwoMostPct), \emph{about half} mostly does not (\HonetwoAboutHalfPct): it is valid only in a
-narrow band of shares, so a small spread pushes its interval out. With a more cautious
-interval, the hull of the cluster-robust and a Wilson interval, the share is
-\HonetwoHullPct. The sentences that fail are not
-shown by the app, which states the measured share instead.
+\subsubsection*{H1.1: the network hides some lines}
+Of the \cnt{\HoneoneNCompared} pairs of a delay word and a line, operator or canton that have
+a valid sentence in both halves, \HoneoneValue{} have a different quantifier from the network
+sentence in both. Table~\ref{tab:masking} lists them. In every case the local quantifier is
+\emph{about half}: where the network says that \emph{most} arrivals are on time, it is about
+half on these lines, and where the network says that \emph{few} are very late, it is about
+half for the night train EN and the operator ES. No case concerns a canton, since a canton
+still averages over many lines. A line is identified here by its label alone, whereas H1.2
+separates operators that use the same label.
+
+\input{tables/masking_cases}
+
+The clearest case is the regional line R36. Its sentence has full truth, rests on the
+largest number of arrivals of any line in the table and passes the evidence check of H1.2 in
+both halves. A passenger on the R36 who reads the network sentence is told something that is
+true on average but not for their trains. The word \emph{on time} is stricter than the
+official rule, since an arrival two minutes late counts only half. By the official rule
+\PunctualRegionalPct{} of the R36 arrivals are punctual, against \PunctualSwissPct{} of all
+arrivals in Switzerland.
+
+The other cases need more caution, for three reasons. First, the \HoneoneValue{} cases are
+not independent. The R36 is run by the CJ and supplies most of its arrivals, so the line
+and the operator show the same trains; likewise, all arrivals of ES in the first half are EN
+trains. The table therefore describes five services: R36, TGV, NJ, RJX and the EN night
+trains. Second, some of them have few arrivals. None is below the limit of 30 at which the
+miner flags a small sample, but the sentences for ES come from very few arrivals. Of the three
+international lines with one operator in the data, only RJX passes the evidence check in both halves; TGV and NJ pass it in one half and miss it in the other
+because the interval reaches just beyond the valid range of \emph{about half}. For the EN
+trains of ES alone, the sentences fail it in both halves. Third, apart from R36 these are
+international or night services, and such services are measured less often
+(Section~\ref{sec:res-data}). If the trains with measured times differ from those without,
+part of the difference may come from the measurement.
+
+Among the pairs compared, masking is thus rare and concentrated, and the R36 is the only regional line
+among the cases. The count is a lower bound, however, because a pair is compared only if some
+quantifier is valid for it in both halves. Of \cnt{\MaskAllPairs} pairs with data in both halves,
+\MaskDroppedPairs{} drop out for this reason. For \emph{on time}, \MaskOntimeDropped{} of
+\MaskOntimePairs{} pairs drop out, and in \MaskOntimeBelow{} of them the share lies below the valid
+range of \emph{most} in both halves. Together with the \MaskOntimeCases{} cases of
+Table~\ref{tab:masking}, the network sentence ``most arrivals are on time'' does not hold for
+\MaskOntimeFail{} of \MaskOntimePairs{} lines, operators and cantons (\MaskOntimeFailPct). Regional
+lines such as the R22 and the R55 are among them. These counts are of pairs, not of services: a line and its
+operator can describe the same trains, as the R55 and the operator NStCM do.
+
+\subsubsection*{H1.2: on a line, most sentences hold}
+Mined for one line, its time bands and day groups, are the sentences backed by their data? Of
+\cnt{\HonetwoNValid} valid sentences on \HonetwoNLines{} lines, \cnt{\HonetwoNHold} stay valid over their whole
+\CILevel{} interval, a share of \HonetwoPointPct{} (\CILevel{} bootstrap interval over lines
+\HonetwoCIPct; Figure~\ref{fig:results}a). Table~\ref{tab:evidence} breaks this share down.
+
+\input{tables/evidence_groups}
+
+\emph{By quantifier.} The share depends strongly on the quantifier, and the total is
+dominated by \emph{few}, which accounts for \cnt{\HonetwoFewNValid} of the
+\cnt{\HonetwoNValid} sentences. Most of these say that few arrivals are late or very late,
+which is nearly certain on most lines, so the total describes easy sentences more than
+difficult ones. \emph{Few} and \emph{most} hold well (\HonetwoFewPct{} and
+\HonetwoMostPct), \emph{about half} mostly does not (\HonetwoAboutHalfPct{} of
+\cnt{\HonetwoAboutHalfNValid}). It is valid only in a band of shares that is bounded on both
+sides (Section~\ref{sec:evidence}), so an interval that the other two words would absorb on
+their open side leaves it. This matters for H1.1, because \emph{about half} is the word of
+all masking cases.
+
+\emph{By restriction and half.} Whole-line sentences hold slightly more often than
+those restricted to a time band or a day group, which rest on fewer trains. The differences
+are small, and the two halves agree closely. Narrowing a question from the line to the
+passenger's own time of day thus costs little evidence on average.
+
+\emph{Why sentences fail.} The sentences that fail rest on far fewer train runs than those
+that hold, with a median of \HonetwoFailMedianRuns{} against \HonetwoHoldMedianRuns. Few runs
+are not the only reason. A sentence whose truth is barely above $\beta$ fails even with much
+data: ``most of the S17 arrivals on weekdays are on time'' rests on tens of thousands of
+arrivals of Aargau Verkehr and still fails in one half, because its share lies almost on the edge of the
+valid range. The check thus rejects sentences for being uncertain and for being borderline,
+and both are reasons not to state them flatly. The prototype does not show them and states
+the measured share instead.
+
+\emph{Other intervals.} Over the hull with the Wilson interval, \HonetwoHullPct{} of the sentences
+hold. With operating days instead of train runs as clusters, which allows for disruptions that hit
+several trains of one day, the share is \HonetwoDaysPct{} overall and \HonetwoDaysAboutHalfPct{}
+for \emph{about half}. The hull with days as trials leaves only \HonetwoDaysHullPct. A half has at
+most 46 days, so this interval is wide for any sentence, however similar the days are, and we read it
+as a lower bound.
+
+\emph{Coverage.} Measured within the line, Hudec's coverage ranks the quantifiers in another order.
+Most \emph{about half} sentences reach its threshold although most of them do not hold, while most
+\emph{few} sentences hold but do not reach it, since a sentence about few arrivals has few
+supporting records by its meaning. As a filter, coverage would remove many well-backed sentences and
+keep some that are not.
 
 \begin{figure*}[t]
   \centering
   \includegraphics[width=\textwidth]{figures/report_results.pdf}
   \caption{Results. (a) H1.2: share of valid sentences that stay valid over their whole
   \CILevel{} interval, all and by quantifier ($n$ valid sentences).
-  (b) Change patterns whose fuzzy verdict differs from the crisp change rule (H2.1) and,
-  for comparison, from the official punctuality figure (three-minute rule on the arriving
-  train; descriptive, not a hypothesis). (c) H2.2: the same shares by the planned spare
-  $P - T$.}
+  (b) Change patterns whose verdict differs between two rules, and whether the second rule is
+  the more or the less cautious one; crisp to fuzzy change is H2.1, the other two comparisons are
+  descriptive. (c) The same shares for the two steps by the planned spare $P - T$; crisp to fuzzy change
+  is H2.2.}
   \label{fig:results}
 \end{figure*}
 
 \subsection{SRQ2: At Risk for Whom?}
 \label{sec:res-srq2}
-\emph{Judge the change, not the train (descriptive).} Across the \cnt{\TrainViewN} change patterns,
-the verdict from the change differs from the official punctuality figure for
-\TrainViewFlipPct{} of the patterns (\CILevel{} interval \TrainViewCIPct;
-Figure~\ref{fig:results}b). The difference goes both ways: in \cnt{\TrainViewNMoreCautious}
-patterns our verdict is more cautious, in \cnt{\TrainViewNMoreLenient} less cautious.
-The planned spare decides which (Figure~\ref{fig:results}c). For tight changes, with at most
-one minute of spare above the official minimum, \TrainViewSmallFlipPct{} of the verdicts
-differ, and in \cnt{\TrainViewSmallNMoreCautious} of these
-\cnt{\TrainViewSmallNFlips} the change view is more cautious: the arriving train is
-punctual by the official rule, but the passenger loses the change. With three or more minutes
-of spare, \TrainViewLargeFlipPct{} differ, and in
-\cnt{\TrainViewLargeNMoreLenient} of \cnt{\TrainViewLargeNFlips} the change view
-is less cautious: the train is late, but the spare absorbs the delay. This comparison is
-descriptive, not a hypothesis, and much of it follows from the two definitions: with at most
-one minute of spare, any delay of one to three minutes loses the change while the train
-still counts as punctual. It shows how far the official view is from the question the
-passenger asks, not an effect of fuzziness.
 
-\emph{H2.1 and H2.2, the soft edge.} The crisp and the fuzzy change rule judge the same
-quantity against the same minimum and differ only in the soft edge. They give different
-verdicts for \HtwoonePointPct{} of the patterns (\CILevel{} interval \HtwooneCIPct). Where they differ,
-the fuzzy rule is mostly the more cautious (\cnt{\HtwooneNFuzzyMoreCautious} of
-\cnt{\HtwooneNFlips}): days within a minute above the minimum count as partly missed. The
-difference concentrates on tight changes, \HtwotwoSmallPct{} against
-\HtwotwoLargePct{} with three or more minutes of spare (\cnt{\HtwotwoSmallN} and \cnt{\HtwotwoLargeN} patterns; Fisher $p$ \HtwotwoP). Patterns with
-two minutes of spare are not part of this comparison and are shown in
-Figure~\ref{fig:results}c. The concentration is as expected, since only tight changes have many days within a minute
-of the minimum. The soft edge alone thus changes few verdicts; most of the
-difference to the official figure comes from judging the change instead of the train.
+The verdict can move in two steps: from the train rule to the crisp change rule, which changes what
+is judged, and from there to the fuzzy change rule, which softens the limit. Figure~\ref{fig:results}b
+and Table~\ref{tab:flips} show both on the same patterns and days.
 
-\emph{Checks.} With a soft edge of half a minute or two minutes, H2.1's share is
-\WidthHalfPct{} or \WidthTwoPct: the size of H2.1 grows with the width of the edge, a
-design choice that measured walking times could replace. Stricter, default and more lenient
-cut points give \CutStrictPct, \HtwoonePointPct{} and
-\CutLenientPct; counting cancelled days as missed gives
-\CancelledMissedPct.
+\subsubsection*{First step: the change instead of the train (descriptive)}
+Going from the train rule to the crisp change rule alters the verdict for \TrainCrispFlipPct{} of the
+\cnt{\TrainCrispN} change patterns (\CILevel{} interval \TrainCrispCIPct). The difference goes both
+ways: in \cnt{\TrainCrispNMoreCautious} patterns the change rule is more cautious, in
+\cnt{\TrainCrispNMoreLenient} less cautious. These are not only neighbouring words.
+\cnt{\TrainCrispSafeRiskyN} patterns are \emph{safe} by the train rule and \emph{risky} by the
+change rule, and \cnt{\TrainCrispRiskySafeN} the other way round.
 
-\subsection{The Prototype}
+\input{tables/verdict_flips}
+
+The planned spare decides the direction (Figure~\ref{fig:results}c). For tight changes, with at most
+one minute of spare, \TrainCrispSmallFlipPct{} of the verdicts differ, and in
+\cnt{\TrainCrispSmallNMoreCautious} of these \cnt{\TrainCrispSmallNFlips} the change rule is more
+cautious: the arriving train is punctual by the official limit, but less than the official minimum is
+left to change. With three or more minutes of spare, \TrainCrispLargeFlipPct{} differ, and in all but
+\TrainCrispLargeNMoreCautious{} of these \cnt{\TrainCrispLargeNFlips} the change rule is less
+cautious: the train is late, but the spare absorbs the delay. Much of this follows from the two
+definitions; the finding is how often it matters.
+
+\subsubsection*{Second step, H2.1: the soft edge changes few words}
+The two change rules differ only in the soft edge. Their verdicts differ for \HtwoonePointPct{} of the
+patterns (\cnt{\HtwooneNFlips} of \cnt{\HtwooneNPatterns}). The \CILevel{} interval is \HtwooneCIPct{}
+if patterns are taken as independent and \HtwooneClusterCIPct{} in a bootstrap over the
+\cnt{\ClusterTrainsN} arriving trains, which keeps patterns with the same arriving train together.
+Almost all differences are between neighbouring words (Table~\ref{tab:flips}).
+Both steps together alter \TrainViewFlipPct{} of the verdicts, hardly more than the first alone.
+
+Where the two change rules differ, the fuzzy rule is mostly the more cautious
+(\cnt{\HtwooneNFuzzyMoreCautious} of \cnt{\HtwooneNFlips}). The edge itself is symmetric, so
+this comes from the data: in these patterns the days just above the minimum outweigh those just below
+it, as in the worked example of Section~\ref{sec:worked}.
+
+\subsubsection*{H2.2: the difference sits in tight changes}
+The change rules differ for \HtwotwoSmallPct{} of the tight changes and for \HtwotwoLargePct{} of
+those with three or more minutes of spare (\cnt{\HtwotwoSmallN} and \cnt{\HtwotwoLargeN} patterns),
+about \HtwotwoRatio{} times as often. The difference is \HtwotwoPointPp{} percentage points
+(bootstrap interval \HtwotwoClusterCIPp; Fisher $p$ \HtwotwoP, which treats patterns as
+independent). The concentration is expected, since only tight changes have many days within a minute of the
+minimum; the finding is its size. For tight changes the fuzzy rule is the more cautious in
+\cnt{\HtwotwoSmallNMoreCautious} of \cnt{\HtwotwoSmallNFlips} differences; for generous ones
+the two directions are nearly balanced (\HtwotwoLargeNMoreCautious{} more and
+\HtwotwoLargeNMoreLenient{} less cautious).
+
+\input{tables/hub_spare}
+
+Table~\ref{tab:hubs} shows that this does not come from one hub: at all three, the share is above one
+tenth for at most one minute of spare and about one in a hundred or less from four minutes on.
+
+\subsubsection*{Checks}
+Table~\ref{tab:robustness} repeats the comparison under other settings. The width of the soft edge
+matters most. With half a minute the share of H2.1 is \WidthHalfPct, with two minutes
+\WidthTwoPct. The size of H2.1 is therefore not a property of the trains alone but grows with
+a design choice, which measured walking times could replace. Under every setting, however, the difference is many times larger for tight
+changes than for generous ones.
+
+\input{tables/robustness}
+
+Stricter cut points give \CutStrictPct{} and more lenient ones \CutLenientPct. Counting
+cancelled days as missed gives \CancelledMissedPct, since a cancelled day is fully missed under both
+rules and so pulls their shares together. The train rule and the fuzzy change rule differ for a quarter of the
+patterns or more under every width and cut point.
+
+\subsubsection{How Firm Is a Verdict?}
+\label{sec:res-firm}
+A verdict needs only ten counted days. For each pattern we computed the
+\CILevel{} interval of the fuzzy share as in Section~\ref{sec:evidence}, with days in place of train
+runs, and call the verdict \emph{firm} if both ends of the interval give the same word. Only \FirmPct{}
+of the verdicts are firm: \FirmSafePct{} of those with \emph{safe}, \FirmRiskyPct{} with \emph{risky}
+and \FirmAtRiskPct{} with \emph{at risk}, a word with a narrow range between two others. For some patterns (also \FirmSpanPct) the interval even reaches from \emph{safe} to \emph{risky}.
+
+The main reason is the short record. Even without one missed day, \emph{safe} is firm only from
+\FirmSafeMinDays{} days on, more than a weekend pattern of one train can have here. About half of the
+verdicts that are not firm (\FirmShortRecordPct) belong to patterns without any shortfall on fewer days
+than that. Not firm thus means not yet proven, not likely to change; Section~\ref{sec:res-carry}
+tests the latter. The worked example is not firm either: its share of
+\WorkedFuzzyShare{} is \emph{risky}, but its interval, \WorkedCILow{} to \WorkedCIHigh, reaches into
+\emph{at risk}. Of the patterns on which the crisp and the fuzzy change rule disagree, only
+\FirmDifferPct{} have a firm fuzzy verdict, so the soft edge mostly decides cases that the data leave
+open.
+
+\subsubsection{Does the Past Carry Over?}
+\label{sec:res-carry}
+A passenger reads the verdict before the trip. We therefore compared the two halves of the period on
+the \cnt{\CarryN} patterns with at least ten counted days in each. The fuzzy verdict is the same in both
+for \CarrySamePct{} of them, the crisp one for \CarryCrispSamePct. The reference is high, since
+\CarryBaseSafePct{} of the second-half verdicts are \emph{safe} and a constant answer would already be right
+that often. \emph{Safe} recurs in \CarrySafePct{} of the cases and \emph{risky} in \CarryRiskyPct, but
+\emph{at risk} only in \CarryAtRiskPct.
+
+As a prediction of the share of days with $c < T$ in the second half, the first-half share is wrong by
+\CarryFuzzyErrPp{} percentage points on average under the fuzzy change rule, by \CarryCrispErrPp{}
+under the crisp change rule and by \CarryTrainErrPp{} under the train rule. The first-half word of the fuzzy rule
+equals the later crisp change word for \CarryFuzzyWordPct{} of the patterns, that of the train rule for
+\CarryTrainWordPct, less than the \CarryBaseCrispSafePct{} that always answering \emph{safe} would reach. The train
+rule was not made for this question. The two change rules
+predict equally well: we do not claim that fuzziness improves the prediction.
+
+\subsection{The Demo Connection}
 \label{sec:res-prototype}
-Figure~\ref{fig:app} shows the answer for the commuter of the introduction, the IR35 into
-Olten and the IR26 out of it on a weekday morning. The verdict is \emph{risky}, and the reason
-names the change, not the train: on too many past weekdays the passenger had less than the
-official minimum to change. Below it the app offers the next train as plan B. Read with the
-same cut points, the official punctuality view of the same trains gives only \emph{at risk},
-because it counts only the days on which the IR35 was three or more minutes late; the app
-shows that view next to its own.
-
-\begin{figure}[t]
-  \centering
-  \includegraphics[width=\columnwidth]{figures/app_demo_trip.png}
-  \caption{The connection view of the prototype for one connection: verdict, reason with the
-  counted days, plan B. App data window of thirteen weeks before the travel date.}
-  \label{fig:app}
-\end{figure}
+Figure~\ref{fig:app} shows the answer of the prototype for the commuter of the introduction, the IR35
+into Olten and the IR26 out of it on a weekday morning. The fuzzy and the crisp change rule both give
+\emph{\WorkedFuzzyWord}, while the train rule gives \emph{\WorkedTrainWord}: the IR35 was three or more
+minutes late on \WorkedTrainPct{} of the days, but less than the official minimum was left on
+\WorkedCrispPct{} (Section~\ref{sec:worked}). \emph{Risky} describes the change, not its consequence: here the
+next train arrives only five minutes later than the planned one.
 
 \subsection{User Feedback}
 \label{sec:res-users}
+% TODO (Rajeshwar): complete this section with the survey, then delete the red note below.
+%  1. Questions: exact wording, answer options, and one line on why each question is needed
+%     (the seminar guidelines require this). The full questionnaire can go into an appendix.
+%  2. Participants: how many, who they were, how they were recruited, when and in which language.
+%  3. Procedure: which screen and which connection they saw, and in what order; consent, anonymity.
+%  4. Results: counts per question with n, and the open comments (all, or the rule for selecting).
+%     State whether "useful" and "needs more backing" were exclusive answers.
+%  5. Reading: what this says about the main research question, and what it cannot say.
+%  Counts are typed by hand here; wrap decimals and percentages in \citednum{...} (check I6).
+\noindent\textcolor{red}{\textbf{TODO (Rajeshwar):} add the survey: questions and why each was asked,
+participants, procedure, results per question.}
+
 In one round of informal feedback, following \citet[\citednum{§4.2.6}]{pincay2022}, fifteen
 people were shown the connection view and asked whether the fuzzy connection information is
 useful. Nine found it useful; six said it needs much more backing. Several commented that it

@@ -337,6 +337,22 @@ both halves. Each case carries the network and the local sentence (first half);
 `n_cases_not_small_n` counts cases whose local segment is not small_n in either half.
 Reported as the count with its denominator; no decision threshold (D-048).
 
+**What the comparison leaves out** (descriptive; tables `srq1_masking_bound`,
+`srq1_masking_dropped`). Let A be the pairs (R, S) with measured arrivals in both halves and
+C ⊆ A the compared pairs; A \ C are the pairs without a valid quantifier in at least one half
+(shares of about 0.20–0.39 and 0.61–0.71). The count of cases is therefore a lower bound of the
+pairs the network sentence does not fit. For S = on time, where the network sentence is "most",
+v_most is non-decreasing in the share p, so v_most < β in half h is the same as p_h < 0.71 (the
+lower end of the valid range of *most*). The pairs with v_most < β in both halves are the stable
+on-time cases (their local word is *about half*) plus the dropped pairs with that property:
+
+    n_fail = #{on-time cases} + #{(R, on time) ∈ A \ C : v_most,first < β and v_most,second < β}
+
+and the paper reports n_fail over the on-time pairs of A. These are pairs, not services: a line
+and its operator can be the same trains (R55 = operator NStCM, R36 ⊂ operator CJ).
+`srq1_masking_punctuality`: official punctuality, #{delay < 3 min} / #{measured arrivals in
+Switzerland}, for the network and for every restriction with a case, over the whole period.
+
 ## 4.2 Evidence check: does a sentence hold for the passenger's line? (H1.2)
 
 Implementation: `urban_computing.evaluation.srq1_evidence` (experiment `H12`, tables
@@ -1117,6 +1133,40 @@ estimates without decision thresholds (D-048). Tables: `srq2_patterns`, `srq2_se
 and `srq2_cutpoints` (the same cut points on both views: 0.05 / 0.20, the default
 0.075 / 0.25, 0.10 / 0.33; column `is_default`). Sample mode counts patterns with one day
 (the fixture has one day per pattern).
+
+`srq2_worked_example`: the counted days of the paper's worked example (Olten,
+`IR35#2359>IR26#2308@6`, weekdays) grouped by the margin c − T (≤ −w, (−w, 0), [0, w), ≥ w)
+with the number of days, the days the crisp rule calls missed and Σ μ; the sums over the groups
+divided by the days give p_crisp and p_miss of the pattern's row in `srq2_patterns`.
+
+**Descriptive checks** (`evaluation/srq2_checks.py`, tables only; no hypothesis or measure
+depends on them):
+
+- *Firmness of a verdict* (`srq2_firmness`, `srq2_firmness_cases`). For a pattern with counted
+  days d = 1 … n and memberships μ_d, the interval of §4.2 with every day as its own cluster
+  (n_g = 1, G = n), so that SE² = Σ_d (μ_d − p_miss)² / (n (n − 1)) and
+  [lo, hi] = p_miss ± t_{n−1, 0.975} SE, clipped to [0, 1]. Zero variation (all μ_d equal):
+  Clopper–Pearson with n trials, as in §4.2. A verdict is *firm* if decide(lo) = decide(hi)
+  (`engine.decide`, with its tie rule); since the word is monotone in the share, it is then the
+  same on the whole interval. It *spans* if decide(lo) = safe and decide(hi) = risky. With no
+  missed day, hi = 1 − 0.025^(1/n), and safe is firm from the smallest n with hi < 0.075,
+  n = 48. Known weakness: near p = 0 the t interval of a pattern with a few small μ_d can be
+  narrower than the exact interval of a pattern with none, so some patterns with fewer than 48
+  days are firm; days are treated as independent.
+- *Carry-over* (`srq2_carryover`, `srq2_carryover_matrix`). `verdicts` on the days of each half
+  of `data.halves` separately, for patterns with ≥ `exact_trip.min_days` counted days in both.
+  For rule r ∈ {train, crisp, fuzzy} with share p^r and word w^r: agreement
+  mean[w₁^r = w₂^r]; reference max_w mean[w₂^r = w] (a constant answer); prediction of the second
+  half's crisp change rule by mean |p₁^r − p₂^crisp| and mean[w₁^r = w₂^crisp]. The target is a
+  property of the change, so a larger error of the train rule is expected.
+- *Bootstrap over arriving trains* (`srq2_cluster_ci`). The Wilson interval of H2.1 treats
+  patterns as independent, but patterns with the same arriving train share its delays. We resample
+  the arriving trains (hub, line, train number; weekday and weekend patterns together) with
+  replacement, 2000 times with the study seed, keep the verdicts of their patterns, and
+  recompute the share of H2.1 and the difference of H2.2; 2.5 % and 97.5 % quantiles. It does not
+  cover dependence through departing trains or through disrupted days, nor the uncertainty of
+  each verdict (see firmness). Days were not resampled because repeated days change every
+  pattern's share and make verdicts flip more often than in the data.
 
 App (§5.5): `exact_trip.yardstick: change` uses the same μ per counted day, with the
 official minimum of that day and the connection's planned change time; the strict side of

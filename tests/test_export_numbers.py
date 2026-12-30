@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import csv
 import importlib.util
 import json
 import re
@@ -132,6 +133,270 @@ def test_failed_invariant_blocks_real_export_but_not_sample(tmp_path):
     assert _macros(out.read_text())["IfourStatus"] == "fail"
 
 
+QUALITY = """# Data-quality report
+
+## Cumulative filters
+
+| Filter | Before | After |
+| --- | --- | --- |
+| period | 1000 | 1000 |
+| scope_products | 1000 | 200 |
+| measurable_real_arrival | 200 | 100 |
+
+## Arrival status by operator and product
+
+| Operator | Product | Status | Rows | Share |
+| --- | --- | --- | --- | --- |
+| ES | Zug | REAL | 42 | 42.00% |
+"""
+
+
+def _evidence(line: str, half: str, quantifier: str, holds: bool, n_segment: int) -> dict:
+    return {"segment_key": f"CJ/Zug/{line}", "half": half, "restriction_family": "none",
+            "summarizer": "arrival_delay_minutes:on_time", "quantifier": quantifier,
+            "n_segment": n_segment, "n_clusters": 10, "coverage_ok": True, "holds": holds,
+            "holds_wilson_hull": False}  # fmt: skip
+
+
+def _tables(tmp_path: Path, **tables: list[dict]) -> Path:
+    for name, rows in tables.items():
+        with (tmp_path / f"{name}.csv").open("w", encoding="utf-8", newline="") as f:
+            writer = csv.DictWriter(f, fieldnames=list(rows[0]))
+            writer.writeheader()
+            writer.writerows(rows)
+    return tmp_path
+
+
+def _with_details(i5: int = 100, **details: dict) -> dict:
+    hyps = {k: {**v, "details": {**v.get("details", {}), **details.get(k, {})}}
+            for k, v in SAMPLE["hypotheses"].items()}  # fmt: skip
+    return {**SAMPLE, "hypotheses": hyps, "invariant_details": {"I5": {"arrivals": i5}}}
+
+
+def test_filter_table_only_for_the_report_of_the_same_period(tmp_path):
+    tables = _tables(tmp_path, srq1_evidence_summaries=[
+        _evidence("R36", "first", "about_half", True, 50),
+        _evidence("R36", "second", "about_half", False, 40)])  # fmt: skip
+    results = _with_details(H12={"n_line_segments": 2, "n_rows_without_line_key": 0})
+    sink = exp.render(results, CONFIG, tables, QUALITY)
+    text, m = sink.tables["data_filters.tex"], _macros("\n".join(sink.lines))
+    assert "\\label{tab:filters}" in text and "scope" not in text
+    assert "Trains & \\num{200} & 20.0\\% \\\\" in text
+    assert "Stop in Switzerland (SRQ1) & \\num{90} & 90.0\\% \\\\" in text
+    assert m["RawRows"] == "1000" and m["SwissArrivals"] == "90"
+    assert m["MeasuredShareESPct"] == "42\\%"
+    # another period (or the sample): the committed report does not belong to these results
+    other = exp.render({**results, "invariant_details": {"I5": {"arrivals": 7}}}, CONFIG,
+                       tables, QUALITY)  # fmt: skip
+    assert "\\num{200}" not in other.tables["data_filters.tex"]
+    assert _macros("\n".join(other.lines))["RawRows"] == "--"
+    assert any("data_filters" in x for x in other.missing)
+    # a segment without any valid sentence would make the sum too small: not exported
+    results["hypotheses"]["H12"]["details"]["n_line_segments"] = 3
+    m = _macros("\n".join(exp.render(results, CONFIG, tables, QUALITY).lines))
+    assert m["SwissArrivals"] == "--"
+
+
+def _worked(sum_mu: float) -> dict[str, list[dict]]:
+    key = dict(exp.WORKED)
+    return {
+        "srq2_patterns": [{**key, "n_days": 10, "planned": 6.0, "t_mode": 5.0, "p_crisp": 0.3,
+                           "p_miss": 0.35, "p_train": 0.1, "crisp": "risky", "fuzzy": "risky",
+                           "train": "at_risk", "flipped": False}],
+        "srq2_worked_example": [
+            {**key, "margin_low": "", "margin_high": -1.0, "n_days": 3, "n_crisp": 3,
+             "sum_mu": 3.0},
+            {**key, "margin_low": 0.0, "margin_high": 1.0, "n_days": 2, "n_crisp": 0,
+             "sum_mu": sum_mu},
+            {**key, "margin_low": 1.0, "margin_high": "", "n_days": 5, "n_crisp": 0, "sum_mu": 0.0},
+        ],
+    }  # fmt: skip
+
+
+def test_worked_example_macros_and_table(tmp_path):
+    sink = exp.render(SAMPLE, CONFIG, _tables(tmp_path, **_worked(0.5)))
+    m, text = _macros("\n".join(sink.lines)), sink.tables["worked_example.tex"]
+    assert (m["WorkedDays"], m["WorkedCrispDays"], m["WorkedCrispPct"]) == ("10", "3", "30\\%")
+    assert (m["WorkedCrispShare"], m["WorkedFuzzyShare"]) == ("0.30", "0.35")
+    assert (m["WorkedMinT"], m["WorkedPlanned"], m["WorkedTrainWord"]) == ("5", "6", "at risk")
+    assert "$c - T \\leq -1$ & 3 & 3 & 3.00" in text and "Sum & 10 & 3 & 3.50" in text
+
+
+@pytest.mark.parametrize("case", ["absent", "disagrees"])
+def test_worked_example_missing_or_inconsistent(tmp_path, case):
+    """Sample builds lack the pattern; groups that do not give the pattern's share are refused."""
+    tables = None if case == "absent" else _tables(tmp_path, **_worked(0.9))
+    sink = exp.render(SAMPLE, CONFIG, tables)
+    m = {k: v for k, v in _macros("\n".join(sink.lines)).items() if k.startswith("Worked")}
+    assert len(m) == 14 and set(m.values()) == {"--"}
+    text = sink.tables["worked_example.tex"]
+    assert "Sum" not in text and "\\label{tab:worked}" in text and "\\end{table}" in text
+    assert any("worked_example.tex" in x for x in sink.missing)
+
+
+def test_worked_example_is_the_pattern_of_the_evaluation():
+    from urban_computing.evaluation.srq2 import WORKED_EXAMPLE
+
+    assert tuple(exp.WORKED[k] for k in ("hub", "pattern", "day_type")) == WORKED_EXAMPLE
+
+
+def test_masking_table_marks_the_halves_that_hold(tmp_path):
+    case = {"restriction": "line=R36", "family": "line",
+            "summarizer": "arrival_delay_minutes:on_time", "network_quantifier_first": "most",
+            "local_quantifier_first": "about_half", "local_quantifier_second": "about_half",
+            "network_truth": 0.99, "local_truth": 1.0, "local_n": 50}  # fmt: skip
+    tables = _tables(tmp_path, srq1_masking_cases=[
+        case, {**case, "restriction": "operator=CJ", "family": "operator", "local_n": 60}],
+        srq1_evidence_summaries=[_evidence("R36", "first", "about_half", True, 50),
+                                 _evidence("R36", "second", "about_half", False, 40)])  # fmt: skip
+    text = exp.render(SAMPLE, CONFIG, tables).tables["masking_cases.tex"]
+    assert "line R36 & on time & most (0.99) & about half (1.00) & \\num{50} & first" in text
+    assert "operator CJ & on time & most (0.99) & about half (1.00) & \\num{60} & --" in text
+
+
+def test_evidence_flips_and_hub_tables(tmp_path):
+    words = ("safe", "at_risk", "risky")
+    matrix = {a: {b: 10 * i + j for j, b in enumerate(words)} for i, a in enumerate(words)}
+    results = _with_details(
+        H12={"n_valid": 2, "n_hold": 1},
+        H21={"flip_matrix": matrix, "train_vs_crisp": {"matrix": matrix},
+             "flip_rate_by_hub_spare": {"Bern": {"0": {"n": 10, "n_flips": 1}},
+                                        "Olten": {"0": {"n": 30, "n_flips": 1},
+                                                  "6+": {"n": 10, "n_flips": 0}}}},
+    )  # fmt: skip
+    tables = _tables(tmp_path, srq1_evidence_summaries=[
+        _evidence("R36", "first", "few", True, 50),
+        _evidence("R36", "second", "about_half", False, 40)])  # fmt: skip
+    sink = exp.render(results, CONFIG, tables)
+    evidence = sink.tables["evidence_groups.tex"]
+    assert "All & \\num{2} & 50.0\\% & 0.0\\% & 100.0\\%" in evidence
+    assert "about half & \\num{1} & 0.0\\%" in evidence and "time band & \\num{0} & --" in evidence
+    assert not any("evidence_groups" in x for x in sink.missing)
+    assert "at risk & \\num{10} & \\textbf{11} & \\num{12} & \\num{33}" in sink.tables[
+        "verdict_flips.tex"]  # fmt: skip
+    hubs = sink.tables["hub_spare.tex"]
+    assert "0 & 3.3\\% (\\num{30}) & 10.0\\% (\\num{10}) & 5.0\\% (\\num{40})" in hubs
+    assert "All & 2.5\\% (\\num{40}) & 10.0\\% (\\num{10}) & 4.0\\% (\\num{50})" in hubs
+
+
+def test_robustness_table_uses_h21_for_the_study_setting(tmp_path):
+    """The default row of srq2_cutpoints lacks the tie rule of the verdict; it is not shown."""
+    rates = {"flip_rate": 0.2, "flip_rate_small": 0.3, "flip_rate_large": 0.1, "n": 50}
+    tables = _tables(
+        tmp_path,
+        srq2_sweep=[{"width_min": w, **rates, "train_flip_rate": 0.4} for w in (0.5, 1.0, 2.0)],
+        srq2_cutpoints=[{"at_risk": a, "risky": r, **rates, "train_flip_rate": 0.4}
+                        for a, r in ((0.05, 0.2), (0.075, 0.25), (0.1, 1 / 3))],
+        srq2_sensitivity=[{"cancelled_days": c, **rates} for c in ("left out", "missed")],
+    )  # fmt: skip
+    sink = exp.render(_with_details(H21={"n_patterns": 40}), CONFIG, tables)
+    text = sink.tables["robustness.tex"]
+    assert "Study setting & \\num{40} & 14.0\\%" in text
+    assert text.count("\\num{50} & 20.0\\% & 30.0\\% & 10.0\\%") == 5
+    assert "10\\% / 33\\%" in text and "as missed" in text
+    assert not any("robustness" in x for x in sink.missing)
+
+
+def _check_tables(n: int = 100, n_pairs: int = 50) -> dict[str, list[dict]]:
+    word = "arrival_delay_minutes:on_time"
+    firm = [("all", "", "", n, 0.41, 0.066), ("all", "", "safe", 70, 0.44, 0.0),
+            ("all", "", "at_risk", 20, 0.066, 0.0), ("all", "", "risky", 10, 0.61, 0.0),
+            ("all", "weekday", "safe", 40, 0.73, 0.0), ("all", "weekend", "safe", 30, 0.11, 0.0),
+            ("crisp and fuzzy differ", "", "", 4, 0.03, 0.0)]  # fmt: skip
+    rate = {"n": 80, "most_common_word": "safe"}
+    case = {"restriction": "line=R36", "family": "line", "summarizer": word,
+            "network_quantifier_first": "most", "network_quantifier_second": "most",
+            "local_quantifier_first": "about_half", "local_quantifier_second": "about_half",
+            "network_truth": 0.99, "local_truth": 1.0, "local_n": 50}  # fmt: skip
+    return {
+        "srq1_masking_cases": [case],
+        "srq1_masking_bound": [
+            {"summarizer": "all", "n_pairs": n_pairs, "n_dropped": 10, "n_dropped_below_most": 9},
+            {"summarizer": word, "n_pairs": 20, "n_dropped": 5, "n_dropped_below_most": 3}],
+        "srq1_masking_punctuality": [
+            {"restriction": "network", "share_punctual": 0.935},
+            {"restriction": "line=R36", "share_punctual": 0.6956}],
+        "srq2_firmness": [dict(zip(("subset", "day_type", "word", "n", "share_firm",
+                                    "share_spans"), r, strict=True),
+                               n_firm=41, n_open_no_shortfall=29) for r in firm],
+        "srq2_firmness_cases": [
+            {"case": "worked_example", "n_days": 65, "lo": 0.21, "hi": 0.403},
+            {"case": "min_days_firmly_safe", "n_days": 48, "lo": 0.0, "hi": 0.074}],
+        "srq2_carryover": [
+            {"rule": r, **rate, "share_same_word": a, "share_most_common_word": 0.74,
+             "share_word_equals_second_crisp": b, "share_most_common_second_crisp": 0.75,
+             "mae_second_crisp_share": e}
+            for r, a, b, e in (("train", 0.69, 0.645, 0.086), ("crisp", 0.84, 0.84, 0.0374),
+                               ("fuzzy", 0.86, 0.85, 0.0368))],
+        "srq2_carryover_matrix": [
+            {"rule": "fuzzy", "first": w, "share_same_word": x}
+            for w, x in (("safe", 0.92), ("at_risk", 0.51), ("risky", 0.86))],
+        "srq2_cluster_ci": [
+            {"measure": "H21_share", "point": 0.14, "ci_low": 0.12, "ci_high": 0.16,
+             "n_clusters": 30},
+            {"measure": "H22_difference", "point": 0.08, "ci_low": 0.06, "ci_high": 0.1,
+             "n_clusters": 30}],
+    }  # fmt: skip
+
+
+def _check_results() -> dict:
+    view = {"flip_rate": 0.32, "ci_low": 0.315, "ci_high": 0.322, "n": 100, "n_flips": 32}
+    spare = {"small": {"flip_rate": 0.13}, "large": {"flip_rate": 0.01}}
+    return _with_details(H21={"n_patterns": 100, "train_vs_crisp": view}, H22=spare)
+
+
+def test_macros_of_the_descriptive_checks(tmp_path):
+    m = _macros("\n".join(exp.render(_check_results(), CONFIG,
+                                     _tables(tmp_path, **_check_tables())).lines))  # fmt: skip
+    expected = {
+        "FirmPct": "41\\%", "FirmAtRiskPct": "6.6\\%", "FirmWeekendSafePct": "11\\%",
+        "FirmSpanPct": "6.6\\%", "FirmShortRecordPct": "49\\%", "FirmDifferPct": "3.0\\%",
+        "FirmSafeMinDays": "48",
+        "WorkedCILow": "0.21", "WorkedCIHigh": "0.40",
+        "CarryN": "80", "CarrySamePct": "86\\%", "CarryCrispSamePct": "84\\%",
+        "CarryBaseSafePct": "74\\%", "CarryAtRiskPct": "51\\%", "CarryFuzzyErrPp": "3.7",
+        "CarryTrainErrPp": "8.6", "CarryTrainWordPct": "64\\%", "CarryFuzzyWordPct": "85\\%",
+        "MaskAllPairs": "50", "MaskDroppedPairs": "10", "MaskOntimePairs": "20",
+        "MaskOntimeBelow": "3", "MaskOntimeCases": "1", "MaskOntimeFail": "4",
+        "MaskOntimeFailPct": "20\\%", "PunctualRegionalPct": "70\\%", "TrainCrispFlipPct": "32\\%",
+        "TrainCrispCIPct": "[31.5\\%, 32.2\\%]", "TrainCrispNFlips": "32",
+        "HtwooneClusterCIPct": "[12.0\\%, 16.0\\%]", "HtwotwoClusterCIPp": "[6.0, 10.0]",
+        "HtwotwoRatio": "13",
+    }  # fmt: skip
+    assert {k: m[k] for k in expected} == expected
+
+
+def test_train_to_crisp_step_by_spare(tmp_path):
+    base = {"day_type": "weekday", "n_days": 10, "flipped": "False", "fuzzy": "safe"}
+    words = [(0, "safe", "risky"), (1, "safe", "safe"), (2, "safe", "risky"), (3, "risky", "safe"),
+             (5, "at_risk", "safe"), (6, "safe", "safe"), (7, "", "safe")]  # fmt: skip
+    rows = [{**base, "spare": b, "train": t, "crisp": c} for b, t, c in words]
+    m = _macros("\n".join(exp.render(SAMPLE, CONFIG,
+                                     _tables(tmp_path, srq2_patterns=rows)).lines))  # fmt: skip
+    assert (m["TrainCrispSmallFlipPct"], m["TrainCrispSmallNMoreCautious"]) == ("50\\%", "1")
+    assert (m["TrainCrispLargeFlipPct"], m["TrainCrispLargeNMoreLenient"]) == ("67\\%", "2")
+
+
+def test_check_tables_of_other_data_are_not_exported(tmp_path):
+    """Tables that do not fit results.json (pairs compared, patterns) give missing macros."""
+    tables = _tables(tmp_path, **_check_tables(n=99, n_pairs=51))
+    results = _check_results()
+    results["hypotheses"]["H21"]["point"] = 0.2
+    sink = exp.render(results, CONFIG, tables)
+    m = _macros("\n".join(sink.lines))
+    for name in ("FirmPct", "MaskAllPairs", "MaskOntimeFail", "HtwooneClusterCIPct"):
+        assert m[name] == "--" and any(x.startswith(f"\\{name} ") for x in sink.missing)
+
+
+def test_pooled_patterns_have_more_days_than_the_period(tmp_path):
+    rows = [{"day_type": t, "n_days": n, "flipped": f} for t, n, f in
+            (("weekday", 65, True), ("weekday", 66, True), ("weekend", 26, False),
+             ("weekend", 900, False))]  # fmt: skip
+    m = _macros("\n".join(exp.render(SAMPLE, CONFIG, _tables(tmp_path, srq2_patterns=[
+        {**dict.fromkeys(exp.WORKED, "x"), **r} for r in rows])).lines))  # fmt: skip
+    assert (m["PooledPatternsN"], m["PooledPatternsNFlips"]) == ("2", "1")
+
+
 def test_missing_results_file(tmp_path):
     assert exp.export(tmp_path / "none.json", tmp_path / "numbers.tex") == 2
 
@@ -144,7 +409,8 @@ def test_paper_uses_only_defined_macros(tmp_path):
     used = set()
     for path in [PAPER / "main.tex", *sorted((PAPER / "sections").glob("*.tex"))]:
         used |= set(re.findall(r"\\((?:H(?:one|two)|I(?:one|two|three|four|five|six)|TrainView"
-                               r"|Study|Results|CILevel|Width|Cut|Cancelled)[A-Za-z]*)",
+                               r"|Study|Results|CILevel|Width|Cut|Cancelled|Worked|Measured|Raw"
+                               r"|Swiss|Share|Flips|TrainFlips|Pooled)[A-Za-z]*)",
                                path.read_text()))  # fmt: skip
     assert used and used <= defined, used - defined
 
@@ -188,17 +454,34 @@ def _tex_sources() -> str:
     return "\n".join(p.read_text() for p in sorted(PAPER.rglob("*.tex")) if p.name != "numbers.tex")
 
 
+def test_generated_tables_used_in_the_paper_are_exported(tmp_path):
+    out = tmp_path / "paper" / "numbers.tex"
+    out.parent.mkdir()
+    exp.export(tmp_path / "none.json", out, placeholder=True)
+    used = set(re.findall(r"\\input\{tables/(\w+)\}", "\n".join(
+        p.read_text() for p in (PAPER / "sections").glob("*.tex"))))  # fmt: skip
+    written = {p.stem for p in (out.parent / "tables").glob("*.tex")}
+    assert used and used <= written, used - written
+    ignored = (PAPER / ".gitignore").read_text().splitlines()
+    assert all(f"tables/{name}.tex" in ignored for name in written)
+
+
 def test_skeleton_structure():
-    """UC-110: the final report, two-column, structured as Pincay et al. (2021), no appendix."""
+    """The final report: two-column, structured as Pincay et al. (2021), with a Prototype
+    section and the appendices after the bibliography (D-049)."""
     main = (PAPER / "main.tex").read_text()
     assert "\\documentclass[sigconf" in main and "{acmart}" in main
     assert "\\citestyle{acmauthoryear}" in main and "\\input{numbers}" in main
     src = _tex_sources()
-    for title in ("Introduction", "Theoretical Background", "Method and Artifact Design",
-                  "Results", "User Feedback", "Discussion", "Limitations", "Lessons Learned",
-                  "Conclusion", "Declaration on the Use of Generative AI"):  # fmt: skip
+    for title in ("Introduction", "Background and Related Work", "Method and Artifact Design",
+                  "Prototype", "Results", "User Feedback", "Discussion", "Limitations",
+                  "Lessons Learned", "Conclusion",
+                  "Declaration on the Use of Generative AI"):  # fmt: skip
         assert re.search(r"\\(sub)?section\*?\{" + re.escape(title), src), title
-    assert "\\appendix" not in main
+    order = [main.index(x) for x in (
+        "sections/method}", "sections/prototype}", "sections/results}", "sections/discussion}",
+        "\\bibliography{", "\\appendix", "sections/appendix}")]  # fmt: skip
+    assert order == sorted(order)
     assert not re.search(r"SRQ3|H3[abc123]", src)  # SRQ3 left out of the report (UC-110)
     assert not re.search(r"\\(sub)?paragraph\{|\\subsubsubsection", src)  # <= 3 levels
 

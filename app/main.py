@@ -1,7 +1,7 @@
 """Swiss public-transport assistant: Streamlit prototype.
 
     uv run streamlit run app/main.py                 # processed data (data/processed)
-    uv run streamlit run app/main.py -- --sample     # synthetic fixture
+    uv run streamlit run app/main.py -- --sample     # synthetic data (app/sample.py)
 
 Three tabs:
 - Strict vs fuzzy punctuality (?view=explore, SRQ1): the passenger narrows the network to a
@@ -46,7 +46,7 @@ RENDER = {
 
 def _args() -> argparse.Namespace:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--sample", action="store_true", help="use the synthetic fixture")
+    ap.add_argument("--sample", action="store_true", help="use the synthetic data of app/sample.py")
     return ap.parse_known_args(sys.argv[1:])[0]
 
 
@@ -77,7 +77,7 @@ def main() -> None:
         st.cache_resource.clear()
     data = _data(args.sample)
     if data.sample:
-        st.warning("Synthetic sample data (test fixture), not real measurements.")
+        st.warning("Synthetic sample data, not real measurements.")
     RENDER[choice](data)
 
 

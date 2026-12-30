@@ -2,65 +2,162 @@
 \section{Discussion}
 \label{sec:discussion}
 
+\subsection{Answers to the Research Questions}
+\label{sec:answers}
 The main question asks whether fuzzy linguistic summaries can tell passengers, in their
-journey planner, whether their connection is reliable, and explain why. The prototype answers it constructively in one sense: the verdict and the
-sentence that explains it come from one share, so they cannot contradict each other, and a
-verifier recomputes every number from the data. Whether passengers understand and trust such
-sentences is a separate question that our small feedback round only begins to address. The two sub-questions show what this core adds over the official view.
+journey planner, whether their connection is reliable, and explain why. The prototype shows that they can state it: a verdict and a sentence are computed
+from open data for a concrete connection, and they come from one share and so cannot contradict
+each other. Whether passengers
+understand and trust such sentences is a separate question that our small feedback round
+only begins to address. The answer describes past days. Whether it also
+helps for a coming one depends on how well the past carries over, which we checked between the two
+halves of the period.
 
-\emph{The answer must be about my trip.} A network-wide sentence is true on average and
-still wrong for some lines (H1.1), although rarely and mostly for international and night
-services, and the sentences mined per line and time of day are
-mostly well backed by their data (H1.2). Together they argue for mining the sentences for
-the passenger's own restriction and for checking each against its interval before showing
-it. Hudec's coverage measures something else: how much of the whole data set a sentence
-concerns, which is small for any single line by construction. The check that
-matters to a passenger is whether the trains behind a sentence are enough, which is a
-question of the sentence's interval. Where a quantifier cannot be backed, the vocabulary
-reaches its limit: \emph{about half} is valid only in a narrow band of shares and fails the
-interval most often, and the app then states the measured share instead of a word.
+\emph{SRQ1: the answer must be about my trip.} A network-wide sentence is true on average
+and can still be wrong for a line. This happened rarely, in \HoneoneValue{} of
+\cnt{\HoneoneNCompared} comparisons, which describe only five services, one regional line and
+four international or night services (H1.1). This count is a lower bound: a further
+\MaskDroppedPairs{} pairs could not be compared, because no word was valid for them in one of the
+halves. For \emph{on time} alone, \MaskOntimeFail{} of \MaskOntimePairs{} lines, operators and
+cantons (\MaskOntimeFailPct) lie below the range of \emph{most} in both halves, so the network
+sentence does not hold for them, whether or not another word does.
+For the large majority the network sentence is a fair
+description. For the others it is
+misleading, and nothing in it tells passengers that they are concerned. The only way to know is to mine the sentence for the passenger's own line,
+which costs little once the data are prepared. The sentences mined per line are mostly well
+backed by their data (H1.2), so local sentences need not be less trustworthy than
+network-wide ones, provided that each is checked before it is shown.
 
-\emph{At risk for whom?} The official figure judges the arriving train; the passenger's
-question is about the change. Judged on the change, \TrainViewFlipPct{} of the verdicts differ, in both
-directions, and the planned spare decides the direction; this follows largely from the two
-definitions and is descriptive. For a passenger, this is the
-difference between a train that was ``on time'' and a change that was lost. The soft edge
-itself is a small step: crisp and fuzzy change rule differ for \HtwoonePointPct{} of the
-patterns (H2.1), concentrated on changes planned close to the official minimum (H2.2). There,
-days just above the minimum count as partly missed and days just below as partly made; the
-first dominates.
+\emph{SRQ2: at risk for whom?} The three-minute rule judges the arriving
+train; the passenger's question is about the change. Going from the
+train rule to the crisp change rule alters the verdict for \TrainCrispFlipPct{} of the patterns, in
+both directions, and the planned spare decides the direction. A tight change can
+fail although the train counts as punctual, and a generous change can work although the train
+counts as late. This follows largely from the definitions; what the data add is how often it matters.
+The soft edge is a small further step: it alters \HtwoonePointPct{} of the verdicts (H2.1),
+concentrated on changes planned close to the official minimum (H2.2).
 
-\emph{For operators and open-data portals.} The fuzzy view does not replace the official
-definition; it is computed from the same open data and can be shown next to it. The largest
-assumption of SRQ2 would disappear if the planned connections were published as open data
-instead of being rebuilt from measured runs.
+\emph{Do the verdicts last?} Where both halves of the period have enough days, the verdict of the
+first half recurs in the second for \CarrySamePct{} of the patterns; always answering \emph{safe}
+would be right for \CarryBaseSafePct. \emph{Safe} and \emph{risky} carry over well, \emph{at risk} only in \CarryAtRiskPct{} of the
+cases (Section~\ref{sec:res-carry}). The past of the change describes later weeks better than the past of the train; softening
+the limit adds nothing to this.
+
+\subsection{What the Fuzzy Model Contributes}
+\label{sec:fuzzy-contribution}
+If the soft edge changes so few verdicts and predicts no better than the crisp rule, what is gained by a fuzzy model? We see three
+contributions, and they are of different kinds.
+
+The first is a shared scale. The share of missed days, the frequency word in the sentence and
+the verdict word are connected by membership functions, so the step from data to language is
+explicit. A critic can point to the breakpoint at which \emph{sometimes} becomes
+\emph{often} and disagree with it.
+
+The second is the treatment of days near the minimum. The crisp rule treats a change one
+second short of the minimum and one ten minutes short as the same event, and one
+second above it as a full success. The official minimum is a planning value and not a
+measured walking time, so such a precise boundary claims more than the data support. The
+soft edge gives these days a partial weight and leaves clear cases alone, so a small overall
+difference is what one would expect. Where it does change the word, the data themselves leave the
+word open in all but \FirmDifferPct{} of the cases.
+
+The third is a limit that the method makes visible. \emph{About half} is valid only in a
+narrow band of shares and failed the evidence check most often (\HonetwoAboutHalfPct{} of its
+sentences held). The prototype then states the measured share instead. Wider or
+type-2 quantifiers would be another answer, at the price of a vaguer sentence.
+
+\subsection{Relation to Earlier Work}
+\label{sec:relation}
+\citet{pincay2021} mined single highways and parts of the day separately and asked twenty people for
+their view. They left two extensions open: to combine validity with quality measures, and
+to study validity by region. Our results speak to both, in a different domain. On the
+first, Hudec's coverage \citep{hudec2018} asks how much of the whole data set a sentence
+concerns. For a passenger's line the network-wide answer is fixed before any delay is looked at
+(Section~\ref{sec:bg-quality}), and even measured within a line only
+\HonetwoCoverageOkPct{} of the valid sentences reach the threshold. We replaced it with a
+question about evidence: would the sentence still be valid if the share were anywhere in
+its confidence interval? The two criteria are complementary.
+
+On the second, we compare local and network sentences systematically. They found the summaries of
+the parts of the day almost the same \citep[\citednum{§4.2}, p.~173]{pincay2021}; ours also
+agree in most cases, and the comparison shows where they do not. It gives a yes-or-no answer per
+line, but, unlike the regional measure of \citet{hudec2022}, does not say how far a sentence is
+from holding.
+
+\citet{plenary2022} use linguistic summaries to explain a separate neural model. In our design
+there is no second model that the summary could misrepresent. The cost is that the decision is
+restricted to what a summary can express.
+
+\subsection{Implications for Practice}
+\label{sec:implications}
+\emph{For passengers and journey planners.} The verdict needs no new data collection and
+fits in one line next to a connection. A passenger who reads \emph{risky} can choose an
+earlier train. Several people in the feedback round pointed to mobility-impaired and
+older passengers. For them, the official minimum may be too short, and a personal
+minimum in place of $T$ would be a direct extension of the rule.
+
+\emph{For operators.} The verdict does not replace the official definition of punctuality. It is
+computed from the same data and can be shown next to it. Patterns with a high share of missed
+days point to pairs of trains whose planned change time leaves little room, though not to how many
+people are affected.
+
+\emph{For open-data portals.} The largest assumption of SRQ2 would disappear if planned
+connections were published as open data instead of being rebuilt from measured runs. A marker for services
+whose times are only partly measured would also help.
 
 \subsection{Limitations}
 \label{sec:limitations}
-\emph{Changes at three hubs only}, rebuilt from measured runs, and a train whose first stop
-is the origin has no arrival time. \emph{The soft edge of one minute is our design choice};
-the data contain the trains' times, not whether a passenger caught the train, and the checks
-with half a minute and two minutes bracket it. \emph{Every train counts once}: without
-passenger counts, ``often'' is about days, not people. \emph{Thirteen autumn weeks on one
-timetable}; winter weather is outside the period. \emph{Exploratory analysis}: the hypotheses were sharpened over
-the design cycles after earlier results, without a correction for multiple testing.
-\emph{Dependent patterns}: change patterns share trains and days, so the Wilson intervals
-and the Fisher test of SRQ2 understate the uncertainty. \emph{Designer-chosen type-1 words}: the
-term sets were not elicited from passengers, and \citet{mendel2007} argues that words should
-be interval type-2 sets built from such surveys and that a CWW system must be validated by
-people in a Turing-like test. We kept type-1 sets as the simplest model that the verdict and
-its sentence can share; whether passengers read the words as intended remains untested. \emph{Different populations}: the operator's
-punctuality figure covers one operator over a year, ours all operators over thirteen autumn
-weeks and measured times only, so the two are not directly comparable. \emph{Measured times only}: operators whose trains are measured less often, such as
-cross-border services, are under-represented.
+\emph{What we measure.} The data do not show who caught a train. A fast passenger may still make
+a change that we count as missed, and a slow one may not manage another. The soft edge of one minute is our design choice; the checks with half a minute and
+two minutes bracket it (Section~\ref{sec:res-srq2}). The cut points of the verdict words are
+design choices as well: \emph{sometimes} (\emph{at risk}) starts at a share of
+\citednum{0.075} and \emph{often} (\emph{risky}) at \citednum{0.25}. We chose them low because a
+missed change is costly. In everyday use \emph{often} may suggest more. In a review of twenty studies
+it was given numbers similar to those of \emph{likely} and \emph{probable} \citep{mosteller1990}.
+
+\emph{Designer-chosen words.} The term sets are type-1 and were not elicited from
+passengers. \citet{mendel2007} argues that words should be interval type-2 sets built from
+surveys, and that a
+computing-with-words system must be validated by people. Whether passengers
+read our words as intended remains untested.
+
+\emph{Statistical uncertainty.} Change patterns share trains and days, so the Wilson
+intervals and the Fisher test of SRQ2 understate the uncertainty. A bootstrap over arriving trains
+gives similar intervals but does not cover disruptions that hit many trains on one day. The analysis is
+exploratory: the hypotheses were sharpened over the design cycles after earlier results,
+without a correction for multiple testing. H1.2 also depends on the unit of independence:
+with operating days instead of train runs as clusters its share falls to \HonetwoDaysPct, and
+the most cautious interval leaves less than half (Section~\ref{sec:res-srq1}). The comparison of the two halves covers one autumn and one timetable; it says nothing about
+another season.
+
+\emph{Firmness of a verdict.} A verdict requires only ten counted days, and most verdicts are not
+firm (Section~\ref{sec:res-firm}). It should be read with the number of days.
+
+\emph{Scope.} Changes are studied at three major hubs only and are rebuilt
+from measured runs. Thirteen autumn weeks on one
+timetable leave out winter weather and the summer construction season. Without passenger counts, \emph{often} is about days, not people.
+
+\emph{Measured times only.} Operators whose trains are measured less often, such as
+cross-border services, are under-represented, and some masking cases of H1.1 concern exactly
+these. H1.1 also judges lines of different networks that share a label, such as S1, together. Our punctuality share is not directly comparable with that of the national
+operator, which covers one operator over a whole year and counts trains cancelled at short
+notice as not on time \citep{sbb2026}.
 
 \subsection{Lessons Learned}
 \label{sec:lessons}
-As \citet{pincay2021} note, the summaries must be meaningful themselves. Three lessons
-sharpen this for a citizen-facing tool. First, validity is necessary but not sufficient: a
-valid sentence must also be backed by enough independent observations, and the unit of
-independence (a train run, not an arrival) matters. Second, the object of the sentence
-matters more than its fuzziness: most of the gap to the official figure came from judging
-the change instead of the train, not from the soft edge. Third, an explanation that is read
-off the decision's share can be verified mechanically; the cost is a small
-vocabulary that sometimes has to fall back to a number.
+As \citet[§5, p.~175]{pincay2021} note, summaries need to be meaningful themselves. Four lessons
+sharpen this for a citizen-facing tool.
+
+First, validity is necessary but not sufficient. A valid sentence must also be backed by
+enough independent observations, here train runs and not single arrivals. 
+
+Second, the object of a sentence matters more than its fuzziness.
+Our first design mixed the two effects, and we could separate them only by letting both
+rules judge the same change.
+
+Third, an explanation that is read off the decision's share can be verified mechanically, at the
+cost of a small vocabulary.
+
+Fourth, a fixed threshold from another field needs to be tested against the question it is
+meant to answer. Coverage against the whole network failed for single lines whatever their data.
+Asking in advance which data could make a criterion pass would have shown this earlier.

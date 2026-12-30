@@ -29,12 +29,12 @@ RESULTS = {"hypotheses": {"H12": {"details": {"by_quantifier": {
     "about_half": {"point": 0.2, "n_hold": 1, "n_valid": 5},
     "most": {"point": 0.85, "n_hold": 17, "n_valid": 20}}}}}}  # fmt: skip
 
-# spare, train view, crisp change rule, fuzzy change rule
+# spare, train rule, crisp change rule, fuzzy change rule
 PATTERNS = [
-    (0, "safe", "at_risk", "risky"),  # tight: ours more cautious than both
-    (1, "safe", "risky", "risky"),  # tight: more cautious than the train view only
+    (0, "safe", "at_risk", "risky"),  # tight: fuzzy more cautious than both
+    (1, "safe", "risky", "risky"),  # tight: more cautious than the train rule only
     (2, "at_risk", "at_risk", "at_risk"),  # same
-    (4, "risky", "safe", "safe"),  # spare: ours less cautious than the train view
+    (4, "risky", "safe", "safe"),  # spare: less cautious than the train rule
     (5, "safe", "safe", "safe"),
     (6, "", "safe", "safe"),  # no train verdict: left out of the train comparison
 ]
@@ -53,12 +53,18 @@ def test_h11_rows_pool_all_quantifiers():
 
 def test_srq2_series_counts_direction_and_spare_groups():
     s = fig.srq2_series(_rows())
-    assert s["overall"]["train"] == (2, 1, 5)  # (more cautious, less cautious, compared)
-    assert s["overall"]["crisp"] == (1, 0, 6)
-    tight = s["by_spare"]["train"][0]
+    assert s["overall"]["train", "fuzzy"] == (2, 1, 5)  # (more cautious, less cautious, compared)
+    assert s["overall"]["crisp", "fuzzy"] == (1, 0, 6)
+    assert s["overall"]["train", "crisp"] == (2, 1, 5)
+    tight = s["by_spare"]["train", "fuzzy"][0]
     assert tight[0] == "0–1" and tight[1:] == (1.0, 2, 0, 2)
-    assert s["by_spare"]["train"][2][1:] == (1 / 2, 0, 1, 2)  # spare >= 3, one without train
-    assert s["by_spare"]["crisp"][1][1:] == (0.0, 0, 0, 1)
+    assert s["by_spare"]["train", "fuzzy"][2][1:] == (
+        1 / 2,
+        0,
+        1,
+        2,
+    )  # spare >= 3, one without train
+    assert s["by_spare"]["crisp", "fuzzy"][1][1:] == (0.0, 0, 0, 1)
 
 
 def test_figures_are_written_and_deterministic(tmp_path):

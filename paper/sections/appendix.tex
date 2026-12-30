@@ -1,0 +1,200 @@
+% Appendices: installation, user manual, reproducibility.
+\section{Installation}
+\label{app:install}
+The prototype runs on macOS, Linux and Windows (with WSL). It needs \texttt{git}, an internet
+connection for the installation, and a web browser. The tool \texttt{uv} installs a suitable
+Python (\toolversion{3.11} or later) and all packages in the versions of the lock file. The
+code is public at \url{https://github.com/Nikhil5hetty/urban-computing}.
+
+\subsubsection*{Sample data}
+These commands install the prototype and start it on a small synthetic data set that the
+application generates itself:
+{\small
+\begin{verbatim}
+curl -LsSf https://astral.sh/uv/install.sh | sh
+git clone \
+  https://github.com/Nikhil5hetty/urban-computing.git
+cd urban-computing
+uv sync
+uv run streamlit run app/main.py -- --sample
+\end{verbatim}
+}
+The last command prints a local address to open in the browser, by default
+\url{http://localhost:8501}. A yellow banner confirms that the data are synthetic. Both views work
+on the sample. The connection view starts with an example filled in, from the invented station
+Musterdorf to Beispielstadt with a change at Olten. After \emph{Search}, on any travel date, it
+lists connections with every verdict and with none. The \emph{at risk} one is \emph{safe} under the
+strict rule; the \emph{risky} one has a cancelled day and a plan~B. In the punctuality view, the
+network sentence hides the invented line R5. The sample is not used for any result of this paper. \texttt{Ctrl+C} stops the
+application.
+
+\subsubsection*{Real data}
+Real connections need the measured data. The first command below downloads thirteen weeks,
+verifies their checksums and builds the application's own tables under \texttt{data/app}. By
+default the window ends on the newest published day; \texttt{END} fixes another last day, here
+the one used in this paper. The download takes tens of gigabytes of disk space.
+{\small
+\begin{verbatim}
+make app-data END=2026-12-11
+uv run streamlit run app/main.py
+\end{verbatim}
+}
+The next command adds the newest published timetable, which is needed for travel dates in
+the 2027 timetable. Without it, connections are listed as they ran in the thirteen weeks.
+{\small
+\begin{verbatim}
+uv run python scripts/app_update.py --skip-days
+\end{verbatim}
+}
+
+\subsubsection*{Troubleshooting}
+\begin{itemize}
+  \item If the shell does not find \texttt{uv}, open a new terminal, so that the installer's
+  change to the search path takes effect.
+  \item If port 8501 is in use, add the option \texttt{-{}-server.port} with another number
+  after \texttt{app/main.py}.
+  \item If the connection view warns that the transfer times are not built, its tables are
+  incomplete. Run \texttt{make app-data} again.
+  \item The settings are copied when the data are built. After an update of the code, run
+  \texttt{make app-config} with the same \texttt{END}, so that the application uses the
+  current rule.
+\end{itemize}
+
+\section{User Manual}
+\label{app:manual}
+The bar at the top switches between the two views and a page about the project. The page on
+the fuzzy words opens from links in the views. Table~\ref{tab:inputs} lists all inputs.
+
+\begin{table}[t]
+  \caption{Inputs of the two views.}
+  \label{tab:inputs}
+  \small
+  \begin{tabular}{@{}>{\raggedright\arraybackslash}p{19mm}>{\raggedright\arraybackslash}p{60mm}@{}}
+    \toprule
+    Input & Meaning \\
+    \midrule
+    \multicolumn{2}{@{}l}{\emph{Punctuality, between two stations}} \\
+    From, To & Where you get on and off; \emph{To} offers only stations reached on the same
+    train \\
+    Operator & All, or one that runs between the two stations \\
+    \addlinespace
+    \multicolumn{2}{@{}l}{\emph{Punctuality, line, station, time, days}} \\
+    Line, Station & One, both or none; each list adapts to the other \\
+    \addlinespace
+    \multicolumn{2}{@{}l}{\emph{Punctuality, both modes}} \\
+    Time & All day, or one of six bands such as the morning peak \\
+    Days & All days, weekdays, Mondays, Fridays or weekends \\
+    \addlinespace
+    \multicolumn{2}{@{}l}{\emph{Connection}} \\
+    From, To & Any station in the data; accents may be left out \\
+    Travel date & Today or later; decides whether past weekdays or weekend days are used \\
+    Depart at & Earliest departure at the origin \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{How Punctual Is My Line?}
+\begin{enumerate}
+  \item Open \emph{Strict vs fuzzy punctuality} and choose \emph{Between two stations} or
+  \emph{Line, station, time, days}.
+  \item Make your selection. The result updates at once. In the second mode a click on a
+  station of the map selects it.
+  \item Read the trail from top to bottom. The bar is the strict share, arrivals less than
+  three minutes late. The sentence beside it is the fuzzy statement, with its truth between 0
+  and 1 and the range of its share.
+  \item Look for the note that the network-wide sentence hides a step. There, the general
+  statement is not true for your selection.
+  \item \emph{Reset} clears the selection.
+\end{enumerate}
+If a share appears instead of a sentence, no word fits it well enough or there are too few
+trains to be sure; the line below says which. A note marks small samples.
+
+\subsection{Will I Make My Change?}
+\begin{enumerate}
+  \item Open \emph{Strict vs fuzzy connection}, fill in the search card and press
+  \emph{Search}. \emph{Swap} exchanges the two stations.
+  \item Compare the connections in the list. Each shows its times, lines, the change with its
+  planned and official minimum time, and the verdicts. \emph{Earlier} and \emph{Later} move
+  the search by one hour.
+  \item Select a connection to see the reason and, where one is known, plan~B.
+  \item Open the cards under \emph{How we know} for the calculation, or \emph{All connections}
+  to go back.
+\end{enumerate}
+The address in the browser contains the search, so a result can be shared as a link.
+
+\subsubsection*{Reading the answer}
+\begin{description}
+  \item[Safe, at risk, risky.] The verdict on the change, not on the train's punctuality.
+  \emph{Safe} means that on past days there was almost always enough time, \emph{at risk} that
+  there was sometimes too little, \emph{risky} that there was often too little.
+  \item[Strict.] The crisp change rule on the same days: a day is missed if you had less time than
+  the official minimum, and all days count equally.
+  \item[Rough guide.] Too few or too mixed days to be sure how often there was enough time.
+  \item[Counted days.] The past days of the same kind on which both trains ran and were
+  measured. Cancelled days are listed but not counted.
+  \item[Recently better or worse.] The last four weeks alone would give another verdict.
+  \item[Plan B.] The next train to your destination if you miss the second one.
+  \item[Planned track.] The track in the timetable. The data do not contain the actual track,
+  so check the display at the station.
+\end{description}
+
+\subsubsection*{When there is no verdict}
+The grey label states the reason. With \emph{fewer than ten days of history}, judge by the days
+that are listed. For a \emph{direct train}, the punctuality view tells you how late it tends to be.
+If the \emph{first train starts at your station} or is \emph{new in the timetable}, the data hold no
+history for it; this does not mean that the change is risky. If no connection is listed, the trip
+may need more than one change or a change at another station, which the prototype does not cover.
+
+\section{Reproducing the Results}
+\label{app:reproduce}
+Every result number, table and figure of this paper is generated from one results file and the
+result tables written by the same run. After the installation, one command rebuilds them from
+synthetic data and one from the study data:
+{\small
+\begin{verbatim}
+make install
+make reproduce-sample   # synthetic data
+make reproduce          # study data
+\end{verbatim}
+}
+\emph{Sample run.} \texttt{make reproduce-sample} runs the evaluation on a synthetic test file, not on
+the application's sample, and builds a version of the paper in a separate folder. It takes a few minutes, needs no download, and
+leaves the real results untouched. The plausibility check I5 fails on synthetic data by
+design, so the hypothesis results are withheld and the document carries a red banner. The run
+shows that the code works, not that the results hold.
+
+\emph{Full run.} \texttt{make reproduce} downloads the study period, verifies the checksums, builds
+the tables, runs the evaluation, exports the numbers and typesets the paper. The raw data need
+more than fifty gigabytes. On one node of the university cluster, with 32 processor cores and
+the data already downloaded, the steps up to the numbers took less than half an hour. The PDF requires
+Tectonic or another \TeX{} distribution with the \texttt{acmart} class.
+
+\emph{Invariants.} The export refuses to write numbers from real data if a check in
+Table~\ref{tab:invariants} fails.
+\begin{table}[t]
+  \caption{Invariants: checks that must pass before results are reported, with their result
+  in the run behind this paper.}
+  \label{tab:invariants}
+  \small
+  \begin{tabular}{@{}l>{\raggedright\arraybackslash}p{61mm}l@{}}
+    \toprule
+    & Check & Result \\
+    \midrule
+    I1 & The truth computation equals values worked out analytically & \IoneStatus \\
+    I2 & Memberships agree with the Simpful library & \ItwoStatus \\
+    I3 & Raw files match their recorded checksums & \IthreeStatus \\
+    I4 & The application's answers equal the study's shares and verdicts, and the verifier
+    finds no difference & \IfourStatus \\
+    I5 & The share of punctual arrivals lies in a plausible range & \IfiveStatus \\
+    I6 & Every number in the paper comes from the results of one run & \IsixStatus \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\emph{Provenance.} The results in this paper were computed with commit
+\texttt{\ResultsGitSha} and the study configuration with hash \texttt{\ResultsConfigHash}
+(first digits of its SHA-256 value). Random steps use a fixed seed, so a repeated run on the
+same data gives the same results file, except for its time stamp and commit.
+
+Figures~\ref{fig:app-explore} and~\ref{fig:app} are screenshots of the running
+application, taken by \texttt{app/screenshots.py}, and not part of the results file.

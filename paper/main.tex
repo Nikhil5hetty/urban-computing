@@ -1,6 +1,6 @@
 % Final report, Seminar Urban Computing, Human-IST, University of Fribourg (AS-2026).
-% ACM acmart, two-column (sigconf), author-year citations; at most 8 pages before the
-% references (decided 18 Dec 2026). Structure after Pincay, Portmann & Teran (2021).
+% ACM acmart, two-column (sigconf), author-year citations; 19-20 pages including
+% references and appendices (D-049, 30 Dec 2026). Structure after Pincay, Portmann & Teran (2021).
 % Build: see paper/README.md. Every number comes from numbers.tex (invariant I6):
 % never type a measured value here; use the macros, or put tables in paper/tables/.
 \documentclass[sigconf,nonacm]{acmart}
@@ -31,28 +31,29 @@ Swiss Public-Transport Assistant}
 
 \author{Nikhil Shetty}
 \affiliation{%
-  \institution{University of Fribourg, Human-IST Institute}
-  \city{Fribourg}
+  \institution{University of Bern}
+  \city{Bern}
   \country{Switzerland}}
-\author{Rajeshwar Rao}
+\author{Rajeshwar Rao Thota}
 \affiliation{%
-  \institution{University of Fribourg, Human-IST Institute}
-  \city{Fribourg}
+  \institution{University of Bern}
+  \city{Bern}
   \country{Switzerland}}
 
 \begin{abstract}
-Official punctuality figures answer a question about the railway: what share of trains
-arrived on time. A passenger asks about one change: will I make it? We present a Swiss public-transport assistant, a journey-planner
-feature whose answers are fuzzy linguistic summaries of open measured arrival and departure
-times. Its verdict (\emph{safe}, \emph{at risk}, \emph{risky}) and the sentence that explains
-it are read off one share, so the explanation can be recomputed from the data. On
-\StudyDays{} days of Swiss train data, a network-wide sentence hides a different word in
-\HoneoneValue{} cases on single lines and operators. Of the valid sentences about a line,
-\HonetwoPointPct{} stay valid over their confidence interval, but \emph{about half} only
-\HonetwoAboutHalfPct. Judged on the change rather than the arriving train, the verdict
-differs from the official view for \TrainViewFlipPct{} of \cnt{\TrainViewN} change
-patterns at three hubs; the fuzzy soft edge itself changes the word for
-\HtwoonePointPct{}, mostly on tight changes.
+Official punctuality figures say how many trains arrived on time, not whether a passenger's
+change will work. We present a journey-planner feature that answers with a verdict
+(\emph{safe}, \emph{at risk} or \emph{risky}) and a sentence that explains it. Both are fuzzy
+linguistic summaries of one number, the share of past days with less time for the change than the
+official minimum. We tested it on \StudyDays{} days of measured Swiss train times. A sentence about
+the whole network differs from the one about a single line, operator or canton in at least
+\HoneoneValue{} of \cnt{\HoneoneNCompared} comparisons. Of the valid line sentences,
+\HonetwoPointPct{} stay valid over their \CILevel{} interval, but only \HonetwoAboutHalfPct{} of
+those with ``about half''. Judging the change instead of the arriving train alters
+\TrainCrispFlipPct{} of the verdicts; a one-minute soft edge around the minimum alters a further
+\HtwoonePointPct. Between the two halves of the period \CarrySamePct{} of the verdicts stay the
+same, against \CarryBaseSafePct{} if all were \emph{safe}. Thirteen weeks are still short:
+only \FirmPct{} of the verdicts hold over their whole interval.
 \end{abstract}
 
 \keywords{computing with words, fuzzy linguistic summaries, explainability, public
@@ -64,6 +65,7 @@ transport, open government data}
 \input{sections/intro}
 \input{sections/background}
 \input{sections/method}
+\input{sections/prototype}
 \input{sections/results}
 \input{sections/discussion}
 \input{sections/conclusion}
@@ -71,5 +73,8 @@ transport, open government data}
 
 \bibliographystyle{ACM-Reference-Format}
 \bibliography{references}
+
+\appendix
+\input{sections/appendix}
 
 \end{document}

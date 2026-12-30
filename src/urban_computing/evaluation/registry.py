@@ -26,6 +26,7 @@ EXPERIMENT_MODULES = (
     "urban_computing.evaluation.srq1",  # H1.2 masking
     "urban_computing.evaluation.srq1_evidence",  # H1.2 evidence check
     "urban_computing.evaluation.srq2",  # H2.1, H2.2 change rule
+    "urban_computing.evaluation.srq2_checks",  # descriptive checks next to SRQ2 (tables only)
 )
 
 
