@@ -54,3 +54,8 @@ docs/                    methods, data, design history, reproduction
 
 Ist-Daten, HRDF timetable and service-point data: opentransportdata.swiss (open use, must
 provide the source). No data is stored in this repository.
+
+## Licence
+
+The code is released under the [MIT licence](LICENSE). It does not cover the data, which stay
+under the terms of opentransportdata.swiss.

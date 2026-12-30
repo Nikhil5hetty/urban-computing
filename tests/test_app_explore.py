@@ -139,6 +139,10 @@ def test_about_page(monkeypatch):
         assert name in page and f'href="mailto:{mail}"' in page
     assert "Seminar Urban Computing" in page and "Human-IST" in page
     assert "?view=explore" in page and "?view=trip" in page and "?view=words" in page
+    # true whether or not the nightly update ran: the page names the newest day it has
+    newest = pd.to_datetime(_arrivals()["operating_day"]).max().date()
+    assert f"The newest day in the data is {about_view._day(newest)}." in page
+    assert "every night" not in page and "synthetic" not in page
     f = about_view.facts(CONFIG)
     assert f"β = {CONFIG['mining']['beta']:g}" in page
     assert f"{f['weeks']} weeks" in page and ", ".join(CONFIG["connections"]["hubs"][:-1]) in page

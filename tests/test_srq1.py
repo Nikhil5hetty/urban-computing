@@ -124,3 +124,32 @@ def test_h11_flags_small_samples_in_either_half_and_prefers_larger_examples(monk
         )[:10]
     )
     assert any(row["local_small_n"] for row in examples)
+
+
+def test_masking_bound_counts_what_h11_cannot_compare(monkeypatch):
+    """S23 is on time on 26 of 40 arrivals (65 %) in both halves: no quantifier is valid, so
+    H1.1 drops the pair, although the share is below the valid range of "most" (71 %)."""
+    arrivals = pd.concat(
+        [_arrivals(day, local_on_time=26, local_late=14, network=400)
+         for day in (date(2026, 10, 5), date(2026, 11, 20))], ignore_index=True)  # fmt: skip
+    monkeypatch.setattr(srq1, "study_tables", lambda ctx: (arrivals, None, None))
+    ctx = _ctx()
+    word = "arrival_delay_minutes:on_time"
+    assert not [c for c in srq1.masking_table(ctx).rows if c["summarizer"] == word]
+    rows = {r["summarizer"]: r for r in srq1.masking_bound_table(ctx).rows}
+    dropped = srq1.masking_dropped_table(ctx).rows
+    assert rows["all"]["n_pairs"] - rows["all"]["n_dropped"] == srq1.h11(ctx).details["n_compared"]
+    assert rows["all"]["n_dropped"] == len(dropped)
+    on_time = [r for r in dropped if r["summarizer"] == word]
+    assert {r["restriction"] for r in on_time} == {"line=S23", "operator=BLS", "canton=BE"}
+    assert rows[word]["n_dropped_below_most"] == 3 and all(r["below_most"] for r in on_time)
+    assert all(r["local_quantifier_first"] is None and r["n_first"] == 40 for r in on_time)
+    # 35 % very late is dropped for the same lines; "most" is far from valid there as well
+    assert rows["arrival_delay_minutes:very_late"]["n_dropped"] == 3
+
+
+def test_masking_punctuality_uses_the_three_minute_rule(masking_ctx):
+    rows = {r["restriction"]: r for r in srq1.masking_punctuality_table(masking_ctx).rows}
+    assert set(rows) == {"network", "line=S23", "operator=BLS", "canton=BE"}
+    assert rows["line=S23"]["share_punctual"] == pytest.approx(0.5)
+    assert (rows["network"]["n"], rows["network"]["n_punctual"]) == (280, 240)

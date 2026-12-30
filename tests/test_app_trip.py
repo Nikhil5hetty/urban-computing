@@ -424,17 +424,6 @@ def test_without_hub_tables_the_view_says_so(monkeypatch, fakes):
     assert fakes.calls["search"][0]["hub_trips"] is None
 
 
-def test_sample_mode_says_the_fixture_has_no_trip(monkeypatch):
-    """--sample on the real fixture (no planner call needed): no crash, a note."""
-    monkeypatch.setattr(sys, "argv", [str(APP), "--sample"])
-    at = AppTest.from_file(str(APP), default_timeout=120)
-    for key, value in BASE.items():
-        at.query_params[key] = value
-    at.run()
-    assert not at.exception, [e.value for e in at.exception]
-    assert tv.SAMPLE_NOTE in [i.value for i in at.info]
-
-
 # ------------------------------------------------------------------ pure helpers
 
 
@@ -567,14 +556,6 @@ def test_explanation_blocks_and_day_table():
 
 
 # ------------------------------------------------------------------ data
-
-
-def test_multi_stop_check():
-    sc = f.exact_trip_scenario()
-    assert tv.has_multi_stop_runs(sc["arrivals"])
-    hubs_only = sc["arrivals"][sc["arrivals"]["stop_name"] == "Bern"]
-    assert not tv.has_multi_stop_runs(hubs_only)
-    assert not tv.has_multi_stop_runs(sc["arrivals"].iloc[0:0])
 
 
 def test_load_trip_tables(tmp_path):

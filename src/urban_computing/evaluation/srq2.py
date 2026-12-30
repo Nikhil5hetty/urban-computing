@@ -1,6 +1,6 @@
 """SRQ2 "At risk for whom?": H2.1 and H2.2 on the change rule.
 
-The crisp and the fuzzy view judge the same quantity (the actual change time c) against
+The crisp and the fuzzy change rule judge the same quantity (the actual change time c) against
 the same boundary (the official minimum transfer time T); they differ only in the soft
 edge of the fuzzy word "missed":
 
@@ -11,13 +11,13 @@ edge of the fuzzy word "missed":
 - per counted day: actual change time c = `actual_gap_min`, official minimum T = `t_pair`;
   days on which the departing train was cancelled are left out of both views and counted
   (`srq2_sensitivity` reports them as missed instead);
-- crisp official view: missed iff c < T; p_crisp = share of missed days;
+- crisp change rule: missed iff c < T; p_crisp = share of missed days;
   word = `crisp.crisp_decision` (cut points 0.075 / 0.25);
 - fuzzy view: mu = `fuzzy.change.ChangeMissed`(c, T): 1 for c <= T - w, 0 for c >= T + w,
   linear in between, w = 1 min (config/vocabulary.yaml `change_missed`); the crisp rule is
   its cut mu > 0.5. p_miss = mean mu (equal day weights: the app's recency weights are a
   presentation choice); word = `engine.decide`;
-- official train view (descriptive, not a hypothesis): the feeder's arrival on
+- train rule (descriptive, not a hypothesis): the feeder's arrival on
   the same counted days, late iff >= 3 min (`crisp_baseline.punctual_threshold_
   minutes`), word = `crisp_decision` on the late share. "train -> crisp change -> fuzzy
   change" separates the change of object (the train vs the change) from the fuzziness;
@@ -27,8 +27,9 @@ edge of the fuzzy word "missed":
 
 Tables: `srq2_patterns` (one row per pattern), `srq2_sensitivity` (flip rates with
 cancelled days left out / counted as missed), `srq2_sweep` (H2.1 and H2.2 over the width
-w in {0.5, 1, 2}) and `srq2_cutpoints` (both views with stricter / default / more lenient
-cut points).
+w in {0.5, 1, 2}), `srq2_cutpoints` (both views with stricter / default / more lenient
+cut points) and `srq2_worked_example` (the counted days of one pattern, grouped by c - T,
+for the paper's worked example).
 
 Inputs: `inputs.change_inputs`: connections annotated with t_pair and offered; sample
 mode builds them from the synthetic fixture.
@@ -64,6 +65,8 @@ COLUMNS = [*KEYS, "n_days", "n_cancelled", "planned", "t_mode", "spare", "p_cris
 SWEEP_WIDTH = (0.5, 1.0, 2.0)
 # (at_risk, risky) cut points applied to both views; the middle row is the default
 CUTPOINTS = ((0.05, 0.20), (0.075, 0.25), (0.10, 1 / 3))
+# (hub, pattern, day type) of the paper's worked example: IR35 to IR26 at Olten, weekdays
+WORKED_EXAMPLE = ("Olten", "IR35#2359>IR26#2308@6", "weekday")
 
 
 # ---------------------------------------------------------------------------- pure core
@@ -119,7 +122,7 @@ def verdicts(
     Counted days: not cancelled (or, with `cancelled_as_missed`, cancelled days count with
     mu = 1 in both views). Output columns: hub, pattern, day_type, n_days, n_cancelled,
     planned, t_mode, spare (P - t_mode), p_crisp, crisp, p_miss, fuzzy, flipped (crisp !=
-    fuzzy), and the official train view on the same days: n_train_days (days with a measured
+    fuzzy), and the train rule on the same days: n_train_days (days with a measured
     feeder arrival), p_train (share >= the punctuality threshold), train, flipped_train
     (train != fuzzy)."""
     if min_days is None:
@@ -152,6 +155,36 @@ def verdicts(
     p["train"] = [crisp_decision(float(x), config) if x == x else None for x in p["p_train"]]
     p["flipped_train"] = p["train"].notna() & (p["train"] != p["fuzzy"])
     return p[COLUMNS]
+
+
+def margin_groups(
+    days: pd.DataFrame, missed: ChangeMissed, key: tuple[str, str, str]
+) -> list[dict]:
+    """Counted days of one pattern by margin c - T, with their contribution to both shares.
+
+    Groups: at or below -w, inside the soft edge below T, inside it from T up, at or above
+    +w (minutes; `margin_low` / `margin_high` are None for the open ends). `n_crisp` = days
+    the crisp rule calls missed, `sum_mu` = sum of the fuzzy membership; summed over the
+    groups and divided by the days they give p_crisp and p_miss of `verdicts`. Empty if the
+    pattern has no counted day."""
+    hub, pattern, day_type = key
+    d = days.loc[(days["hub"] == hub) & (days["pattern"] == pattern)
+                 & (days["day_type"] == day_type) & ~days["cancelled"]]  # fmt: skip
+    if d.empty:
+        return []
+    change, required = d["change"].to_numpy("float64"), d["required"].to_numpy("float64")
+    mu = np.asarray(missed(change, required, d["planned"].to_numpy("float64")))
+    crisp = np.asarray(crisp_missed(change, required), dtype="float64")
+    margin, w = change - required, float(missed.width_min)
+    groups = (
+        (None, -w, margin <= -w),
+        (-w, 0.0, (margin > -w) & (margin < 0)),
+        (0.0, w, (margin >= 0) & (margin < w)),
+        (w, None, margin >= w),
+    )
+    return [{"hub": hub, "pattern": pattern, "day_type": day_type, "margin_low": low,
+             "margin_high": high, "n_days": int(sel.sum()), "n_crisp": int(crisp[sel].sum()),
+             "sum_mu": float(mu[sel].sum())} for low, high, sel in groups]  # fmt: skip
 
 
 def _min_days(config: dict) -> int:
@@ -265,7 +298,7 @@ def h21(ctx: Context) -> Result:
         "min_days": s.min_days,
         "membership": {"width_min": s.missed.width_min},
         # decomposition on the same patterns and days (descriptive, not a hypothesis):
-        # official train view (3-minute rule on the feeder) -> crisp change -> fuzzy change
+        # train rule (3-minute rule on the feeder) -> crisp change -> fuzzy change
         "train_vs_fuzzy": _compare(v, "train", "fuzzy"),
         "train_vs_crisp": _compare(v, "train", "crisp"),
         "train_vs_fuzzy_small": _compare(v.loc[v["spare"] <= SMALL_SPARE_MAX], "train", "fuzzy"),
@@ -370,3 +403,11 @@ def cutpoints_table(ctx: Context) -> Table:
         rows.append({"at_risk": at_risk, "risky": risky, "is_default": default,
                      **_sweep_row(v)})  # fmt: skip
     return Table("srq2_cutpoints", rows)
+
+
+@table("srq2_worked_example")
+def worked_example_table(ctx: Context) -> Table:
+    """The worked example of the paper: `margin_groups` of WORKED_EXAMPLE (no rows if the
+    data do not contain the pattern, as in the synthetic fixture)."""
+    s = _study(ctx)
+    return Table("srq2_worked_example", margin_groups(s.days, s.missed, WORKED_EXAMPLE))

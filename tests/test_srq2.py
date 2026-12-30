@@ -116,6 +116,25 @@ def test_h22_groups_by_spare(monkeypatch, tmp_path):
     assert sum(sum(row.values()) for row in h.details["flip_matrix"].values()) == 6
 
 
+def test_margin_groups_add_up_to_the_pattern_row():
+    """The worked example: four groups of c - T whose sums give p_crisp and p_miss."""
+    gaps = [3.0, 5.0, 5.5, 6.0, 6.4, 6.9, 7.0, 9.0, 9.0, 9.0, 9.0]  # T = 6; last one cancelled
+    days = srq2.pattern_days(_annotated([("1", 8.0, 6.0, gaps)], cancelled_last=True))
+    row = srq2.verdicts(days, ChangeMissed(), CONFIG).iloc[0]
+    key = (row["hub"], row["pattern"], row["day_type"])
+    groups = srq2.margin_groups(days, ChangeMissed(), key)
+    assert [(g["margin_low"], g["margin_high"]) for g in groups] == [
+        (None, -1.0), (-1.0, 0.0), (0.0, 1.0), (1.0, None)]  # fmt: skip
+    assert [g["n_days"] for g in groups] == [2, 1, 3, 4]  # exactly -1 and +1 are outside
+    assert [g["n_crisp"] for g in groups] == [2, 1, 0, 0]
+    assert groups[0]["sum_mu"] == 2.0 and groups[3]["sum_mu"] == 0.0
+    n = sum(g["n_days"] for g in groups)
+    assert n == row["n_days"] == 10
+    assert sum(g["n_crisp"] for g in groups) / n == pytest.approx(row["p_crisp"])
+    assert sum(g["sum_mu"] for g in groups) / n == pytest.approx(row["p_miss"])
+    assert srq2.margin_groups(days, ChangeMissed(), ("Olten", "x", "weekday")) == []
+
+
 # ---------------------------------------------------------------------------- fixture
 
 
@@ -139,6 +158,7 @@ def test_h21_h22_and_tables_on_the_fixture(tmp_path):
     assert len(cuts) == 3 and sum(x["is_default"] for x in cuts) == 1
     default = next(x for x in cuts if x["is_default"])
     assert default["flip_rate"] == pytest.approx(r.point)  # argmax = the crisp cut points
+    assert srq2.worked_example_table(ctx).rows == []  # the pattern is not in the fixture
     assert {"train_vs_fuzzy", "train_vs_crisp"} <= set(r.details)
     assert r.details["membership"] == {"width_min": 1.0}
 

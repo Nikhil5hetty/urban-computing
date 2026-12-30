@@ -31,7 +31,8 @@ Invariant I5 (the punctuality share of real arrivals lies in [0.80, 0.99]) fails
 fixture by design, so the hypothesis results are withheld (status `blocked_by_invariant`
 in `build/sample/results/results.json`); this is expected, not an error. The PDF carries a red
 banner. `tests/test_regression_snapshot.py` checks that the sample results equal the
-committed snapshot `tests/fixtures/regression/sample_results.json`.
+committed snapshot `tests/fixtures/regression/sample_results.json`. The app's `--sample` mode
+uses other synthetic data (`app/sample.py`), which enter no result.
 
 ## 3. Real run
 

@@ -10,6 +10,12 @@ tables/h21c_flips.tex
 tables/h21c_spare.tex
 tables/srq2_pairs.tex
 tables/baseline_pincay.tex
+tables/worked_example.tex
+tables/masking_cases.tex
+tables/evidence_groups.tex
+tables/verdict_flips.tex
+tables/hub_spare.tex
+tables/robustness.tex
 figures/h21_buffer_flips.pdf
 # UC-095 slack grace (scripts/export_paper_numbers.py, plot_slack_grace.py)
 tables/slack_grace.tex

@@ -11,6 +11,7 @@ from __future__ import annotations
 import html
 from datetime import date
 
+import pandas as pd
 import streamlit as st
 
 from app import chrome
@@ -83,8 +84,9 @@ def _day(d: date) -> str:
     return f"{d.day} {d:%b %Y}"
 
 
-def page_html(config: dict) -> str:
-    """The whole About page as HTML (hero and cards)."""
+def page_html(config: dict, newest: date | None = None, sample: bool = False) -> str:
+    """The whole About page as HTML (hero and cards). `newest`: the last day in the loaded
+    data; `sample`: the synthetic data are loaded."""
     f = facts(config)
     hubs = (
         ", ".join(f["hubs"][:-1]) + f" and {f['hubs'][-1]}" if len(f["hubs"]) > 1 else f["hubs"][0]
@@ -92,6 +94,11 @@ def page_html(config: dict) -> str:
     half = (
         f" Recent days count more (a day's weight halves every {f['half_life']:g} days)."
         if f["half_life"] else ""
+    )  # fmt: skip
+    newest_day = f" The newest day in the data is {_day(newest)}." if newest else ""
+    synthetic = (
+        "<li><b>The app now runs on synthetic sample data:</b> its stations, trains and delays "
+        "are invented.</li>" if sample else ""
     )  # fmt: skip
     min_days = f" at least {f['min_days']} counted days," if f["min_days"] else ""
     team = "".join(
@@ -134,10 +141,10 @@ def page_html(config: dict) -> str:
         ),
         (
             "Data and limits",
-            "<ul>"
+            f"<ul>{synthetic}"
             f"<li>Measured arrivals of all operators (Ist-Daten, opentransportdata.swiss), "
-            f"{f['weeks']} weeks from {_e(_day(f['start']))} to {_e(_day(f['end']))}; new days are "
-            f"added every night.{_e(half)}</li>"
+            f"{f['weeks']} weeks from {_e(_day(f['start']))} to {_e(_day(f['end']))}."
+            f"{_e(newest_day)}{_e(half)}</li>"
             f"<li>Changes only at {_e(hubs)};{_e(min_days)} rail only.</li>"
             "<li>A train has no time at its first stop in the data, so a trip whose train starts "
             "at your station has no history.</li>"
@@ -159,6 +166,8 @@ def page_html(config: dict) -> str:
 
 
 def render(data) -> None:
-    """Draw the About page. Input: the loaded AppData (its config). Output: none."""
+    """Draw the About page. Input: the loaded AppData (config, days). Output: none."""
     st.markdown(CSS, unsafe_allow_html=True)
-    st.markdown(page_html(data.config), unsafe_allow_html=True)
+    newest = pd.to_datetime(data.arrivals["operating_day"]).max()
+    newest = None if pd.isna(newest) else newest.date()
+    st.markdown(page_html(data.config, newest, data.sample), unsafe_allow_html=True)

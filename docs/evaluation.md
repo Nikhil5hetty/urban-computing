@@ -21,7 +21,22 @@ the data show and how certain the estimate is. Each hypothesis has `status`: `re
 The four tests are reported as exploratory; there is no multiplicity correction.
 Descriptive checks (not hypotheses) are reported next to them: the Wilson-hull interval for
 H1.2, the soft-edge widths ½ and 2 min and other cut points for H2.1, cancelled days counted
-as missed, and the train view (crisp share of late feeder arrivals).
+as missed, and the train rule (crisp share of late feeder arrivals).
+
+Further descriptive tables (`results/tables/`; formulas in docs/methods.md §4.1 and §5.8):
+
+| Table | Question |
+|---|---|
+| `srq1_masking_bound`, `srq1_masking_dropped` | which pairs H1.1 cannot compare, and for how many the network's "most … on time" does not hold |
+| `srq1_masking_punctuality` | official punctuality of the lines and operators with a masking case |
+| `srq2_worked_example` | the paper's worked example, its counted days by margin c − T |
+| `srq2_firmness`, `srq2_firmness_cases` | is the verdict word the same over the 95 % interval of the share of missed days? |
+| `srq2_carryover`, `srq2_carryover_matrix` | do first-half verdicts and shares recur in the second half, per rule? |
+| `srq2_cluster_ci` | H2.1 and H2.2 with a bootstrap over arriving trains |
+
+The three rules compared in SRQ2 are the train rule, the crisp change rule and the fuzzy change
+rule. The step train → crisp change is `train_vs_crisp` in the details of H21. The three-minute
+limit is official; the cut points that turn a share into a word are ours for every rule.
 
 ## 2. Invariants (correctness gates)
 
@@ -41,6 +56,8 @@ exported.
 ## 3. What the paper may claim
 
 - Only estimates from results.json, with their intervals and n; no verdict labels.
+- No claim that fuzziness improves prediction: both change rules carry over equally well.
+- A verdict describes the counted days; most verdicts are not firm on 13 weeks.
 - "Faithful explanations" only if I4 passes.
 - No claims about user understanding beyond the small user survey reported in the paper.
 - The Pincay et al. (2021) configuration is a methodological baseline, not a reproduction of
