@@ -4,14 +4,15 @@
 \section{Background and Related Work}
 \label{sec:background}
 
-This section introduces linguistic summaries and the measures of their quality, and then the work
-on traffic, computing with words, explanations and the reliability of connections that we draw on.
+This section introduces linguistic summaries and the work we draw on.
+Literature was found through the reference lists of the Human-IST papers and through keyword
+searches in OpenAlex.
 Section~\ref{sec:bg-positioning} compares the closest works with ours.
 
 \subsection{Linguistic Summaries}
 \label{sec:bg-ls}
 \citet{yager1982} introduced linguistic summaries as a way to summarise data in words. A
-summary is a quantified sentence of the protoform
+summary is a quantified sentence of the \emph{protoform}, or sentence template,
 ``$Q$ of the $R$ $x$ are $S$''
 \citep{kacprzyk2009}: $Q$ is a fuzzy quantifier (\emph{most}), $S$ a summarizer (\emph{on
 time}) and $R$ an optional restriction (\emph{IR35 arrivals at Olten}).
@@ -24,7 +25,7 @@ one until $c$ and falls to zero at $d$. A crisp rule is the special case with ve
 If the words over one quantity are chosen so that their memberships add up to one at every
 value, they form a \emph{Ruspini partition}, after the fuzzy clustering of
 \citet{ruspini1969}. Every observation then counts exactly once in total, shared between
-neighbouring words, and none is lost or counted twice when it lies on a border.
+neighbouring words.
 
 For observations
 $x_1, \dots, x_n$ the share of the $R$ that are $S$ is the sigma-count
@@ -39,8 +40,8 @@ and falls again with the share; \citet{wilbik2014} propose a dedicated method fo
 summaries with such non-monotonic quantifiers. The product in the numerator is one choice of t-norm, the fuzzy
 ``and'', and is applied record by record \citep[Eq.~(7)]{hudec2018}; for a crisp restriction
 such as a line, every t-norm gives the same share. Mining summaries means evaluating every
-combination of quantifier, summarizer and restriction and keeping those with $v \ge \beta$
-\citep{pincay2021}.
+combination of quantifier, summarizer and restriction and keeping those with $v \ge \beta$,
+a chosen threshold \citep{pincay2021}.
 
 \subsubsection*{A small illustration}
 The following five delays are invented. Let five trains arrive
@@ -55,16 +56,18 @@ $\citednum{0.1} / \citednum{0.35} \approx \citednum{0.29}$. At the threshold
 $\beta = \citednum{0.6}$ the miner keeps ``about half of the arrivals are on time'' and drops
 the sentence with \emph{most}. The three-minute rule counts four of the five trains as
 punctual, a share of \citednum{0.8}, for which \emph{most} would be valid with truth
-$\citednum{0.3} / \citednum{0.35} \approx \citednum{0.86}$. The two disagree because the crisp rule counts the two trains that were two minutes late as fully
+$\citednum{0.3} / \citednum{0.35} \approx \citednum{0.86}$. The crisp rule counts the two trains that were two minutes late as fully
 punctual, the word \emph{on time} only as half.
 
 \subsection{Quality of a Summary}
 \label{sec:bg-quality}
-Validity alone does not say how much of the data a sentence is about. A restricted sentence
-can be fully true and rest on a handful of records. In their overview of the field,
-\citet{boran2016} regard the evaluation of summaries as its most crucial step. Hudec and
-colleagues have proposed two
-measures, one for a single sentence and one for sentences on a map.
+Validity alone does not say how much of the data a sentence is about: a restricted sentence
+can be fully true and rest on a handful of records. \citet{boran2016} call evaluation
+the most crucial step of linguistic summarization. Hudec and colleagues have proposed two
+measures, one for a single sentence and one for sentences on a map. Both ask how much of the
+\emph{whole} data set a sentence covers. One line is only a small part of a network, so
+they mark it down whatever its trains did. We therefore do not select sentences with them; the
+formulas show why.
 
 \subsubsection*{Coverage}
 Let $m_i = 1$ if record $x_i$ belongs to both $R$ and $S$ with a membership above zero, and
@@ -83,56 +86,52 @@ attributed there to \citet{wu2010}:
   \label{eq:coverage}
 \end{equation}
 with the suggested values $r_1 = \citednum{0.02}$ and $r_2 = \citednum{0.15}$
-\citep[p.~1002]{hudec2018}. Coverage measures how relevant a sentence is to the data set as a
-whole.
+\citep[p.~1002]{hudec2018}.
 
 \subsubsection*{Quality of one sentence}
 \citet{hudec2018} merge validity and coverage, following \citet{hudec2017}, into
-$Q_c = t(v, C)$ if $C \ge \citednum{0.5}$ and $Q_c = 0$ otherwise, where $t$ is a nonidempotent
-t-norm such as the product \citep[Eq.~(9), p.~987]{hudec2018}. A sentence with insufficient
-coverage is thus rejected however true it is. For a
-statistical office that publishes a few sentences about a whole population, this is the
-desired behaviour.
+$Q_c = t(v, C)$ if $C \ge \citednum{0.5}$ and $Q_c = 0$ otherwise, where $t$ is a t-norm such as the product, for which two medium values
+give a lower one \citep[Eq.~(9), p.~987]{hudec2018}. This suits a statistical office that
+describes a whole population: a sentence with too little coverage is rejected however true it is.
 
 \subsubsection*{Regional quality}
 \citet{hudec2022} evaluate the same sentence in every region of a map and relate its truth
 $v_j$ in region $j$ to the size of the region, $s_j = N_j / \max_k N_k$, where $N_j$ is the
-number of records \citep[Eq.~(8), p.~327]{hudec2022}. The two are combined by an ordinal sum, in
-which two low values weaken each other, two high values reinforce each other, and a small region
-pulls down a high truth \citep[Eqs.~(12)--(16), pp.~330--331]{hudec2022}. In their example a district with truth
+number of records \citep[Eq.~(8), p.~327]{hudec2022}. The two are combined by an \emph{ordinal sum}, a function with a different
+rule in each part of its range: two low values weaken each other, two high values reinforce each
+other, and a small region pulls down a high truth \citep[Eqs.~(12)--(16), pp.~330--331]{hudec2022}. In their example a district with truth
 \citednum{0.71} but only $21$ records, against $770$ in the largest district, receives a quality of
 \citednum{0.24} \citep[pp.~327, 331]{hudec2022}.
 
 \subsubsection*{Why these measures do not fit a passenger}
-Both measures relate a sentence to the rest of the data. For a passenger's own line this
-fixes the result before any delay is looked at. The records that support a sentence about a
-line are at most the records of that line, so $i_C$ cannot exceed the line's share of all
-arrivals. Since $C$ reaches \citednum{0.5} exactly at
+The records that
+support a sentence about a line are at most the records of that line, so $i_C$ cannot exceed the
+line's share of all arrivals. Since $C$ reaches \citednum{0.5} exactly at
 $i_C = (r_1 + r_2)/2 = \citednum{0.085}$, every line with less than \citednum{8.5\%} of the
 arrivals in the network has $Q_c = 0$, whatever its trains did and however many years of data
 exist. Regional quality marks a line down for
-being small next to the busiest one. This is not a defect of the measures, which answer
+being small next to the busiest one. Both answer
 whether a sentence matters for the whole. A passenger asks whether a sentence about \emph{their}
 trains can be relied on, which depends on the number of independent trains behind it and on how
-much they vary. We therefore keep the validity of Eq.~(\ref{eq:share}), report coverage for
-comparison, and define a separate evidence check in Section~\ref{sec:evidence}. It puts a sampling
-interval on the share behind a sentence. We found no earlier work that does this (keyword
+much they vary. We therefore keep the validity of Eq.~(\ref{eq:share}), report coverage only for
+comparison, and define an evidence check that puts a sampling
+interval on the share behind a sentence (Section~\ref{sec:evidence}). We found no earlier work that does this (keyword
 search in OpenAlex, 30 December 2026). The nearest is by \citet{smits2018}, who estimate
-summaries from the statistics that a database keeps, to avoid scanning all records. What they
-estimate is a value that a full scan would give exactly, not the uncertainty from observing a
-limited number of cases.
+the share from the statistics that a database keeps, and give a sentence more confidence the
+closer the share lies to the middle of the quantifier's range \citep[§V-B]{smits2018}. A full
+scan of the data would remove their uncertainty. Ours comes from observing a limited number of
+trains, and we compute its size.
 
 \subsection{Linguistic Summaries of Traffic}
 \label{sec:bg-traffic}
-Early systems described traffic seen by cameras. \citet{trivino2010} generated descriptions of the
-traffic in a roundabout from video images, and \citet{alvarez2012} described how traffic on roads evolves, to assist traffic managers \citep[as summarised by][\citednum{§2.2},
-p.~170]{pincay2021}.
+Early systems described the traffic in a roundabout from video images \citep{trivino2010}, and
+the evolution of road traffic for traffic managers \citep{alvarez2012} (as summarised by
+\citealp[\citednum{§2.2}, p.~170]{pincay2021}).
 
 \citet{pincay2021} turned to citizens and to databases. They mined summaries of the duration of
 incidents on Swiss highways and of the traffic criticality of zones in Bern, with the quantifiers
 \emph{few}, \emph{about half} and \emph{most}, the threshold $\beta = \citednum{0.6}$ and the
-Simpful library \citep{spolaor2020}, in three stages of design science research: data selection and
-aggregation, summary mining, and visualisation. Restrictions were left out because they ``did not
+Simpful library \citep{spolaor2020}. Restrictions were left out because they ``did not
 add value'' \citep[\citednum{§3.2}, p.~172]{pincay2021}. Finer summaries came from mining parts of
 the data separately: for single highways, with the A12 as the example, and for Bern by part of the
 day, where the valid summaries were ``almost the same for each daypart''
@@ -140,58 +139,58 @@ day, where the valid summaries were ``almost the same for each daypart''
 survey, around \citednum{63\%} of twenty respondents said that the summaries helped them to
 understand the incident map and \citednum{90\%} found them useful for the criticality map
 \citep[\citednum{§4.4}, pp.~174--175]{pincay2021}.
-The study reappears in a book chapter, again without a quality measure
+A later book chapter also uses no quality measure
 \citep[\citednum{§4.2}]{pincay2022}.
 
-We keep the approach of 2021 and its stages, and add three things. First, local sentences are
-compared \emph{systematically} with the network sentence, over all lines, operators and cantons
-and in two halves of the period. For this we bring back the restriction, because for a passenger the
-restriction \emph{is} the question: their line, their station, their time of day. Second, a
+We keep this approach and add three things. First, we compare
+local sentences \emph{systematically} with the network sentence, over all lines, operators and cantons
+and in two halves of the period. This brings back the
+restriction, which for a passenger \emph{is} the question (their line, station and time of day). Second, a
 sentence about a line is checked over the interval of its share. Third, the sentence is not a
 description next to a map but the decision.
 
 Fuzzy methods have been used for public transport before, but mostly for other tasks.
-\citet{artan2026} replace the crisp delay states of a Markov chain by fuzzy ones to predict
-train delays in the Dutch network, because crisp states treat nearby delays on either side of a
-border as quite different, the argument we make for a soft edge; their prediction errors became
-smaller. \citet{brenga2014} use computing with
-words to aggregate questionnaire answers about a bus service for the company. Judging by their
-abstracts, neither addresses a passenger who has to decide on a connection.
+\citet{artan2026} predict train delays in the Dutch network with a Markov chain, a model of
+random steps from one delay state to the next. They make the states fuzzy,
+because crisp ones treat nearby delays on either side of a border as quite different, the
+argument we make for a soft edge; the prediction errors became smaller. \citet{brenga2014} use
+computing with words to aggregate questionnaire answers about a bus service for the company.
 
 \subsection{Computing with Words}
 \label{sec:bg-cww}
-Computing with words treats words as the objects of computation: their meaning is a fuzzy
+Computing with words (CWW) treats words as the objects of computation: their meaning is a fuzzy
 set \citep{zadeh1996}. The Perceptual Computer \citep{mendel2010} structures such a system as
 an \emph{encoder} that turns inputs into fuzzy sets, a \emph{CWW engine} that computes with
 them, and a \emph{decoder} that turns the result back into a word a person can act on. Our
 design follows this structure (Section~\ref{sec:method}).
 
-Which kind of fuzzy set should model a word is debated. In a \emph{type-1} set, the kind used
+In a \emph{type-1} set, the kind used
 so far, every value has one membership degree, as if everybody agreed on the word. In an
-\emph{interval type-2} set the
-degree is itself an interval, so the set can also express that people differ about the word.
+\emph{interval type-2} set the degree is itself an interval, which can express that people differ
+about the word.
 \citet{mendel2007} argues that interval type-2 sets are the scientifically correct model of a
 word, that the operations should stay as simple as possible, and that a system that computes
-with words must be validated by a Turing-like test. We use type-1 sets, whose single
+with words must be validated by people, in what he calls a Turing-like test. We use type-1 sets, whose single
 degree lets one share carry both the verdict and its sentence. Interval type-2 sets would need
 survey data from passengers about each word, which we do not have
 (Section~\ref{sec:limitations}).
 
 At Human-IST, computing with words has been proposed to make interfaces respond to people's
-perceptions rather than to rigid categories \citep{colombo2024}, and
+perceptions \citep{colombo2024}, and
 \citet{spycher2026} have examined the limits of crisp categories in open government data. The
-three-minute rule is such a crisp category: a delay just below
-the limit and one just above it fall into opposite classes, although a passenger would
-hardly notice the difference.
+three-minute rule is such a category: delays just below and just above
+the limit fall into opposite classes, although a passenger would hardly notice.
 
 \subsection{Linguistic Summaries as Explanations}
 \label{sec:bg-xai}
-Linguistic summaries have also been used as explanations. PLENARY trains a neural classifier,
-derives explanations of its outputs with the SHAP method, and expresses these as fuzzy
-linguistic summaries \citep{plenary2022}. \citet{wrede2023} set out a roadmap for making
+Linguistic summaries have also been used as explanations. PLENARY \citep{plenary2022} trains a
+neural network that assigns records to classes, scores with the SHAP method how much each input
+contributed to an output, and puts these scores into fuzzy linguistic summaries such as ``Among
+records that contribute against predicting depression class, most of them have spectral centroid
+feature at high level'' \citep[slides 21, 45]{kaczmarek2022}. They describe the model as a
+whole; sentences about single cases are future work. \citet{wrede2023} set out a roadmap for making
 linguistic summaries a proper tool of explainable artificial intelligence. They stress that explanations must
-be tested with users, because people can believe they have understood an explanation when they
-have not.
+be tested with users, because people can wrongly believe they have understood one.
 
 An explanation can be judged by two properties that \citet{jacovi2020} ask to keep apart. It is
 \emph{plausible} if it convinces people, and \emph{faithful} if it accurately represents the
@@ -201,11 +200,9 @@ interpretable by themselves should be used for high-stakes decisions, since they
 own explanations.
 
 A summary that explains a separate model, as in PLENARY, can be well formed and still not match
-the model. In our assistant the summary
-\emph{is} the model: the verdict is decoded from the same share that the explanation sentence
-states. This settles faithfulness by construction, in the narrow
-sense that the sentence reports the quantity that decided. It does not settle plausibility or
-understanding, which need people.
+the model. In our assistant the summary \emph{is} the model: verdict and sentence come from the
+same share. This settles faithfulness, in the narrow sense that the sentence reports the quantity
+that decided, but not plausibility or understanding, which need people.
 
 \subsection{Reliability for the Passenger}
 \label{sec:bg-passenger}
@@ -216,47 +213,45 @@ industry standard. Overall satisfaction fell by \citednum{1.5} percentage points
 of lateness, and by three points among commuters \citep{transportfocus2015}. Lateness thus
 matters gradually, which a single limit cannot express.
 
-A change adds a risk of its own. In a stated-preference survey among Dutch rail passengers, one change between trains
+A change adds a risk of its own. In a survey with hypothetical choices among Dutch rail passengers, one change
 weighed as much as $23$ minutes of travel time in the reference case, more than twice the value
 the railway had assumed \citep{dekeizer2015}. In a review of railway timetabling,
 \citet{parbo2016} find that passengers' delays are often much larger than the train delays that
 cause them, and that train punctuality alone gives an unfair picture of the service.
 
 \subsubsection*{What official statistics report}
-The Swiss definition is crisp: a trip is punctual if it arrives less than three minutes after
+By the crisp Swiss definition, a trip is punctual if it arrives less than three minutes after
 the scheduled time \citep[§1, p.~3]{bav2026}. The national operator applies the same limit and
 publishes the share of punctual trains by month, for the network and for four regions
 \citep{sbb2026}. It also publishes a \emph{connection punctuality}: the share of guaranteed
 connections for which the intended interchange time was provided, \citednum{98.6\%} in 2025.
-Official statistics therefore do look at connections, but as an average with
-a yes-or-no rule. A passenger cannot see their own pair of trains in it. No official body turns such shares into a verdict on a connection.
+This is an average with a yes-or-no rule, in which passengers cannot see their own pair of
+trains. No official body turns such shares into a verdict on a connection.
 
 \subsubsection*{What journey planners report}
-Planners usually return itineraries as scheduled, without information on
-the reliability to be expected \citep[§1]{stratilsauer2025}. Research has proposed to add it.
+Planners usually return itineraries as scheduled, without the reliability to be expected \citep[§1]{stratilsauer2025}. 
 \citet{keyhani2012} compute, from delay distributions of the trains in a connection, a
 reliability rating in per cent and validate it against real delays in Germany.
 \citet{stratilsauer2025} combine a model of transfers with a model of arrival delays, trained on
-four Swedish stations, and report accurate reliability for nine out of ten tested journeys; they
-name journey planners as an application. Both works cover journeys
+four Swedish stations, and report accurate reliability for nine out of ten tested journeys. Both works cover journeys
 with several changes, which we do not, and end with a probability or a
-distribution, which the latter authors call difficult to communicate to
-travellers \citep[§2]{stratilsauer2025}. Our work starts at this point: the statistics are
+distribution, which the latter call difficult to communicate to
+travellers \citep[§2]{stratilsauer2025}. Our work starts here: the statistics are
 simpler, one change judged on past days, and the effort goes into the word and the reason.
 
 \subsection{Positioning}
 \label{sec:bg-positioning}
 Work on linguistic summaries (Table~\ref{tab:positioning})
-offers sentences with a degree of truth, but describes data sets, parts of them or regions. Work on connection reliability answers the passenger's question, but with numbers.
-Work on summaries as explanations gives reasons, but for a separate model. We combine the
-three: a sentence with a degree of truth, about the passenger's own trains, that is itself the
-decision.
+offers sentences with a degree of truth, but about data sets or regions. Work on connection
+reliability answers the passenger's question, but with numbers. Work on summaries as explanations
+gives reasons, but for a separate model. We combine the three: a sentence with a degree of truth,
+about the passenger's own trains, that is itself the decision.
 
 \begin{table*}[t]
   \caption{Closest related works and this paper. \emph{Own case}: whether results are
   restricted to one user's line, region or connection. \emph{Quality or evidence}: what is
-  required beyond, or instead of, the validity $v$ of a sentence. ``Not stated'': not stated in
-  the abstract, the only part of that source we read.}
+  required beyond, or instead of, the validity $v$ of a sentence. For PLENARY we read the
+abstract and the first author's slides \citep{kaczmarek2022}, which show the paper's main tables, but not the full text.}
   \label{tab:positioning}
   \footnotesize
   \setlength{\tabcolsep}{4pt}
@@ -271,9 +266,11 @@ decision.
       coverage and $Q_c$, relative to all records & published statement & worked examples \\
     \citet{hudec2022} & sentences on maps, health data by district & one value per district &
       regional quality, relative to the largest district & label on a map & worked examples \\
-    \citet{plenary2022} & speech signals of patients with bipolar disorder; mental health survey &
-      not stated & not stated & explains the output of a separate neural model &
-      experiments on both data sets \\
+    \citet{plenary2022} & speech signals of four patients with bipolar disorder; mental health survey &
+      none, sentences about the model as a whole &
+      $v > \citednum{0.1}$ and share of $R$ above \citednum{0.05}; usefulness rated by an expert &
+      explains the output of a separate neural model &
+      experiments on both data sets; expert questionnaire \\
     \citet{keyhani2012} & German train connections & one connection &
       delay distributions & none, rating in per cent & predictions against real delays \\
     \citet{stratilsauer2025} & Swedish train journeys with transfers & one journey &

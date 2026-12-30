@@ -4,7 +4,8 @@
 
 We built a journey-planner feature that tells passengers how reliable their connection has been on past days,
 and why, from fuzzy linguistic summaries of open Swiss train data. Table~\ref{tab:objectives} compares the objectives of
-Section~\ref{sec:objectives} with what was achieved.
+Section~\ref{sec:objectives} with what was achieved. For the main question this means: such an answer
+can be built and checked, but whether passengers understand it is still open.
 
 \begin{table}[t]
   \caption{Objectives of Section~\ref{sec:objectives} and outcome. Shares are of valid
@@ -24,9 +25,8 @@ Section~\ref{sec:objectives} with what was achieved.
       verifier on \cnt{\IfourPatternsChecked} change patterns; only ten counted days
       required, \FirmPct{} of the verdicts firm \\
     4. Difference to the crisp rules & Change instead of train: \TrainCrispFlipPct{} of the
-      verdicts; soft edge: a further \HtwoonePointPct, mostly on tight changes \\
-    5. Working prototype & Built as a journey planner on the study's own code; understanding
-      by passengers not yet tested \\
+      verdicts; soft edge: \HtwoonePointPct, mostly on tight changes \\
+    5. Working prototype & Built as a journey planner on the study's own code \\
     \bottomrule
   \end{tabular}
 \end{table}
@@ -34,7 +34,8 @@ Section~\ref{sec:objectives} with what was achieved.
 Three findings stand out. First, what a sentence is about matters more than how soft its words
 are: judging the change instead of the train altered far more verdicts than the soft edge
 did, and it also described later weeks better, while the fuzzy and the crisp change rule did so
-equally well. The gain of the fuzzy model lies in the explanation, not in the prediction. Second,
+equally well. The fuzzy model does not improve the prediction; whether it improves the
+explanation must be tested with passengers. Second,
 sentences about a line are mostly well backed by their data, but those with \emph{about half} often
 are not. Third, \CarrySamePct{} of the verdicts recur in the second half of the
 period, but thirteen weeks are too short to prove most of them: only \FirmPct{} keep their word over

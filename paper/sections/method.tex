@@ -5,9 +5,8 @@
 
 \subsection{Research Approach}
 \label{sec:approach}
-We followed design science research \citep{hevner2004}: the artifact, a journey-planner
-feature, is built to address the problem of Section~\ref{sec:intro} and is then evaluated
-analytically (invariants I1--I6 and the tests), experimentally (the four hypotheses on
+We followed design science research \citep{hevner2004}: we built an artifact, the journey-planner
+feature, and evaluated it analytically (invariants I1--I6 and the tests), experimentally (the four hypotheses on
 measured data) and descriptively (the train rule, the checks of
 Sections~\ref{sec:res-firm} and~\ref{sec:res-carry}, and a small feedback round).
 Its development follows the three stages of \citet{pincay2021}, data selection and
@@ -15,7 +14,7 @@ aggregation, linguistic summaries mining, and visualisation of results, with one
 for the decision (Figure~\ref{fig:stages}). The design is structured after the Perceptual
 Computer \citep{mendel2010}: the term sets play the encoder, the truth computation the CWW
 engine, and the verdict with its reason the decoder. Unlike there, our words are type-1 sets
-chosen by us, not elicited from users, and the decoder picks the word of highest membership.
+chosen by us, not by users, and the decoder picks the word of highest membership.
 
 \begin{figure}[t]
   \centering
@@ -44,10 +43,30 @@ chosen by us, not elicited from users, and the decoder picks the word of highest
   \label{fig:stages}
 \end{figure}
 
-The study reached its present form in four design cycles (Table~\ref{tab:cycles}). The changes
-were made after earlier results had been seen. We therefore treat all four hypotheses as
+The study reached its present form in four design cycles (Table~\ref{tab:cycles}, with the
+sections that explain each rule). The changes were made after earlier results had been seen, so we treat the four hypotheses as
 exploratory and report estimates (Section~\ref{sec:hypotheses}). The earlier versions and their
-results are kept in the repository under the git tag \texttt{archive/before-cleanup}.
+results are kept in the repository (git tag \texttt{archive/before-cleanup}).
+Table~\ref{tab:symbols} lists the symbols used below.
+
+\begin{table}[t]
+  \caption{Symbols. All times are in minutes.}
+  \label{tab:symbols}
+  \small
+  \begin{tabular}{@{}ll@{}}
+    \toprule
+    $Q$, $R$, $S$ & quantifier, restriction and summarizer of a sentence \\
+    $\mu$ & membership: how far a word applies, from 0 to 1 \\
+    $p$, $\hat p$ & share, such as arrivals on time, and its estimate \\
+    $v$, $\beta$ & truth of a sentence, and the least truth we accept \\
+    $n_g$, $s_g$ & arrivals of train run $g$, and their summed memberships \\
+    $P$, $c$ & planned and actual change time \\
+    $T$, $w$ & official minimum transfer time, and its soft edge \\
+    $p_{\text{miss}}$ & share of days on which the change was missed \\
+    $C$, $t$, $p$-value & coverage, Student quantile, result of a test \\
+    \bottomrule
+  \end{tabular}
+\end{table}
 
 \begin{table}[t]
   \caption{The four design cycles: what did not work in each and what we changed.}
@@ -57,17 +76,16 @@ results are kept in the repository under the git tag \texttt{archive/before-clea
     \toprule
     Cycle & What did not work & What we changed \\
     \midrule
-    1. First plan & Sentences were judged by how much of the network's data they cover, so all
-      about one line failed. A change was assumed to take two minutes; the timetable asks for
+    1. First plan & Sentences were judged by how much of the network's data they cover, so every line sentence failed. A change was assumed to take two minutes; the timetable asks for
       five to seven. & Judged by how uncertain a sentence is. Transfer times from the
-      timetable. \\
+      timetable (Section~\ref{sec:changes}). \\
     \addlinespace
     2. Evidence & The measure of uncertainty depended on the number of trains, not on how much
-      they differ. & It uses the differences observed between trains. \\
+      they differ. & It uses the differences observed between trains (Section~\ref{sec:evidence}). \\
     \addlinespace
     3. Comparison & The crisp rule judged the train, the fuzzy rule the change, so
       two causes were mixed. The soft edge favoured one direction. & Both judge the same change
-      against the same minimum. The edge is symmetric. \\
+      against the same minimum. The edge is symmetric (Section~\ref{sec:decision}). \\
     \addlinespace
     4. Scope & The data covered one month, October. & Thirteen weeks, and only the two
       sub-questions. \\
@@ -78,26 +96,25 @@ results are kept in the repository under the git tag \texttt{archive/before-clea
 \subsection{Data Selection and Aggregation}
 \label{sec:data}
 The data are the measured arrival and departure times of Swiss public transport
-(Ist-Daten, version~2), published daily on opentransportdata.swiss for open use with the source
+(\emph{Ist-Daten}, German for ``actual data'', version~2), published daily on opentransportdata.swiss for open use with the source
 named \citep{istdaten2026}. We use \StudyDays{} consecutive operating days, \StudyPeriod, all on the 2026
 timetable, split into two halves for stability checks. Each record describes one run at one
-stop. We use the run, its operator, product and line, the stop, the
+stop. We use the run, its operator, \emph{product} (the means of transport, here always train) and line, the stop, the
 planned times (to the minute), the actual ones (to the second) with their
 status, and the flags for additional, cancelled and non-stopping runs. The \emph{arrival
 delay} is the actual minus the planned arrival in minutes, negative if the train is early.
-The canton of a stop comes from the official list of service points \citep{servicepoints2026}.
+The canton of a stop comes from the official stop list (\emph{service points}) \citep{servicepoints2026}.
 
 Table~\ref{tab:filters} shows how many records remain after each cleaning rule. We keep
 trains only, since the question concerns a change between two trains. Additional runs are
 dropped because they are not in the timetable a passenger plans with, and runs that pass a
 stop without halting because nobody can alight. A record without a planned arrival, such as
 the first stop of a run, has no arrival delay. The most consequential rule concerns the
-status: a time counts only if it is marked as measured (\emph{REAL}). Where no measurement
+status: a time counts only if the source marks it as measured, with the status \emph{REAL}. Where no measurement
 exists, the source publishes the last estimate or forecast instead. Cancelled trains have no delay and are
 left out of the
 delay sentences. Arrivals and changes that touch the repeated hour of the clock
-change on 25 October are excluded, and for the summaries also stops outside Switzerland. The raw files are never
-modified, and their checksums are verified before every analysis.
+change on 25 October are excluded, and for the summaries also stops outside Switzerland.
 
 \input{tables/data_filters}
 
@@ -113,19 +130,19 @@ arrived. A pair says that a change was
 possible, not that anybody made it, since the data contain no passengers.
 
 \subsubsection*{Official minimum transfer time}
-A pair is a connection only if the timetable allows enough time for it. The official timetable in
-the HRDF format \citep{hrdf2026} states the \emph{minimum transfer time} $T$ on four levels, and the
-first level with a rule for the case sets $T$:
+A pair is a connection only if the timetable allows enough time for it. The official timetable,
+published in the data format HRDF \citep{hrdf2026}, states the \emph{minimum transfer time} $T$ on four levels. The
+first level with a rule sets $T$:
 \begin{enumerate}
   \item the \emph{pair of trains}, if the rule is valid on the day;
-  \item the \emph{two lines} at the station, where the most specific rule wins;
+  \item the \emph{two lines} at the station (the most specific rule wins);
   \item the \emph{two operators};
-  \item the \emph{station}: 7 minutes at Zürich HB, 6 at Bern and 5 at Olten.
+  \item the \emph{station}: Zürich HB 7, Bern 6, Olten 5 minutes.
 \end{enumerate}
 A run that cannot be found in the timetable by its Swiss journey identifier, day and planned time
 falls back to a level that does not need this match. Pairs marked with the code 999, which the format documents do not define,
 are read as not offered. We keep the \emph{offered}
-pairs, those with $T \le P \le 15$ minutes. A journey planner would not propose the others.
+pairs, those with $T \le P \le 15$ minutes, as a planner would.
 
 \subsubsection*{Change patterns and counted days}
 A passenger who asks about a connection asks about the same two trains on earlier days. A
@@ -183,7 +200,7 @@ fixed in one configuration file that the study and the prototype share.
 \begin{figure*}[t]
   \centering
   \includegraphics[width=\textwidth]{figures/report_termsets.pdf}
-  \caption{Term sets (config/vocabulary.yaml). (a) Arrival-delay words; dotted: the
+  \caption{The words as curves. (a) Arrival-delay words; dotted: the
   official three-minute rule. (b) \emph{Missed} for one change over $c - T$: the fuzzy change
   rule with a soft edge of one minute (solid) and the crisp change rule (dashed), which is its cut
   at one half. (c) Quantifiers; dashed: the validity threshold $\beta$. (d) Verdict words over
@@ -192,24 +209,25 @@ fixed in one configuration file that the study and the prototype share.
 \end{figure*}
 
 \emph{Arrival delay.} The four words form a Ruspini partition, so every arrival
-counts exactly once in total.
+counts exactly once.
 \emph{On time} reaches zero exactly at the three-minute rule, so the fuzzy word and the
 official rule agree on what is certainly not punctual. Below three minutes they differ on
 purpose: a train two minutes late is punctual by the rule, but only half \emph{on time} and
-half \emph{slightly late}. The breakpoints beyond three minutes have no external source.
+half \emph{slightly late}. The breakpoints above three minutes are our own.
 
 \emph{Quantifiers.} The words are those of
 \citet{pincay2021}, who give their curves only as a figure. Our breakpoints differ from what we read there. With
-the threshold $\beta = \citednum{0.6}$ introduced below, a sentence with \emph{few} is valid up to a share of
-\citednum{0.20} with our curves and up to \citednum{0.28} with theirs, and \emph{about half}
-between \citednum{0.39} and \citednum{0.61} instead of \citednum{0.32} and \citednum{0.68}.
-\emph{Most} begins at almost the same share, \citednum{0.71} against \citednum{0.72}. We kept
-the narrower curves, which are the more cautious for \emph{few} and \emph{about half}.
+the threshold $\beta = \citednum{0.6}$ introduced below, \emph{few} is valid up to a share of
+\citednum{0.20} (theirs: \citednum{0.28}), \emph{about half} from \citednum{0.39} to \citednum{0.61}
+(\citednum{0.32} to \citednum{0.68}) and \emph{most} from \citednum{0.71} (\citednum{0.72}).
+Our curves are narrower and thus more cautious for the first two.
 
 \emph{Verdict words.} At most one missed day in twenty is fully \emph{safe}, three in ten or more
 fully \emph{risky}. Neighbouring words cross at membership one half, at \citednum{0.075} and
 \citednum{0.25}. These crossovers serve as the cut points of the two crisp rules, so that all
-rules translate a share into a word at the same places.
+rules translate a share into a word at the same places. The answer sentence says
+\emph{sometimes} for \emph{at risk} and \emph{often} for \emph{risky}, so \emph{often} is used from about one day in four.
+We set it this low because a missed change is costly. This wording is our choice and was not tested.
 
 \subsection{Linguistic Summaries Mining}
 \label{sec:mining}
@@ -217,8 +235,8 @@ A \emph{segment} is the set of arrivals a group of sentences is about. For each 
 miner evaluates every combination of a delay word, a quantifier and a restriction with
 Eq.~(\ref{eq:share}) and keeps the sentences with $v \ge \beta$, with
 $\beta = \citednum{0.6}$ as in \citet{pincay2021}. The restrictions are crisp: a train
-belongs to a line or it does not. The share of Eq.~(\ref{eq:share}) is then simply the
-mean membership in $S$ over the arrivals in $R$, whichever t-norm is used.
+belongs to a line or it does not. The share of Eq.~(\ref{eq:share}) is then the
+mean membership in $S$ over the arrivals in $R$.
 
 Two segmentations are used. For H1.1 the segment is the whole network in one study half, with
 the restrictions operator, product, line, canton, time band (six per day) and day group
@@ -230,19 +248,19 @@ and label, because a label such as S1 is used by several networks. The line rest
 alone and therefore pools such networks.
 
 With our curves at most one quantifier is valid for a given share, because the valid ranges
-do not overlap. Let $Q^{*}_h(R, S)$ be that quantifier for delay word $S$ and restriction $R$ in half
-$h$, if there is one, and $Q^{*}_h(S)$ the one of the unrestricted network sentence. A
-network sentence \emph{masks} the restriction $R$, an operator, a canton or a line, if
+do not overlap. A network sentence \emph{masks} an operator, a canton or a line if a different
+quantifier is valid there than for the network, in both halves of the period. For example, \emph{most}
+arrivals in the network are on time, but only \emph{about half} of those of the R36. Formally, let
+$Q^{*}_h(R, S)$ be the valid quantifier for delay word $S$ and restriction $R$ in half $h$, and
+$Q^{*}_h(S)$ that of the network. The network sentence masks $R$ if
 \begin{equation}
-  Q^{*}_h(R, S) \neq Q^{*}_h(S) \quad \text{in both halves } h,
+  Q^{*}_h(R, S) \neq Q^{*}_h(S) \quad \text{in both halves } h.
   \label{eq:masking}
 \end{equation}
-provided that all four quantifiers exist. For example, the network sentence says that \emph{most}
-arrivals are on time, while for the R36 it is \emph{about half} in both halves, so the network
-sentence masks the R36. H1.1 counts the masking cases among all pairs
-$(R, S)$ with this property. Requiring both halves removes differences seen in only one part of the period. Between the valid ranges, for shares of about \citednum{0.20} to \citednum{0.39}
+We compare only pairs $(R, S)$ with a valid quantifier in all four cases, for the network and for
+$R$ in each half, and H1.1 counts the masking cases among them. Requiring both halves removes differences seen in only one part of the period. Between the valid ranges, for shares of about \citednum{0.20} to \citednum{0.39}
 and \citednum{0.61} to \citednum{0.71}, no quantifier is valid; the prototype then states the
-measured share instead of a word. H1.1 cannot compare such lines, so its count is a lower bound.
+measured share instead of a word. H1.1 cannot compare such lines, so it gives a lower bound.
 
 \subsection{Is a Sentence Backed by Its Data?}
 \label{sec:evidence}
@@ -254,13 +272,13 @@ An example with invented numbers: on two lines half of the trains are fully on t
 not at all, so ``about half of the arrivals are on time'' is valid for both. With $100$ independent
 trains the \citednum{95\%} interval of the share runs from \citednum{0.40} to \citednum{0.60}, inside the valid
 range of \emph{about half} (\citednum{0.39} to \citednum{0.61}), and the sentence is kept. With
-$20$ trains it runs from \citednum{0.26} to \citednum{0.74} and leaves this range on both sides, so
-the sentence is dropped.
+$20$ trains it runs from \citednum{0.26} to \citednum{0.74} and leaves this range, so
+it is dropped.
 
 \subsubsection*{Interval of the share}
 Let $\mu_i = \mu_S(x_i)$ be the memberships of the $n$ arrivals of a sentence. One train
 arrives at many stops of its line and carries its delay from stop to stop, so its arrivals
-are not independent. We group the arrivals by \emph{train run}, one journey on one operating
+are not independent, and an interval that ignored this could be too narrow. We group the arrivals by \emph{train run}, one journey on one operating
 day. Run $g = 1, \dots, G$ contributes $n_g$ arrivals with the sum
 $s_g = \sum_{i \in g} \mu_i$, and the share is a ratio of two sums over runs,
 \begin{equation}
@@ -293,7 +311,7 @@ sentence fails. If all runs have the same mean, in practice $\hat p = 0$ or $\ha
 standard error is zero, and even two punctual trains would seem to prove the sentence. We then use
 the exact interval of \citet{clopper1934} with the $n$ arrivals as trials, whose upper bound for
 $\hat p = 0$ is $1 - (\alpha/2)^{1/n}$ with $\alpha = \citednum{0.05}$. A sentence with \emph{few} then needs at
-least 17 arrivals. This counts arrivals and not runs, so it is lenient.
+least 17 arrivals. This is lenient: it counts arrivals, not runs.
 
 \subsubsection*{The check}
 A sentence \emph{holds} if it is valid over the whole interval, that is, if
@@ -311,30 +329,27 @@ part of the verdict on a change, which requires only ten counted days. Section~\
 computes the same interval for the verdicts afterwards, with days in place of runs.
 
 \subsubsection*{Alternatives}
-A more cautious variant takes the hull of the CR1 interval and the interval of
-\citet{wilson1927} that treats each run as one trial. Wilson's interval assumes the largest
+To see how much depends on our interval, we repeat the check with a more cautious one,
+the \emph{hull}: the smallest interval that contains both ours and that of
+\citet{wilson1927} with each run as one yes-or-no trial. Wilson's interval assumes the largest
 variance possible at a given mean, so the hull partly measures how many runs there are instead of
-how much they differ. We report it only as a comparison. Hudec's coverage, Eq.~(\ref{eq:coverage}), is not
-the rule because over the network it depends on the size of a line (Section~\ref{sec:bg-quality}).
-Measured within the line, only \HonetwoCoverageOkPct{} of the valid sentences reach its threshold,
-since a true sentence such as ``few arrivals in the evening are very late'' has few supporting
-records by its meaning.
+how much they differ, and it serves only as a comparison. Hudec's coverage, Eq.~(\ref{eq:coverage}),
+is not our rule because over the network it depends on the size of a line (Section~\ref{sec:bg-quality}).
+Section~\ref{sec:relation} compares the two criteria.
 
 \subsection{Decision for One Change}
 \label{sec:decision}
-\emph{Missed} means less time than the official minimum, $c < T$; it does not say that a passenger
-was left behind, which the data cannot show. Table~\ref{tab:rules} lists the three rules we
-compare. The \emph{train rule} looks only at the arriving train. The \emph{crisp change rule} counts
-a day as missed if $c < T$. The \emph{fuzzy change rule}, on which the prototype's verdict rests, is
-the same rule with a soft edge of one minute on either side of $T$ (Figure~\ref{fig:termsets}b):
+\emph{Missed} means less time than the official minimum, $c < T$, not that a passenger was left behind. Table~\ref{tab:rules} lists the three rules we
+compare. The \emph{fuzzy change rule}, on which the prototype's verdict rests, is
+the \emph{crisp change rule} with a soft edge of one minute on either side of $T$ (Figure~\ref{fig:termsets}b):
 \begin{equation}
   \mu_{\text{missed}}(c) = \min\!\Big(1, \max\!\Big(0, \tfrac{T + w - c}{2w}\Big)\Big),
   \quad w = 1~\text{min},
   \label{eq:missed}
 \end{equation}
-so a day one minute or more short of $T$ is missed, a day one minute or more above it is not,
-and a day exactly at $T$ is half missed. The crisp rule is the strong cut of this
-word at one half, so the two change rules disagree only within one
+so a day a minute or more short of $T$ is missed, a day a minute or more above it is not,
+and a day exactly at $T$ is half missed. The crisp rule calls a day missed
+exactly when this membership exceeds one half, so the change rules disagree only within a
 minute of $T$.
 
 \begin{table}[t]
@@ -344,7 +359,7 @@ minute of $T$.
   minimum transfer time.}
   \label{tab:rules}
   \small
-  \begin{tabular}{@{}>{\raggedright\arraybackslash}p{14mm}>{\raggedright\arraybackslash}p{15mm}>{\raggedright\arraybackslash}p{25mm}>{\raggedright\arraybackslash}p{21mm}@{}}
+  \begin{tabular}{@{}>{\raggedright\arraybackslash}p{14mm}>{\raggedright\arraybackslash}p{15mm}>{\raggedright\arraybackslash}p{24mm}>{\raggedright\arraybackslash}p{21mm}@{}}
     \toprule
     Rule & Judges & How a day counts & Limit set by \\
     \midrule
@@ -376,24 +391,14 @@ Eq.~(\ref{eq:share}) over its $n$ counted days,
 where $p_{\text{crisp}}(\theta)$ is the share of days with $c < \theta$, written here for a
 pattern with the same $T$ on all days. The second form follows by exchanging sum and integral: the
 fuzzy share is the crisp share averaged over all minima within one minute of the official
-one. A day that falls a few seconds above or below $T$ therefore changes it only slightly.
+one. A few seconds above or below $T$ thus change it only slightly.
 
 The verdict is the word of Figure~\ref{fig:termsets}d with the highest membership at
-$p_{\text{miss}}$. \emph{Safe}, \emph{at risk} and \emph{risky} are thus words over the same kind of
-sigma-count as \emph{few} and \emph{most}, and they play the role of the quantifier $Q$ in ``$Q$ of
-the days were missed''. At a crossover the more cautious word is chosen, since
+$p_{\text{miss}}$. The verdict words thus play the role of the quantifier $Q$ in ``$Q$ of the days were missed''. At a crossover the more cautious word is chosen, since
 we consider an unexpected missed change worse than an unneeded warning. The
-verdict words cross exactly at the cut points, so a difference between the crisp and the fuzzy
-verdict can come only from the soft edge of \emph{missed}, which is what H2.1 is meant to
-isolate.
-
-Comparing the three rules on the same days separates two steps: from the train rule to the crisp
-change rule, which changes what is judged, and from the crisp to the fuzzy change rule, which
-softens the limit.
-
-The answer sentence is computed from the same $p_{\text{miss}}$ as the verdict, so the two
-cannot disagree; Section~\ref{sec:verification} describes the sentence and the verifier that
-recomputes it.
+verdict words cross exactly at the cut points, so the crisp and the fuzzy verdict can differ only
+through the soft edge, which H2.1 isolates. The answer sentence is read off the same $p_{\text{miss}}$, so it cannot disagree with the
+verdict (Section~\ref{sec:verification}).
 
 \subsection{Worked Example}
 \label{sec:worked}
@@ -413,9 +418,8 @@ fuzzy share is the larger one: the sum of the memberships divided by the \Worked
 gives $p_{\text{miss}} = \WorkedFuzzyShare$.
 
 \emph{From the share to the verdict and the sentence.} The verdict word with the highest
-membership at this share is \emph{\WorkedFuzzyWord}. The passenger reads the verdict together
-with its reason, ``At Olten you often have too little time to change'', where \emph{often} is
-the wording for \emph{risky}.
+membership at this share is \emph{\WorkedFuzzyWord}. The
+reason reads ``At Olten you often have too little time to change''.
 
 \emph{The two crisp rules.} The crisp change rule counts the \WorkedCrispDays{} days with
 $c < T$, a share of \WorkedCrispShare, and gives \emph{\WorkedCrispWord}.
@@ -466,10 +470,9 @@ large the contrast is.
 \emph{H1.2} pools the sentences of both halves. Sentences about the
 same line contain the same trains, so the interval comes
 from a percentile bootstrap \citep{efron1979} that resamples whole lines, not sentences: \num{2000} times we
-draw \HonetwoNLines{} lines with replacement and recompute the share from all their sentences.
+draw \HonetwoNLines{} lines with replacement and recompute it.
 
-\emph{H2.1} is a proportion of patterns with a Wilson interval, which stays within
-$[0, 1]$. \emph{H2.2} compares two such proportions
+\emph{H2.1} is a proportion of patterns with a Wilson interval. \emph{H2.2} compares two such proportions
 by Fisher's exact test. The spare of a pattern uses its most frequent $T$; patterns with two
 minutes belong to neither group. Both statistics treat the patterns as independent. They are not, since one arriving train
 belongs to several patterns and one disrupted day affects many. The intervals of SRQ2 are
@@ -479,5 +482,4 @@ and whether they carry over (Sections~\ref{sec:res-firm} and~\ref{sec:res-carry}
 the main results and is descriptive.
 
 No result is reported unless six gates (I1--I6, Table~\ref{tab:invariants}) pass. They check the
-truth computation, the raw files, the agreement of the prototype with the study, and that every
-result in this paper is generated from the results of one run.
+truth computation, the raw files, the agreement of the prototype with the study, and that every computed result in this paper comes from one run.

@@ -5,26 +5,20 @@
 \subsection{Answers to the Research Questions}
 \label{sec:answers}
 The main question asks whether fuzzy linguistic summaries can tell passengers, in their
-journey planner, whether their connection is reliable, and explain why. The prototype shows that they can state it: a verdict and a sentence are computed
-from open data for a concrete connection, and they come from one share and so cannot contradict
-each other. Whether passengers
-understand and trust such sentences is a separate question that our small feedback round
-only begins to address. The answer describes past days. Whether it also
-helps for a coming one depends on how well the past carries over, which we checked between the two
-halves of the period.
+journey planner, whether their connection is reliable, and explain why. Our answer covers one half of
+it. We show that such an answer can be built from open data for a concrete connection, and that its
+verdict and its reason can be checked. We do not show that passengers understand and trust it; our small
+feedback round only begins to address this.
 
 \emph{SRQ1: the answer must be about my trip.} A network-wide sentence is true on average
 and can still be wrong for a line. This happened rarely, in \HoneoneValue{} of
 \cnt{\HoneoneNCompared} comparisons, which describe only five services, one regional line and
-four international or night services (H1.1). This count is a lower bound: a further
-\MaskDroppedPairs{} pairs could not be compared, because no word was valid for them in one of the
-halves. For \emph{on time} alone, \MaskOntimeFail{} of \MaskOntimePairs{} lines, operators and
-cantons (\MaskOntimeFailPct) lie below the range of \emph{most} in both halves, so the network
-sentence does not hold for them, whether or not another word does.
-For the large majority the network sentence is a fair
-description. For the others it is
-misleading, and nothing in it tells passengers that they are concerned. The only way to know is to mine the sentence for the passenger's own line,
-which costs little once the data are prepared. The sentences mined per line are mostly well
+four international or night services (H1.1). The count is a lower bound: the sentence ``most arrivals are
+on time'' alone fails in both halves for \MaskOntimeFail{} of \MaskOntimePairs{} lines, operators and
+cantons (\MaskOntimeFailPct), whether or not another word fits. For the large majority the network
+sentence is a fair description. For the others it is
+misleading, and nothing in it tells passengers that they are concerned. The only way to know is to mine
+the sentence for the passenger's own line, which costs little once the data are prepared. The sentences mined per line are mostly well
 backed by their data (H1.2), so local sentences need not be less trustworthy than
 network-wide ones, provided that each is checked before it is shown.
 
@@ -37,29 +31,37 @@ counts as late. This follows largely from the definitions; what the data add is 
 The soft edge is a small further step: it alters \HtwoonePointPct{} of the verdicts (H2.1),
 concentrated on changes planned close to the official minimum (H2.2).
 
-\emph{Do the verdicts last?} Where both halves of the period have enough days, the verdict of the
-first half recurs in the second for \CarrySamePct{} of the patterns; always answering \emph{safe}
+Only \ShareFuzzySafePct{} of the change patterns are \emph{safe}, while the operator reports that
+\citednum{98.6\%} of its guaranteed connections had the intended interchange time \citep{sbb2026}. The
+two figures measure different things. Ours is a share of patterns, not of days: a change that had enough
+time on nine days in ten is already \emph{at risk}. It also covers every change we could rebuild
+at the three hubs, guaranteed or not.
+
+\emph{Do the verdicts last?} The answer describes past days. Where both halves of the period have
+enough days, the verdict of the first half recurs in the second for \CarrySamePct{} of the patterns; always answering \emph{safe}
 would be right for \CarryBaseSafePct. \emph{Safe} and \emph{risky} carry over well, \emph{at risk} only in \CarryAtRiskPct{} of the
 cases (Section~\ref{sec:res-carry}). The past of the change describes later weeks better than the past of the train; softening
 the limit adds nothing to this.
 
 \subsection{What the Fuzzy Model Contributes}
 \label{sec:fuzzy-contribution}
-If the soft edge changes so few verdicts and predicts no better than the crisp rule, what is gained by a fuzzy model? We see three
-contributions, and they are of different kinds.
+The soft edge changes few verdicts and predicts no better than the crisp rule. What is then gained by a
+fuzzy model? We see three contributions.
 
 The first is a shared scale. The share of missed days, the frequency word in the sentence and
 the verdict word are connected by membership functions, so the step from data to language is
 explicit. A critic can point to the breakpoint at which \emph{sometimes} becomes
-\emph{often} and disagree with it.
+\emph{often} and disagree with it. The word also says how to read a count: ``too little time on
+\WorkedCrispDays{} of \WorkedDays{} days'' leaves open whether that is much. The prototype shows both; we
+have no evidence on which of them passengers understand better.
 
 The second is the treatment of days near the minimum. The crisp rule treats a change one
 second short of the minimum and one ten minutes short as the same event, and one
 second above it as a full success. The official minimum is a planning value and not a
 measured walking time, so such a precise boundary claims more than the data support. The
 soft edge gives these days a partial weight and leaves clear cases alone, so a small overall
-difference is what one would expect. Where it does change the word, the data themselves leave the
-word open in all but \FirmDifferPct{} of the cases.
+difference is what one would expect. Where it does change the word, only \FirmDifferPct{} of the verdicts are
+firm, so the data themselves leave the word open.
 
 The third is a limit that the method makes visible. \emph{About half} is valid only in a
 narrow band of shares and failed the evidence check most often (\HonetwoAboutHalfPct{} of its
@@ -92,8 +94,8 @@ restricted to what a summary can express.
 \label{sec:implications}
 \emph{For passengers and journey planners.} The verdict needs no new data collection and
 fits in one line next to a connection. A passenger who reads \emph{risky} can choose an
-earlier train. Several people in the feedback round pointed to mobility-impaired and
-older passengers. For them, the official minimum may be too short, and a personal
+earlier train, or accept the risk if plan~B arrives only minutes later, as in Figure~\ref{fig:app}.
+Several people in the feedback round pointed to mobility-impaired and older passengers. For them, the official minimum may be too short, and a personal
 minimum in place of $T$ would be a direct extension of the rule.
 
 \emph{For operators.} The verdict does not replace the official definition of punctuality. It is
@@ -133,8 +135,8 @@ another season.
 \emph{Firmness of a verdict.} A verdict requires only ten counted days, and most verdicts are not
 firm (Section~\ref{sec:res-firm}). It should be read with the number of days.
 
-\emph{Scope.} Changes are studied at three major hubs only and are rebuilt
-from measured runs. Thirteen autumn weeks on one
+\emph{Scope.} Changes are rebuilt from measured runs, at three major hubs only. The effect of the soft
+edge is similar at all three (Table~\ref{tab:hubs}), but smaller stations were not studied and may differ. Thirteen autumn weeks on one
 timetable leave out winter weather and the summer construction season. Without passenger counts, \emph{often} is about days, not people.
 
 \emph{Measured times only.} Operators whose trains are measured less often, such as
@@ -160,4 +162,3 @@ cost of a small vocabulary.
 
 Fourth, a fixed threshold from another field needs to be tested against the question it is
 meant to answer. Coverage against the whole network failed for single lines whatever their data.
-Asking in advance which data could make a criterion pass would have shown this earlier.

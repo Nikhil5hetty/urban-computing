@@ -9,8 +9,7 @@ words and rules of Section~\ref{sec:method}.
 \label{sec:requirements}
 Table~\ref{tab:requirements} lists what the prototype had to do. We derived the requirements
 from the research questions, the content of the open data and the design decisions
-that we logged with their reasons during the project. We did not elicit them from
-passengers, so they state what a verifiable answer needs, not what passengers asked for.
+that we logged with their reasons during the project. We did not elicit them from passengers.
 
 \begin{table*}[t]
   \caption{Requirements of the prototype, their origin, and how each is met. F: functional,
@@ -63,7 +62,7 @@ A search in the connection view passes through these layers as follows. The assi
 trains the timetable offers on the travel date and finds the past days of the same kind, weekdays or
 weekend days, on which the same two trains ran. For each day it takes the measured change time, the
 fuzzy core turns these times into a share of missed days and a verdict, and the assistant adds the
-sentence, the strict verdict and plan~B.
+sentence, the verdict of the crisp rule (\emph{strict}) and the next train (\emph{plan~B}).
 
 \begin{figure}[t]
   \centering
@@ -100,12 +99,10 @@ sentence, the strict verdict and plan~B.
   \label{fig:architecture}
 \end{figure}
 
-The system is written in Python (\toolversion{3.11} or later), with DuckDB for the daily files,
-pandas and NumPy for the computations and Streamlit for the interface; a lock file fixes all
-package versions. Answers are typed objects that carry the days they were counted from, so an
-answer can be checked without the original tables. The Simpful library only checks the
-memberships, since the engine must evaluate millions of arrivals at once. Style checks, tests and an evaluation on synthetic data run for every pull request, and a
-person reviewed and merged every change.
+The system is written in Python, with DuckDB for the daily files and Streamlit for the interface; a
+lock file fixes all package versions. Answers are typed objects that carry the days they were counted
+from, so an answer can be checked without the original tables. The Simpful library only checks the
+memberships, since the engine must evaluate millions of arrivals at once.
 
 \subsection{Design Choices}
 \label{sec:design-choices}
@@ -154,7 +151,8 @@ but every sentence would then need a check against the data. The sentences here 
 filled by the engine, so the application cannot say anything the engine did not compute.
 
 \emph{Offer a plan~B.} A warning alone leaves the passenger with the problem. Below the
-reason the application names the next train to the destination. It does not enter the verdict.
+reason the application names the next train to the destination. It does not enter the verdict, so that
+the passenger can weigh the risk against the delay.
 
 \subsection{Interface}
 \label{sec:interface}
@@ -202,8 +200,7 @@ mean, and a list of all days.
   \includegraphics[width=\columnwidth]{figures/app_demo_trip.png}
   \caption{Connection view, the change from the IR35 to the IR26 at Olten on Wednesday 13 January
   2027: fuzzy verdict (top right), strict verdict with its count of days, and the reason and
-  plan~B at the change. \emph{Risky} describes the change: plan~B reaches the destination only
-  minutes later. Timetable of 2027; verdict from the weekdays of the study period, with recent
+  plan~B at the change.  Timetable of 2027; verdict from the weekdays of the study period, with recent
   days weighted more, so its fuzzy share can differ from that of Section~\ref{sec:worked}.}
   \label{fig:app}
 \end{figure}
@@ -217,12 +214,11 @@ ten counted days, a direct train without a change, a train new in the timetable,
 train that starts at the passenger's station, where the data contain no time. An empty search and
 an unknown station name are reported.
 
-\emph{When a verdict is a rough guide.} The verdict itself does not pass the interval check. A
+\emph{When a verdict is a rough guide.} The interval check is not applied to the verdict. A
 \emph{safe} or \emph{at risk} answer also says on how many days there was enough time, and this
 part is checked, with days in place of train runs. If its quantifier does not hold over the whole
 interval, the sentence still appears, with a note that it is a rough guide based on the given
-number of days. A \emph{risky} answer has no such part and never gets the note. A next step is to
-show when the interval reaches a neighbouring word.
+number of days. A \emph{risky} answer has no such part and never gets the note.
 
 \emph{Phone and accessibility.} Below a width of 700 pixels all fields and cards stand in one
 column, as in both figures. Verdicts are always written out and never given by colour alone.
@@ -236,8 +232,7 @@ test the interface with assistive technology or with disabled passengers.
 word is the verdict itself read as text: \emph{sometimes} and \emph{often}. The core
 quantifiers are not used for the risk, because they leave gaps between \emph{few} and
 \emph{about half} in which no word reaches $\beta$. The part on enough time uses the quantifier
-that fits $1 - p_{\text{miss}}$ best. All parts are read from one share, so the reason cannot
-contradict the verdict.
+that fits $1 - p_{\text{miss}}$ best. All parts are read from one share.
 
 \emph{The verifier.} A verifier takes a finished answer, recomputes the share, the verdict, and the text,
 truth, count and interval of each supporting sentence from its counted days, and returns a
@@ -246,15 +241,12 @@ list of differences. Tests confirm that it accepts correct answers and names alt
 \emph{The invariant.} Invariant I4 connects the prototype to the study. For each of the
 \cnt{\IfourPatternsChecked} change patterns of SRQ2 the application's answer code was run with
 the study's equal weights. Share and verdict equalled those of the study every time, and the
-verifier found no difference (Table~\ref{tab:invariants}). The answers are thus
-consistent with the data and can be recomputed. Only a user study can show whether passengers read
-them as intended.
+verifier found no difference (Table~\ref{tab:invariants}).
 
-\emph{Tests.} Automated tests compare the core with values worked out by hand, follow the pipeline
-on small synthetic files, run both views including their error cases, and check that every number
-shown is a field of the answer object. They need neither the network nor real data.
+\emph{Tests.} Automated tests compare the core with values worked out by hand, run the pipeline and both
+views on small synthetic data, and check that every number shown is a field of the answer object. They
+run for every pull request.
 
-\emph{Missing data.} Without the
-official transfer times the connection view shows a warning and does not search. Without the
-table of planned tracks or of planned runs it still answers and says what is missing. A travel
+\emph{Missing data.} Without the official transfer times the connection view shows a warning and does
+not search. Without planned tracks or runs it still answers and says what is missing. A travel
 date in the past is moved to today, with a note.

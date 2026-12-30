@@ -4,7 +4,8 @@
 The prototype runs on macOS, Linux and Windows (with WSL). It needs \texttt{git}, an internet
 connection for the installation, and a web browser. The tool \texttt{uv} installs a suitable
 Python (\toolversion{3.11} or later) and all packages in the versions of the lock file. The
-code is public at \url{https://github.com/Nikhil5hetty/urban-computing}.
+code is public under the MIT licence at
+\url{https://github.com/Nikhil5hetty/urban-computing}.
 
 \subsubsection*{Sample data}
 These commands install the prototype and start it on a small synthetic data set that the
@@ -20,8 +21,7 @@ uv run streamlit run app/main.py -- --sample
 \end{verbatim}
 }
 The last command prints a local address to open in the browser, by default
-\url{http://localhost:8501}. A yellow banner confirms that the data are synthetic. Both views work
-on the sample. The connection view starts with an example filled in, from the invented station
+\url{http://localhost:8501}. A yellow banner confirms that the data are synthetic. The connection view starts with an example filled in, from the invented station
 Musterdorf to Beispielstadt with a change at Olten. After \emph{Search}, on any travel date, it
 lists connections with every verdict and with none. The \emph{at risk} one is \emph{safe} under the
 strict rule; the \emph{risky} one has a cancelled day and a plan~B. In the punctuality view, the
@@ -147,7 +147,7 @@ may need more than one change or a change at another station, which the prototyp
 
 \section{Reproducing the Results}
 \label{app:reproduce}
-Every result number, table and figure of this paper is generated from one results file and the
+Every number, table and chart of Sections~\ref{sec:res-data} to~\ref{sec:res-srq2} is generated from one results file and the
 result tables written by the same run. After the installation, one command rebuilds them from
 synthetic data and one from the study data:
 {\small
@@ -186,7 +186,7 @@ Table~\ref{tab:invariants} fails.
     I4 & The application's answers equal the study's shares and verdicts, and the verifier
     finds no difference & \IfourStatus \\
     I5 & The share of punctual arrivals lies in a plausible range & \IfiveStatus \\
-    I6 & Every number in the paper comes from the results of one run & \IsixStatus \\
+    I6 & Every computed result in the paper comes from one run & \IsixStatus \\
     \bottomrule
   \end{tabular}
 \end{table}
