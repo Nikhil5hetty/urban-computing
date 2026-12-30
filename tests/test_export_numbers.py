@@ -301,6 +301,7 @@ def _check_tables(n: int = 100, n_pairs: int = 50) -> dict[str, list[dict]]:
     word = "arrival_delay_minutes:on_time"
     firm = [("all", "", "", n, 0.41, 0.066), ("all", "", "safe", 70, 0.44, 0.0),
             ("all", "", "at_risk", 20, 0.066, 0.0), ("all", "", "risky", 10, 0.61, 0.0),
+            ("all", "weekday", "", 60, 0.64, 0.0), ("all", "weekend", "", 40, 0.13, 0.0),
             ("all", "weekday", "safe", 40, 0.73, 0.0), ("all", "weekend", "safe", 30, 0.11, 0.0),
             ("crisp and fuzzy differ", "", "", 4, 0.03, 0.0)]  # fmt: skip
     rate = {"n": 80, "most_common_word": "safe"}
@@ -350,6 +351,7 @@ def test_macros_of_the_descriptive_checks(tmp_path):
                                      _tables(tmp_path, **_check_tables())).lines))  # fmt: skip
     expected = {
         "FirmPct": "41\\%", "FirmAtRiskPct": "6.6\\%", "FirmWeekendSafePct": "11\\%",
+        "FirmWeekdayPct": "64\\%", "FirmWeekendPct": "13\\%",
         "FirmSpanPct": "6.6\\%", "FirmShortRecordPct": "49\\%", "FirmDifferPct": "3.0\\%",
         "FirmSafeMinDays": "48",
         "WorkedCILow": "0.21", "WorkedCIHigh": "0.40",

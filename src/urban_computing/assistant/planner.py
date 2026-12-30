@@ -1128,6 +1128,8 @@ def _caption(check: ConnectionCheck) -> str:
     if _anchored(check):  # D-039 / D-045: 'planned 12 min on most weekdays' / '... 15 of 19'
         planned = f"planned {check.itinerary.planned_change_min:g} min"
         fuzzy = _fuzzy(check)
+        if fuzzy is not None and _change(check):  # D-053: the plan does not vary by day
+            return fuzzy["caption"]
         if fuzzy is not None:  # only fuzzy (Nikhil, 12 Dec 2026)
             sep = ", " if check.verdict == "risky" else " "
             return f"{planned}{sep}{fuzzy['caption']}"
@@ -1261,12 +1263,12 @@ def _fuzzy_change(check: ConnectionCheck) -> dict | None:
     base = f"{ta._on(ans.question, q)} you have enough time to change at {hub}"
     thin = ta._quantified(1.0 - check.p_miss, 1.0 - s.mu_miss, s.miss_days, lambda x: x, "", "",
                           vocab, config, s.w_miss) is None  # fmt: skip
-    caption = _on_days(check, q)
+    caption = f"enough time {_on_days(check, q)}"
     word = RISK_WORD.get(str(check.verdict))
     if word is None:
         return {"headline": f"{base}.", "caption": caption, "thin": thin}
     return {"headline": f"{base}, but {word} too little.",
-            "caption": f"{caption}, {word} too little time", "thin": thin}  # fmt: skip
+            "caption": f"{caption}, {word} too little", "thin": thin}  # fmt: skip
 
 
 def _on_days(check: ConnectionCheck, q: str) -> str:

@@ -332,6 +332,8 @@ def _check_macros(sink: _Sink, hyps: Mapping[str, Any], tables_dir: Path | None)
         (("all", "", "safe"), "Safe"),
         (("all", "", "at_risk"), "AtRisk"),
         (("all", "", "risky"), "Risky"),
+        (("all", "weekday", ""), "Weekday"),
+        (("all", "weekend", ""), "Weekend"),
         (("all", "weekday", "safe"), "WeekdaySafe"),
         (("all", "weekend", "safe"), "WeekendSafe"),
         (("crisp and fuzzy differ", "", ""), "Differ"),

@@ -59,6 +59,7 @@
 | istdaten2026 | Business Office SKI. Actual Data (Ist-Daten, version 2). opentransportdata.swiss, dataset ist-daten-v2 | data source; files and checksums in docs/data.md §1 | verified (dataset page read 30 Dec 2026) |
 | hrdf2026 | Business Office SKI. Timetable 2026 (HRDF), Format 5.4, release of 29 September 2026. opentransportdata.swiss, dataset timetable-54-2026-hrdf | data source (transfer times); docs/data.md §7 | verified (dataset page read 30 Dec 2026) |
 | servicepoints2026 | Business Office SKI. Service Points. opentransportdata.swiss, dataset service-point-v2 | data source (cantons); docs/data.md §2 | verified (dataset page read 30 Dec 2026) |
+| zheng2014 | Zheng, Y., Capra, L., Wolfson, O., Yang, H. (2014). Urban Computing: Concepts, Methodologies, and Applications. ACM TIST 5(3), 1–55. DOI 10.1145/2629592 | definition of urban computing in the introduction | verified (metadata + abstract in OpenAlex, 30 Dec 2026); body not read |
 
 ## Search: a sampling interval on the truth of a summary (30 Dec 2026)
 

@@ -47,6 +47,9 @@ EXAMPLE_MARGIN_MIN = 4.0  # the margin of the "late for my transfer" example cha
 # (planned P, official T): Olten, Bern, Zürich HB
 CHANGE_EXAMPLES = ((6.0, 5.0), (12.0, 6.0), (9.0, 7.0))
 POINTS = 601
+# D-053: word sets of the study that do not decide the verdict stay closed.
+EXTRA_LABEL = {"Q": "Other quantifier sets in the study (not used in the app)",
+               "S": "Other words for a change in the study (not used for the verdict)"}  # fmt: skip
 
 INTRO = (
     "The assistant speaks in words. Each word is a **fuzzy set**: a membership function that "
@@ -159,7 +162,8 @@ def panels(vocab: Vocabulary, config: dict) -> list[dict]:
         "x": slack, "x_label": "slack (minutes)", "unit": "min",
         "curves": _curves(vocab.summarizers["connection_slack_minutes"], slack, "min"),
         "note": "Slack words without grace: fully missed from 0.5 min short of the "
-        "official minimum, partly between 0.5 and 0 min short.", "extra": False,
+        "official minimum, partly between 0.5 and 0 min short.",
+        "extra": yardstick(config) == "change",
     })  # fmt: skip
     if yardstick(config) == "change":
         out.append(change_panel(vocab))
@@ -187,7 +191,7 @@ def panels(vocab: Vocabulary, config: dict) -> list[dict]:
                 if used
                 else ""
             ),
-            "extra": False,
+            "extra": yardstick(config) == "change",
         })  # fmt: skip
     late_for_me = vocab.late_for_my_transfer(EXAMPLE_MARGIN_MIN)
     out.append({
@@ -197,7 +201,7 @@ def panels(vocab: Vocabulary, config: dict) -> list[dict]:
         "x": delay, "x_label": "arrival delay (minutes)", "unit": "min",
         "curves": _curves({"late_for_my_transfer": late_for_me}, delay, "min"),
         "note": f"Rises over the last {vocab.perception_spread_min:g} min before your margin; "
-        "the margin moves with the passenger.", "extra": False,
+        "the margin moves with the passenger.", "extra": yardstick(config) == "change",
     })  # fmt: skip
     day = np.linspace(0.0, 24.0, 24 * 60 + 1)
     bands = []
@@ -287,7 +291,8 @@ def figure(panel: dict, marker: float | None = None, marker_label: str | None = 
         style = STYLES[i % len(STYLES)]
         ax.plot(x * scale, c["y"], color=color, linestyle=style, linewidth=2.2, label=c["label"])
         top = np.flatnonzero(c["y"] >= c["y"].max() - 1e-9)
-        if top.size and panel["group"] != "R":  # label at the plateau's middle (bands: legend)
+        # label at the plateau's middle; bands and official minimums overlap there: legend only
+        if top.size and panel["group"] != "R" and panel["key"] != "s_change":
             j = top[top.size // 2]
             ax.annotate(c["label"], (x[j] * scale, min(1.0, c["y"][j])), textcoords="offset points",
                         xytext=(0, 5), ha="center", fontsize=8.5, color=color,
@@ -361,7 +366,7 @@ def render(data) -> None:
                     _panel(panel, marker if group == "D" else None)
         extra = [p for p in all_panels if p["group"] == group and p["extra"]]
         if extra:
-            with st.expander("Other quantifier sets in the study (not used in the app)"):
+            with st.expander(EXTRA_LABEL[group]):
                 for panel in extra:
                     _panel(panel)
     st.caption("Breakpoints: config/vocabulary.yaml (justified in docs/methods.md §1). "

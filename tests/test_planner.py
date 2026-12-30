@@ -936,9 +936,9 @@ def test_design_board_on_october_data():
     assert list(cards)[:3] == [ir16, ir35, ic81]
     assert not any("IC1#707" in k for k in cards)  # 5 min < official 6: not offered
     for key, word, caption in [
-        (ir16, "safe", "planned 10 min on most weekdays"),  # D-039: against the planned time
-        (ir35, "safe", "planned 12 min on most weekdays"),
-        (ic81, "safe", "planned 10 min on most weekdays"),  # D-037: 13 Oct (cancelled) left out
+        (ir16, "safe", "enough time on most weekdays"),
+        (ir35, "safe", "enough time on most weekdays"),
+        (ic81, "safe", "enough time on most weekdays"),  # D-037: 13 Oct (cancelled) left out
     ]:
         assert cards[key]["verdict"]["word"] == word and cards[key]["verdict_caption"] == caption
     assert cards[ir16]["change_text"] == samples.list_vm()["cards"][0]["change_text"]
@@ -1021,7 +1021,7 @@ def test_change_rule_on_the_synthetic_ir16(sc):
     )
     assert min(cl["curve"]["slack"]) <= -(10.0 - 5.0)  # the curve reaches 'fully missed'
     card = list_view_model(_query(), [ir16])["cards"][0]
-    assert card["verdict_caption"] == "planned 10 min on most weekdays, sometimes too little time"
+    assert card["verdict_caption"] == "enough time on most weekdays, sometimes too little"
 
 
 def test_strict_view_is_the_crisp_official_count():

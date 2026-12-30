@@ -38,9 +38,12 @@ def _by_key() -> dict[str, dict]:
 def test_panels_cover_q_s_r_and_the_verdict_words_in_order():
     panels = wv.panels(VOCAB, CONFIG)
     assert [p["group"] for p in panels if not p["extra"]] == [
-        "Q", "S", "S", "S", "S", "S", "R", "D"
+        "Q", "S", "S", "R", "D"
     ]  # fmt: skip
-    assert [p["key"] for p in panels if p["group"] == "S"][2] == "s_change"  # D-045
+    # D-053: only the word that decides the verdict is open
+    assert [p["key"] for p in panels if p["group"] == "S" and not p["extra"]] == [
+        "s_delay", "s_change"
+    ]  # fmt: skip
     keys = _by_key()
     assert [c["word"] for c in keys["q_core"]["curves"]] == list(RAW["quantifiers"]["core"])
     assert [c["word"] for c in keys["s_delay"]["curves"]] == list(
@@ -136,7 +139,8 @@ def test_words_view_renders_q_s_r_and_verdict_sections(monkeypatch):
         assert f"**{word}**" in md
     assert "fully true up to 10 %" in md
     assert [e.label for e in at.expander] == [
-        "Other quantifier sets in the study (not used in the app)"
+        "Other quantifier sets in the study (not used in the app)",
+        "Other words for a change in the study (not used for the verdict)",
     ]
     assert not at.info  # no marker without p_miss
 

@@ -52,7 +52,7 @@ def list_vm() -> dict:
                 "change_arr": "07:26",
                 "change_dep": "07:36",
                 "verdict": SAFE,
-                "verdict_caption": "planned 10 min on most weekdays",
+                "verdict_caption": "enough time on most weekdays",
                 "strict": _strict(SAFE, 0, 20),
             },
             {
@@ -67,7 +67,7 @@ def list_vm() -> dict:
                 "change_arr": "07:26",
                 "change_dep": "07:38",
                 "verdict": SAFE,
-                "verdict_caption": "planned 12 min on most weekdays",
+                "verdict_caption": "enough time on most weekdays",
                 "strict": _strict(SAFE, 0, 20),
             },
             {
@@ -82,7 +82,7 @@ def list_vm() -> dict:
                 "change_arr": "07:52",
                 "change_dep": "08:02",
                 "verdict": AT_RISK,
-                "verdict_caption": "planned 10 min on most weekdays, sometimes too little time",
+                "verdict_caption": "enough time on most weekdays, sometimes too little",
                 "strict": _strict(AT_RISK, 1, 12),
             },
         ],
