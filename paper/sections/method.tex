@@ -258,7 +258,7 @@ $Q^{*}_h(S)$ that of the network. The network sentence masks $R$ if
   \label{eq:masking}
 \end{equation}
 We compare only pairs $(R, S)$ with a valid quantifier in all four cases, for the network and for
-$R$ in each half, and H1.1 counts the masking cases among them. Requiring both halves removes differences seen in only one part of the period. Between the valid ranges, for shares of about \citednum{0.20} to \citednum{0.39}
+$R$ in each half, and H1.1 counts the masking cases among them. Time bands and day groups are not counted. Requiring both halves removes differences seen in only one part of the period. Between the valid ranges, for shares of about \citednum{0.20} to \citednum{0.39}
 and \citednum{0.61} to \citednum{0.71}, no quantifier is valid; the prototype then states the
 measured share instead of a word. H1.1 cannot compare such lines, so it gives a lower bound.
 
@@ -286,7 +286,7 @@ $s_g = \sum_{i \in g} \mu_i$, and the share is a ratio of two sums over runs,
   \hat p - p = \frac{1}{n} \sum_{g=1}^{G} \left(s_g - n_g\, p\right),
   \label{eq:ratio}
 \end{equation}
-where $p$ is the underlying share. The error is thus a sum of one term per run. If the runs
+where $p$ now stands for the underlying share and $\hat p$ for the observed one of Eq.~(\ref{eq:share}). The error is thus a sum of one term per run. If the runs
 are independent, its variance is the sum of the variances of these terms, given $n$. Replacing $p$ by
 $\hat p$ and correcting for the estimated share by the factor $G/(G-1)$ gives the
 cluster-robust (CR1) standard error \citep{cameron2015}
@@ -355,7 +355,7 @@ minute of $T$.
 \begin{table}[t]
   \caption{The three rules. Each gives a share of the counted days, and the same cut points turn
   the share into \emph{safe}, \emph{at risk} or \emph{risky}. The cut points are ours for all
-  three rules; no official body issues such a verdict. $c$: actual change time, $T$: official
+  three rules; we found no official body that issues such a verdict. $c$: actual change time, $T$: official
   minimum transfer time.}
   \label{tab:rules}
   \small

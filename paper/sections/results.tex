@@ -131,8 +131,8 @@ the measured share instead.
 \emph{Other intervals.} Over the hull with the Wilson interval, \HonetwoHullPct{} of the sentences
 hold. With operating days instead of train runs as clusters, which allows for disruptions that hit
 several trains of one day, the share is \HonetwoDaysPct{} overall and \HonetwoDaysAboutHalfPct{}
-for \emph{about half}. The hull with days as trials leaves \HonetwoDaysHullPct, a lower bound, since
-with at most 46 days per half it is wide for any sentence.
+for \emph{about half}. The hull with days as trials, the most cautious interval, leaves \HonetwoDaysHullPct: with at most 46 days
+per half it is wide for any sentence.
 
 \emph{Coverage.} Hudec's coverage, measured within the line, would choose differently. Most \emph{about
 half} sentences reach its threshold although most of them do not hold; most \emph{few} sentences hold
@@ -228,10 +228,13 @@ of the verdicts are firm: \FirmSafePct{} of the \emph{safe} and \FirmRiskyPct{} 
 ones, but \FirmAtRiskPct{} of those with \emph{at risk}, a word with a narrow range between two others.
 For some patterns (also \FirmSpanPct) the interval even reaches from \emph{safe} to \emph{risky}.
 
-One main reason is the short record. Even without one missed day, \emph{safe} is firm only from
+One main reason is the short record: \FirmWeekdayPct{} of the weekday verdicts are firm, but only
+\FirmWeekendPct{} of the weekend ones, which rest on fewer days. Even without one missed day, \emph{safe} is firm only from
 \FirmSafeMinDays{} days on, more than a weekend pattern of one train can have here. About half of the
 verdicts that are not firm (\FirmShortRecordPct) belong to patterns without any shortfall on fewer days
-than that. Not firm thus means unproven, not unstable;
+than that. Still, \FirmWeekendSafePct{} of the \emph{safe} weekend verdicts are firm: a day just above the minimum adds
+a small membership, and the $t$ interval is then narrower than the exact one used when all days are
+clear. The \FirmPct{} is therefore, if anything, too high. Not firm thus means unproven, not unstable;
 Section~\ref{sec:res-carry} tests stability.
 
 The soft edge mostly decides cases that the data leave open: of the patterns on which the crisp and the

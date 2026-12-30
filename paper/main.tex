@@ -28,6 +28,7 @@
 
 \title{Can I Trust My Connection? Fuzzy Linguistic Summaries as the Explainable Core of a
 Swiss Public-Transport Assistant}
+\subtitle{Seminar Urban Computing 2026, Human-IST Institute, University of Fribourg}
 
 \author{Nikhil Shetty}
 \affiliation{%
@@ -43,20 +44,18 @@ Swiss Public-Transport Assistant}
 \begin{abstract}
 Official punctuality figures say how many trains arrived on time, not whether a passenger's
 change will work. We present a journey-planner feature that answers with a verdict
-(\emph{safe}, \emph{at risk} or \emph{risky}) and a sentence that explains it. Both are fuzzy
-linguistic summaries of one number, the share of past days with less time for the change than the
-official minimum. We tested it on \StudyDays{} days of measured Swiss train times. A sentence about
-the whole network differs from the one about a single line, operator or canton in \HoneoneValue{} of \cnt{\HoneoneNCompared} comparisons, a lower bound. Of the sentences true for a
+(\emph{safe}, \emph{at risk} or \emph{risky}) and a sentence that explains it. Both are fuzzy linguistic summaries of one number: the share of
+past days with less time than the official minimum. We tested it on \StudyDays{} days of measured Swiss train times. A sentence about
+the whole network differs from the one about a single line, operator or canton in \HoneoneValue{} of \cnt{\HoneoneNCompared} comparisons; cases without a fitting word are not counted. Of the sentences true for a
 single line, \HonetwoPointPct{} stay true over their \CILevel{} interval, but only \HonetwoAboutHalfPct{} of
-those with ``about half''. Judging the change instead of the arriving train alters
-\TrainCrispFlipPct{} of the verdicts; adding a one-minute soft edge around the minimum
-alters only \HtwoonePointPct. Between the two halves of the period \CarrySamePct{} of the verdicts stay the
+those with ``about half''. Judging the change instead of the train alters
+\TrainCrispFlipPct{} of the verdicts; a one-minute soft edge alters only \HtwoonePointPct. Between the two halves of the period \CarrySamePct{} of the verdicts stay the
 same, against \CarryBaseSafePct{} if all were \emph{safe}. Thirteen weeks are still short:
 only \FirmPct{} of the verdicts hold over their whole interval.
 \end{abstract}
 
 \keywords{computing with words, fuzzy linguistic summaries, explainability, public
-transport, open government data}
+transport, urban computing, open government data}
 
 \maketitle
 \ResultsBanner
